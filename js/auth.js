@@ -1,0 +1,55 @@
+// Cuenta: registro, login, recuperación, invitación y eliminación.
+import {
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
+  deleteUser, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider
+} from './vendor/firebase.js';
+import { auth } from './servicios.js';
+import { APPS_SCRIPT_URL } from './config.js';
+import { borrarTodosMisDatos } from './datos.js';
+
+export const alCambiarSesion = (cb) => onAuthStateChanged(auth, cb);
+export const usuarioActual = () => auth.currentUser;
+
+export function registrar(correo, clave) {
+  if (String(clave).length < 8) throw Object.assign(new Error(), { code: 'auth/weak-password' });
+  return createUserWithEmailAndPassword(auth, correo.trim(), clave);
+}
+export const entrar = (correo, clave) => signInWithEmailAndPassword(auth, correo.trim(), clave);
+export const recuperar = (correo) => sendPasswordResetEmail(auth, correo.trim());
+export const salir = () => signOut(auth);
+
+/** Claims del token (miembro, admin). `forzar` pide un token nuevo al servidor. */
+export async function claims(forzar = false) {
+  const u = auth.currentUser;
+  if (!u) return {};
+  const r = await u.getIdTokenResult(forzar);
+  return r.claims || {};
+}
+
+/** Llama a una acción del backend de Apps Script con el token de sesión. */
+export async function backend(accion, datos = {}) {
+  if (!APPS_SCRIPT_URL) throw new Error('El backend de invitaciones aún no está configurado (APPS_SCRIPT_URL).');
+  if (!navigator.onLine) throw Object.assign(new Error(), { code: 'auth/network-request-failed' });
+  const idToken = await auth.currentUser.getIdToken();
+  const r = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // evita el preflight CORS, que Apps Script no admite
+    body: JSON.stringify({ accion, idToken, ...datos })
+  });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Error del servidor');
+  return j;
+}
+
+export async function canjearInvitacion(codigo) {
+  await backend('aceptarInvitacion', { codigo });
+  return claims(true);   // token nuevo con el claim `miembro`
+}
+
+/** Pide la contraseña otra vez, borra todos los datos y luego la cuenta. */
+export async function eliminarCuenta(clave) {
+  const u = auth.currentUser;
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, clave));
+  await borrarTodosMisDatos(u.uid);
+  await deleteUser(u);
+}

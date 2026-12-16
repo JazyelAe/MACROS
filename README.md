@@ -1,0 +1,122 @@
+# Macros
+
+PWA personal para iPhone que reúne entrenamiento, macros, agua, sueño y metas.
+HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google Apps Script y GitHub Pages. **Costo cero.**
+
+- Requerimientos: [docs/REQUERIMIENTOS.md](docs/REQUERIMIENTOS.md)
+- Arquitectura: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)
+- Plan por fases: [docs/PLAN.md](docs/PLAN.md)
+
+## Estado
+| Fase | Contenido | Estado |
+|---|---|---|
+| 1 | Base, instalación, cuenta, invitaciones, perfil, sin conexión, actualización | ✅ |
+| 2 | Entrenamiento | pendiente |
+| 3 | Macros | pendiente |
+| 4 | Agua y sueño | pendiente |
+| 5 | Metas | pendiente |
+| 6 | Reportes y respaldo | pendiente |
+| 7 | Pulido | pendiente |
+
+## Instalar en el iPhone
+1. Abre `https://<tu-usuario>.github.io/macros/` en **Safari**.
+2. Toca **Compartir** → **Agregar a inicio** → **Agregar**.
+3. Abre **Macros** desde el ícono y **entonces** crea tu cuenta o inicia sesión.
+   Safari y la app instalada no comparten sesión ni datos: si inicias sesión en Safari, tendrás que hacerlo otra vez en la app.
+4. Escribe tu código de invitación.
+
+## Seguridad: qué es público y qué no
+- La configuración web de Firebase (`js/config.js`) **es pública por diseño**: solo identifica el proyecto. Cualquiera la ve al abrir la app.
+- Lo que protege tus datos son las **reglas de Firestore** (`firestore.rules`): solo tú, con sesión iniciada y con invitación aceptada, puedes leer o escribir `users/<tu uid>`. Las reglas también validan cada campo.
+- **Secreto de verdad**: la clave JSON de la cuenta de servicio. Vive **solo** en Propiedades del script de Apps Script. Nunca la subas al repo (`.gitignore` ya bloquea los nombres típicos).
+- Sin Cloud Functions no se puede impedir que alguien cree una cuenta de Firebase Auth, pero sin invitación no puede leer ni guardar nada.
+
+---
+
+## Guía de configuración (Windows / PowerShell)
+
+Necesitas: cuenta de Google, cuenta de GitHub, [Git para Windows](https://git-scm.com/download/win) y [Node.js LTS](https://nodejs.org/).
+
+### 1. Repositorio y GitHub Pages
+1. En GitHub crea el repositorio **público** `macros` (vacío).
+2. Clónalo y entra a la carpeta:
+   ```powershell
+   cd $HOME\Documents
+   git clone https://github.com/<tu-usuario>/macros.git
+   cd macros
+   ```
+3. Cuando el código esté en `main`: GitHub → **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
+   La URL será `https://<tu-usuario>.github.io/macros/` (tarda 1–2 minutos).
+
+### 2. Proyecto de Firebase (nuevo, separado de otras apps)
+1. Entra a <https://console.firebase.google.com> → **Agregar proyecto** → nombre `macros` (o el que quieras). Google Analytics: **no** es necesario. Queda en plan **Spark** (gratis, sin tarjeta).
+2. **Authentication → Comenzar → Método de acceso → Correo electrónico/contraseña → Habilitar → Guardar.**
+3. **Authentication → Configuración → Dominios autorizados → Agregar dominio →** `<tu-usuario>.github.io`.
+4. **Firestore Database → Crear base de datos →** modo **producción**, ubicación `nam5 (us-central)` (no se puede cambiar después).
+5. **Configuración del proyecto (⚙) → Tus apps → Web (`</>`) →** apodo `macros` → Registrar. Copia los valores `apiKey`, `authDomain`, `projectId` y `appId` en `js/config.js`:
+   ```powershell
+   notepad js\config.js
+   ```
+
+### 3. Publicar las reglas de Firestore
+Opción A (consola): **Firestore → Reglas**, pega el contenido de `firestore.rules` → **Publicar**.
+
+Opción B (PowerShell):
+```powershell
+npm install
+npx firebase login
+npx firebase deploy --only firestore:rules --project <tu-project-id>
+```
+
+### 4. Backend de invitaciones (Apps Script)
+1. **Firebase → ⚙ → Cuentas de servicio → Generar nueva clave privada.** Se descarga un `.json`. **No lo pongas en la carpeta del repo.**
+2. Abre <https://script.google.com> → **Nuevo proyecto** → nómbralo `Macros backend`.
+3. Pega el contenido de `apps-script/Macros.gs` en `Código.gs`.
+4. **Configuración del proyecto (⚙) → Mostrar el archivo de manifiesto "appsscript.json"** → reemplázalo con `apps-script/appsscript.json`.
+5. **Configuración del proyecto → Propiedades del script → Agregar:**
+   - `SERVICE_ACCOUNT` = todo el contenido del `.json` del paso 1 (ábrelo con `notepad` y copia todo).
+   - `FIREBASE_API_KEY` = el `apiKey` de `js/config.js`.
+   - `ADMIN_EMAIL` = tu correo (con el que te registrarás en la app).
+6. **Implementar → Nueva implementación → Aplicación web**. Ejecutar como: **Yo**. Acceso: **Cualquier usuario** → Implementar → autoriza. Copia la **URL** (termina en `/exec`) en `APPS_SCRIPT_URL` dentro de `js/config.js`.
+7. Prueba: en el editor elige la función `probarConfiguracion` → **Ejecutar**. El registro debe decir "Token OK".
+8. Borra el `.json` descargado cuando termines (ya está guardado en Apps Script).
+
+Cuando cambies `Macros.gs`: **Implementar → Administrar implementaciones → ✏ → Versión: Nueva → Implementar** (la URL no cambia).
+
+### 5. Publicar y crear tu cuenta de administrador
+```powershell
+git add .
+git commit -m "Configura Firebase y Apps Script"
+git push
+```
+1. Instala la app en el iPhone (sección de arriba) y **crea tu cuenta** con el correo de `ADMIN_EMAIL`. Te pedirá un código: déjala en esa pantalla.
+2. En Apps Script elige `hacerAdminInicial` → **Ejecutar**.
+3. En la app toca **"Ya me dieron acceso: comprobar"**. Entrarás como admin.
+4. Para invitar a alguien: **Perfil → Invitaciones (admin) → Crear código**. El código se muestra una sola vez.
+
+---
+
+## Desarrollo local
+```powershell
+npm install
+npm test               # pruebas de lógica y del backend (simulador de Apps Script)
+npm run test:reglas    # reglas de Firestore en el emulador (requiere Java 11+)
+```
+Probar la app contra los emuladores (sin tocar tu proyecto real):
+```powershell
+npx firebase emulators:start --only auth,firestore --project demo-macros
+# en otra terminal:
+npm run servir
+# abre http://localhost:3000/?emu=1
+```
+Pruebas de extremo a extremo (Chromium tamaño iPhone, con conexión y sin conexión), con lo anterior corriendo:
+```powershell
+npx playwright install chromium   # solo la primera vez
+node pruebas/e2e/fase1.mjs docs/capturas
+node pruebas/e2e/actualizacion.mjs
+```
+- `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
+- **Cada vez que cambies un archivo de la app, sube `VERSION` en `sw.js`.** La app mostrará "Nueva versión disponible" (nunca durante un entrenamiento).
+
+## Respaldo
+La exportación JSON/CSV y la restauración llegan en la fase 6. Mientras tanto tus datos viven en Firestore y en la caché del teléfono.

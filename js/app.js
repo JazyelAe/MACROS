@@ -1,0 +1,123 @@
+// Arranque y navegación de Macros.
+import { listo } from './servicios.js';
+import { $, esc, toast, ICONOS } from './util.js';
+import { registrarSW, esIOS, instalada } from './pwa.js';
+import { alCambiarSesion, claims as leerClaims } from './auth.js';
+import { leerPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync } from './datos.js';
+import { pantallaSinConfig, pantallaInstalar, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
+import { pantallaAsistente } from './ui/asistente.js';
+import { pantallaHoy } from './ui/hoy.js';
+import { pantallaPerfil } from './ui/perfil.js';
+import { pantallaAdmin } from './ui/admin.js';
+
+const main = $('#app');
+const barra = $('#barra-superior');
+const pestanas = $('#pestanas');
+
+// Pestañas: cada fase agrega las suyas. Solo aparecen las que ya funcionan.
+const RUTAS = {
+  hoy: { titulo: 'Hoy', icono: ICONOS.hoy, pantalla: pantallaHoy, pestana: true },
+  perfil: { titulo: 'Perfil', icono: ICONOS.perfil, pantalla: pantallaPerfil, pestana: true },
+  admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin }
+};
+
+const ctx = { usuario: null, claims: {}, perfil: null };
+
+function modoSinBarra() {
+  barra.hidden = true;
+  pestanas.hidden = true;
+  main.classList.add('sin-barra');
+}
+
+function modoApp() {
+  barra.hidden = false;
+  pestanas.hidden = false;
+  main.classList.remove('sin-barra');
+  pestanas.innerHTML = Object.entries(RUTAS).filter(([, r]) => r.pestana)
+    .map(([k, r]) => `<a href="#/${k}" data-ruta="${k}">${r.icono}<span>${esc(r.titulo)}</span></a>`).join('');
+  irA();
+}
+
+function irA() {
+  if (!ctx.usuario || !ctx.perfil) return;
+  const clave = (location.hash.match(/^#\/(\w+)/) || [])[1];
+  const ruta = RUTAS[clave] ? clave : 'hoy';
+  $('#titulo-pantalla').textContent = RUTAS[ruta].titulo;
+  pestanas.querySelectorAll('a').forEach((a) => {
+    if (a.dataset.ruta === ruta) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  RUTAS[ruta].pantalla(main, ctx);
+  main.focus({ preventScroll: true });
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', irA);
+
+/* ---------- Indicador de sincronización ---------- */
+alCambiarSync((s) => {
+  const b = $('#estado-sync');
+  b.dataset.estado = s.estado;
+  b.querySelector('.texto').textContent = s.texto;
+  b.title = s.detalle || s.texto;
+});
+$('#estado-sync').addEventListener('click', () => {
+  const b = $('#estado-sync');
+  if (b.dataset.estado === 'error') { toast(b.title, 'error', 6000); limpiarErrorSync(); }
+});
+
+/* ---------- Claims con respaldo sin conexión ---------- */
+async function obtenerClaims(usuario, forzar) {
+  const clave = 'macros-claims-' + usuario.uid;
+  try {
+    const c = await leerClaims(forzar);
+    localStorage.setItem(clave, JSON.stringify({ miembro: c.miembro === true, admin: c.admin === true }));
+    return c;
+  } catch (e) {
+    const guardados = localStorage.getItem(clave);
+    if (guardados) return JSON.parse(guardados);   // sin red: últimos claims conocidos
+    throw e;
+  }
+}
+
+/* ---------- Flujo principal ---------- */
+async function alEntrar(usuario) {
+  ctx.usuario = usuario;
+  ctx.perfil = null;
+  modoSinBarra();
+  main.innerHTML = '<section class="cargando"><div class="spinner"></div><p>Cargando…</p></section>';
+  try {
+    ctx.claims = await obtenerClaims(usuario, false);
+    if (!ctx.claims.miembro) {
+      pantallaInvitacion(main, usuario, (c) => { ctx.claims = c; alEntrar(usuario); });
+      return;
+    }
+    vigilarPendientesAlAbrir();
+    ctx.perfil = await leerPerfil(usuario.uid);
+    if (!ctx.perfil) {
+      pantallaAsistente(main, usuario.uid, (datos) => { ctx.perfil = datos; modoApp(); });
+      return;
+    }
+    modoApp();
+  } catch (e) {
+    console.error(e);
+    main.innerHTML = `<section class="tarjeta vidrio pila"><h2>No se pudo abrir tu cuenta</h2>
+      <p class="suave">${navigator.onLine ? esc(e.message) : 'Estás sin conexión y este dispositivo aún no tiene tus datos. Conéctate una vez para descargarlos.'}</p>
+      <button class="boton primario bloque" id="reintentar">Reintentar</button></section>`;
+    $('#reintentar').addEventListener('click', () => alEntrar(usuario));
+  }
+}
+
+function iniciar() {
+  modoSinBarra();
+  if (!listo) { pantallaSinConfig(main); return; }
+  if (esIOS() && !instalada() && sessionStorage.getItem('macros-seguir-navegador') !== '1') {
+    pantallaInstalar(main, () => { sessionStorage.setItem('macros-seguir-navegador', '1'); iniciar(); });
+    return;
+  }
+  alCambiarSesion((usuario) => {
+    if (usuario) alEntrar(usuario);
+    else { ctx.usuario = null; ctx.perfil = null; modoSinBarra(); pantallaAcceso(main); }
+  });
+}
+
+registrarSW().catch((e) => console.warn('Service worker no registrado:', e));
+iniciar();

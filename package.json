@@ -1,0 +1,19 @@
+{
+  "name": "macros",
+  "private": true,
+  "type": "module",
+  "description": "PWA personal: entrenamiento, macros, agua, sueño y metas. Solo herramientas de desarrollo: la app no se compila.",
+  "scripts": {
+    "test": "node --test pruebas/unit/*.test.mjs apps-script/pruebas/*.test.mjs",
+    "test:reglas": "firebase emulators:exec --only firestore --project demo-macros \"node --test pruebas/reglas/*.test.mjs\"",
+    "vendor": "node tools/vendor-firebase.mjs",
+    "iconos": "python3 tools/iconos.py",
+    "servir": "npx --yes http-server -p 3000 -c-1 ."
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "esbuild": "^0.25.0",
+    "firebase": "^12.0.0",
+    "firebase-tools": "^14.0.0"
+  }
+}

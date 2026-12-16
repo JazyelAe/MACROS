@@ -1,0 +1,54 @@
+// Perfil: datos, unidades, sesión y eliminación de cuenta.
+import { esc, conCarga, toast } from '../util.js';
+import { actualizarPerfil } from '../datos.js';
+import { salir, eliminarCuenta } from '../auth.js';
+import { VERSION_APP } from '../config.js';
+import { htmlPerfil, activarPerfil, leerPerfilForm } from './perfil-form.js';
+
+export function pantallaPerfil(main, ctx) {
+  main.innerHTML = `
+    <form class="tarjeta vidrio" id="form" novalidate>
+      <h2>Tus datos</h2>
+      ${htmlPerfil(ctx.perfil || {})}
+      <button class="boton primario bloque" type="submit">Guardar cambios</button>
+    </form>
+    ${ctx.claims.admin ? '<a class="boton bloque" href="#/admin" style="margin-bottom:14px">Invitaciones (admin)</a>' : ''}
+    <section class="tarjeta vidrio pila">
+      <h2>Cuenta</h2>
+      <p class="suave chico">${esc(ctx.usuario.email)}</p>
+      <button class="boton bloque" id="salir" type="button">Cerrar sesión</button>
+    </section>
+    <section class="tarjeta vidrio pila">
+      <h2>Eliminar cuenta</h2>
+      <p class="suave chico">Borra tu cuenta y <b>todos</b> tus datos. No se puede deshacer. Descarga antes un respaldo si lo quieres conservar.</p>
+      <div class="campo"><label for="clave-borrar">Escribe tu contraseña para confirmar</label>
+        <input id="clave-borrar" type="password" autocomplete="current-password"></div>
+      <button class="boton peligro bloque" id="borrar" type="button">Eliminar mi cuenta y mis datos</button>
+    </section>
+    <p class="suave chico centro">Macros ${esc(VERSION_APP)}</p>`;
+
+  const form = main.querySelector('#form');
+  activarPerfil(form);
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    conCarga(form.querySelector('button[type=submit]'), async () => {
+      const datos = leerPerfilForm(form);
+      const cambios = { nombre: datos.nombre, unidades: datos.unidades };
+      if (datos.estaturaCm) cambios.estaturaCm = datos.estaturaCm;
+      actualizarPerfil(ctx.usuario.uid, cambios);
+      Object.assign(ctx.perfil, cambios);
+      toast('Guardado');
+    });
+  });
+  main.querySelector('#salir').addEventListener('click', () => salir());
+  main.querySelector('#borrar').addEventListener('click', (ev) => {
+    const clave = main.querySelector('#clave-borrar').value;
+    if (!clave) { toast('Escribe tu contraseña.', 'error'); return; }
+    if (!navigator.onLine) { toast('Necesitas conexión para eliminar la cuenta.', 'error'); return; }
+    if (!confirm('¿Eliminar tu cuenta y todos tus datos? No se puede deshacer.')) return;
+    conCarga(ev.currentTarget, async () => {
+      await eliminarCuenta(clave);
+      toast('Cuenta eliminada.');
+    });
+  });
+}

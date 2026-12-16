@@ -1,0 +1,74 @@
+// Service worker de Macros.
+// - Cachés con prefijo propio "macros-": solo se borran esas (otras PWAs comparten el origen *.github.io).
+// - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
+//   "Nueva versión disponible" (nunca durante un entrenamiento).
+// IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
+const VERSION = 'v2';
+const PREFIJO = 'macros-';
+const CACHE_APP = `${PREFIJO}app-${VERSION}`;
+const CACHES_VIGENTES = [CACHE_APP];
+
+const APP_SHELL = [
+  './',
+  'index.html',
+  'manifest.json',
+  'css/app.css',
+  'js/app.js', 'js/config.js', 'js/servicios.js', 'js/util.js', 'js/auth.js', 'js/datos.js',
+  'js/pwa.js', 'js/fechas.js', 'js/unidades.js', 'js/vendor/firebase.js',
+  'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/ui/perfil.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
+  'iconos/icon-192.png', 'iconos/icon-512.png', 'iconos/apple-touch-icon.png'
+];
+
+self.addEventListener('install', (evento) => {
+  evento.waitUntil(caches.open(CACHE_APP).then((c) => c.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' })))));
+});
+
+self.addEventListener('activate', (evento) => {
+  evento.waitUntil((async () => {
+    const nombres = await caches.keys();
+    await Promise.all(nombres
+      .filter((n) => n.startsWith(PREFIJO) && !CACHES_VIGENTES.includes(n))
+      .map((n) => caches.delete(n)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (evento) => {
+  if (evento.data?.tipo === 'activar') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (evento) => {
+  const peticion = evento.request;
+  if (peticion.method !== 'GET') return;
+  const url = new URL(peticion.url);
+  if (url.origin !== self.location.origin) return;             // Firebase, Apps Script, Open Food Facts: directo a la red
+  if (!url.pathname.startsWith(new URL('./', self.registration.scope).pathname)) return;
+  if (peticion.mode === 'navigate') evento.respondWith(redPrimero(peticion));
+  else evento.respondWith(cachePrimero(peticion));
+});
+
+// Páginas: la versión de la red si hay conexión; si no, la copia guardada del app shell.
+async function redPrimero(peticion) {
+  const cache = await caches.open(CACHE_APP);
+  try {
+    const r = await fetch(peticion);
+    if (r.ok) cache.put('index.html', r.clone());
+    return r;
+  } catch {
+    return (await cache.match('index.html')) || new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
+}
+
+// Archivos propios: de la caché de ESTA app (no de cualquier caché del origen); si faltan, de la red.
+async function cachePrimero(peticion) {
+  const cache = await caches.open(CACHE_APP);
+  const guardada = await cache.match(peticion, { ignoreSearch: true });
+  if (guardada) return guardada;
+  try {
+    const r = await fetch(peticion);
+    if (r.ok) cache.put(peticion, r.clone());
+    return r;
+  } catch {
+    return new Response('', { status: 504, statusText: 'Sin conexión' });
+  }
+}

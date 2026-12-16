@@ -1,0 +1,12 @@
+node_modules/
+*.log
+.firebase/
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+# Claves y secretos: nunca al repo
+serviceAccountKey*.json
+*-service-account*.json
+.env*
+.clasp.json
+.clasprc.json

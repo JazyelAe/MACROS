@@ -1,0 +1,74 @@
+// Pruebas de las reglas con el emulador de Firestore: npm run test:reglas
+import test, { before, after, beforeEach } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+
+let entorno;
+before(async () => {
+  entorno = await initializeTestEnvironment({
+    projectId: 'demo-macros',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8') }
+  });
+});
+after(() => entorno.cleanup());
+beforeEach(() => entorno.clearFirestore());
+
+const miembro = (uid) => entorno.authenticatedContext(uid, { miembro: true }).firestore();
+const perfil = (extra = {}) => ({
+  nombre: 'Ejemplo', zona: 'America/Mexico_City', estaturaCm: 175,
+  unidades: { barra: 'kg', maquina: 'lb' }, creado: serverTimestamp(), modificado: serverTimestamp(), ...extra
+});
+
+test('un miembro crea, lee, edita y borra su perfil', async () => {
+  const db = miembro('ana');
+  await assertSucceeds(setDoc(doc(db, 'users/ana'), perfil()));
+  await assertSucceeds(getDoc(doc(db, 'users/ana')));
+  await assertSucceeds(updateDoc(doc(db, 'users/ana'), { nombre: 'Ana', modificado: serverTimestamp() }));
+  await assertSucceeds(deleteDoc(doc(db, 'users/ana')));
+});
+
+test('sin claim de miembro no hay acceso, aunque sea su uid', async () => {
+  const db = entorno.authenticatedContext('ana', {}).firestore();
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil()));
+  await assertFails(getDoc(doc(db, 'users/ana')));
+});
+
+test('sin sesión no hay acceso', async () => {
+  const db = entorno.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, 'users/ana')));
+});
+
+test('un miembro no lee ni escribe el perfil de otro', async () => {
+  await entorno.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'users/ana'), { nombre: 'x' }));
+  const db = miembro('beto');
+  await assertFails(getDoc(doc(db, 'users/ana')));
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil()));
+  await assertFails(deleteDoc(doc(db, 'users/ana')));
+});
+
+test('se rechazan campos extra, tipos erróneos y tamaños excedidos', async () => {
+  const db = miembro('ana');
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil({ rol: 'admin' })));
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil({ estaturaCm: '175' })));
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil({ estaturaCm: 900 })));
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil({ nombre: 'x'.repeat(41) })));
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil({ nombre: '' })));
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil({ zona: 'UTC' })));
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil({ unidades: { barra: 'oz' } })));
+  await assertFails(setDoc(doc(db, 'users/ana'), perfil({ modificado: Timestamp.fromMillis(0) })));
+});
+
+test('no se puede cambiar la fecha de creación', async () => {
+  const db = miembro('ana');
+  await setDoc(doc(db, 'users/ana'), perfil());
+  await assertFails(updateDoc(doc(db, 'users/ana'), { creado: Timestamp.fromMillis(0), modificado: serverTimestamp() }));
+});
+
+test('las invitaciones y cualquier otra ruta están cerradas', async () => {
+  const db = miembro('ana');
+  await assertFails(getDoc(doc(db, 'invitaciones/abc')));
+  await assertFails(setDoc(doc(db, 'invitaciones/abc'), { usada: false }));
+  await assertFails(setDoc(doc(db, 'otra/cosa'), { a: 1 }));
+  await assertFails(setDoc(doc(db, 'users/ana/desconocida/1'), { a: 1 }));
+});

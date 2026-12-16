@@ -1,0 +1,56 @@
+rules_version = '2';
+
+// Reglas de Macros.
+// - Cada persona solo accede a users/{su uid}/...
+// - Además debe ser MIEMBRO: claim `miembro` que pone Apps Script al aceptar una invitación.
+// - Cada documento se valida: campos permitidos, tipos y tamaños.
+// - Todo lo que no está aquí está cerrado (incluida la colección de invitaciones, que solo
+//   lee y escribe la cuenta de servicio de Apps Script, que no pasa por estas reglas).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function dueno(uid) {
+      return request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.miembro == true;
+    }
+
+    function textoCorto(v, max) { return v is string && v.size() <= max; }
+    function unidad(v) { return v in ['kg', 'lb']; }
+
+    // ---------- Perfil ----------
+    function unidadesValidas(u) {
+      return u is map
+          && u.keys().hasOnly(['barra', 'mancuerna', 'maquina', 'polea', 'otro'])
+          && (!('barra' in u) || unidad(u.barra))
+          && (!('mancuerna' in u) || unidad(u.mancuerna))
+          && (!('maquina' in u) || unidad(u.maquina))
+          && (!('polea' in u) || unidad(u.polea))
+          && (!('otro' in u) || unidad(u.otro));
+    }
+
+    function perfilValido(p) {
+      return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'zona', 'creado', 'modificado'])
+          && p.keys().hasAll(['nombre', 'zona', 'creado', 'modificado'])
+          && textoCorto(p.nombre, 40) && p.nombre.size() > 0
+          && p.zona == 'America/Mexico_City'
+          && (!('estaturaCm' in p) || (p.estaturaCm is number && p.estaturaCm >= 100 && p.estaturaCm <= 250))
+          && (!('unidades' in p) || unidadesValidas(p.unidades))
+          && p.creado is timestamp
+          && p.modificado == request.time;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if dueno(uid);
+      allow create: if dueno(uid) && perfilValido(request.resource.data)
+                    && request.resource.data.creado == request.time;
+      allow update: if dueno(uid) && perfilValido(request.resource.data)
+                    && request.resource.data.creado == resource.data.creado;
+    }
+
+    // Todo lo demás: cerrado.
+    match /{ruta=**} {
+      allow read, write: if false;
+    }
+  }
+}

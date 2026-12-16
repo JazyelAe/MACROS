@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Macros</title>
+  <meta name="description" content="Entrenamiento, macros, agua, sueño y metas.">
+  <meta name="theme-color" content="#070d1a">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Macros">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="iconos/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="fondo" aria-hidden="true"></div>
+
+  <header class="barra-superior vidrio" id="barra-superior" hidden>
+    <h1 id="titulo-pantalla">Hoy</h1>
+    <button class="estado-sync" id="estado-sync" type="button" aria-live="polite">
+      <span class="punto"></span><span class="texto">…</span>
+    </button>
+  </header>
+
+  <main id="app" tabindex="-1">
+    <section class="cargando" aria-busy="true"><div class="spinner"></div><p>Cargando…</p></section>
+  </main>
+
+  <nav class="pestanas vidrio" id="pestanas" hidden aria-label="Secciones"></nav>
+
+  <div class="aviso-version vidrio" id="aviso-version" hidden role="status">
+    <span>Nueva versión disponible</span>
+    <button type="button" class="boton chico primario" id="boton-actualizar">Actualizar</button>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript><p class="noscript">Macros necesita JavaScript.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
