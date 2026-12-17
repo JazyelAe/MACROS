@@ -36,7 +36,7 @@ export function limpiarErrorSync() { estado.error = null; avisar(); }
  * sin conexión queda pendiente (y guardada en IndexedDB) hasta reconectar.
  * No hace falta esperarla para seguir: la caché local ya tiene el cambio.
  */
-function escribir(promesa) {
+export function escribir(promesa) {
   estado.pendientes++;
   avisar();
   promesa
@@ -55,18 +55,20 @@ export async function leerPerfil(uid) {
 
 export function crearPerfil(uid, datos) {
   return escribir(setDoc(refPerfil(uid), {
-    nombre: datos.nombre, estaturaCm: datos.estaturaCm, unidades: datos.unidades,
+    nombre: datos.nombre, unidades: datos.unidades,
+    ...(datos.estaturaCm != null ? { estaturaCm: datos.estaturaCm } : {}),   // opcional: Firestore no acepta undefined
     zona: ZONA, creado: serverTimestamp(), modificado: serverTimestamp()
   }));
 }
 
 export function actualizarPerfil(uid, cambios) {
+  // Rutas con punto ('entreno.rango') actualizan solo ese campo.
   return escribir(updateDoc(refPerfil(uid), { ...cambios, modificado: serverTimestamp() }));
 }
 
 /* ---------- Eliminación de cuenta ---------- */
 // Subcolecciones de users/{uid}. Cada fase agrega las suyas (y sus reglas).
-export const SUBCOLECCIONES = [];
+export const SUBCOLECCIONES = ['entrenos', 'rutinas', 'ejercicios', 'dias'];
 
 export async function borrarTodosMisDatos(uid) {
   for (const nombre of SUBCOLECCIONES) {

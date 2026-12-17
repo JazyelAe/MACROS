@@ -29,13 +29,26 @@ service cloud.firestore {
           && (!('otro' in u) || unidad(u.otro));
     }
 
+    function entrenoAjustesValidos(e) {
+      return e is map
+          && e.keys().hasOnly(['plantillaHD', 'descansoPorTipo', 'rango', 'incrementos', 'barraKg', 'discosKg', 'discosLb'])
+          && (!('plantillaHD' in e) || e.plantillaHD is map)
+          && (!('descansoPorTipo' in e) || e.descansoPorTipo is map)
+          && (!('rango' in e) || (e.rango is list && e.rango.size() == 2))
+          && (!('incrementos' in e) || e.incrementos is map)
+          && (!('barraKg' in e) || (e.barraKg is number && e.barraKg >= 0 && e.barraKg <= 50))
+          && (!('discosKg' in e) || (e.discosKg is list && e.discosKg.size() <= 15))
+          && (!('discosLb' in e) || (e.discosLb is list && e.discosLb.size() <= 15));
+    }
+
     function perfilValido(p) {
-      return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'zona', 'creado', 'modificado'])
+      return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'entreno', 'zona', 'creado', 'modificado'])
           && p.keys().hasAll(['nombre', 'zona', 'creado', 'modificado'])
           && textoCorto(p.nombre, 40) && p.nombre.size() > 0
           && p.zona == 'America/Mexico_City'
           && (!('estaturaCm' in p) || (p.estaturaCm is number && p.estaturaCm >= 100 && p.estaturaCm <= 250))
           && (!('unidades' in p) || unidadesValidas(p.unidades))
+          && (!('entreno' in p) || entrenoAjustesValidos(p.entreno))
           && p.creado is timestamp
           && p.modificado == request.time;
     }
@@ -46,6 +59,80 @@ service cloud.firestore {
                     && request.resource.data.creado == request.time;
       allow update: if dueno(uid) && perfilValido(request.resource.data)
                     && request.resource.data.creado == resource.data.creado;
+    }
+
+    // ---------- Entrenamiento ----------
+    function grupoValido(g) {
+      return g in ['cuadriceps', 'isquios', 'gluteo', 'pantorrilla', 'pecho', 'espalda', 'hombro', 'trapecio',
+                   'biceps', 'triceps', 'abdomen', 'antebrazo', 'otro'];
+    }
+    function ejercicioValido(e) {
+      return e.keys().hasOnly(['nombre', 'grupo', 'equipo', 'unidad', 'incremento', 'rango', 'base', 'oculto',
+                               'records', 'ultima', 'historialTope', 'modificado'])
+          && e.keys().hasAll(['nombre', 'grupo', 'equipo', 'unidad', 'incremento', 'modificado'])
+          && textoCorto(e.nombre, 60) && e.nombre.size() > 0
+          && grupoValido(e.grupo)
+          && e.equipo in ['barra', 'mancuerna', 'maquina', 'polea', 'otro']
+          && unidad(e.unidad)
+          && e.incremento is number && e.incremento > 0 && e.incremento <= 50
+          && (!('rango' in e) || (e.rango is list && e.rango.size() == 2))
+          && (!('base' in e) || textoCorto(e.base, 60))
+          && (!('oculto' in e) || e.oculto is bool)
+          && (!('records' in e) || e.records is map)
+          && (!('ultima' in e) || e.ultima is map)
+          && (!('historialTope' in e) || (e.historialTope is list && e.historialTope.size() <= 6))
+          && e.modificado == request.time;
+    }
+    match /users/{uid}/ejercicios/{id} {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid) && id.size() <= 64 && ejercicioValido(request.resource.data);
+    }
+
+    function rutinaValida(r) {
+      return r.keys().hasOnly(['nombre', 'dias', 'ejercicios', 'orden', 'modificado'])
+          && textoCorto(r.nombre, 40) && r.nombre.size() > 0
+          && r.dias is list && r.dias.size() <= 7
+          && r.ejercicios is list && r.ejercicios.size() <= 30
+          && (!('orden' in r) || r.orden is number)
+          && r.modificado == request.time;
+    }
+    match /users/{uid}/rutinas/{id} {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid) && rutinaValida(request.resource.data);
+    }
+
+    function fechaValida(f) { return f is string && f.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+
+    function entrenoValido(e) {
+      return e.keys().hasOnly(['fecha', 'inicio', 'fin', 'estado', 'rutinaId', 'rutinaNombre', 'notas',
+                               'ejercicios', 'resumen', 'origen', 'importLote', 'modificado'])
+          && e.keys().hasAll(['fecha', 'inicio', 'estado', 'ejercicios', 'modificado'])
+          && fechaValida(e.fecha)
+          && e.inicio is number
+          && (!('fin' in e) || e.fin == null || e.fin is number)
+          && e.estado in ['activo', 'terminado']
+          && (!('rutinaId' in e) || e.rutinaId == null || textoCorto(e.rutinaId, 64))
+          && (!('rutinaNombre' in e) || textoCorto(e.rutinaNombre, 60))
+          && (!('notas' in e) || textoCorto(e.notas, 1000))
+          && e.ejercicios is map && e.ejercicios.size() <= 30
+          && (!('resumen' in e) || e.resumen is map)
+          && e.modificado == request.time;
+    }
+    match /users/{uid}/entrenos/{id} {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid) && entrenoValido(request.resource.data);
+    }
+
+    // Un documento por día local (AAAA-MM-DD). Cada módulo agrega su campo en su fase.
+    function diaValido(d, fecha) {
+      return d.keys().hasOnly(['fecha', 'entreno', 'modificado'])
+          && d.fecha == fecha
+          && (!('entreno' in d) || d.entreno is map)
+          && d.modificado == request.time;
+    }
+    match /users/{uid}/dias/{fecha} {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid) && fechaValida(fecha) && diaValido(request.resource.data, fecha);
     }
 
     // Todo lo demás: cerrado.

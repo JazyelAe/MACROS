@@ -9,6 +9,11 @@ import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
 import { pantallaPerfil } from './ui/perfil.js';
 import { pantallaAdmin } from './ui/admin.js';
+import { pantallaEntreno, pantallaHistorial } from './ui/entreno.js';
+import { pantallaSesion, iniciarBarraDescanso, ocultarBarraDescanso } from './ui/sesion.js';
+import { pantallaRutina, pantallaEjercicios } from './ui/rutinas.js';
+import { pantallaAjustes } from './ui/ajustes-entreno.js';
+import { cargarActiva, activa, enviar } from './sesion-estado.js';
 
 const main = $('#app');
 const barra = $('#barra-superior');
@@ -17,11 +22,17 @@ const pestanas = $('#pestanas');
 // Pestañas: cada fase agrega las suyas. Solo aparecen las que ya funcionan.
 const RUTAS = {
   hoy: { titulo: 'Hoy', icono: ICONOS.hoy, pantalla: pantallaHoy, pestana: true },
+  entreno: { titulo: 'Entreno', icono: ICONOS.entreno, pantalla: pantallaEntreno, pestana: true },
   perfil: { titulo: 'Perfil', icono: ICONOS.perfil, pantalla: pantallaPerfil, pestana: true },
-  admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin }
+  sesion: { titulo: 'Entrenando', pantalla: pantallaSesion, pestanaDe: 'entreno' },
+  rutina: { titulo: 'Rutina', pantalla: pantallaRutina, pestanaDe: 'entreno' },
+  ejercicios: { titulo: 'Ejercicios', pantalla: pantallaEjercicios, pestanaDe: 'entreno' },
+  ajustes: { titulo: 'Ajustes', pantalla: pantallaAjustes, pestanaDe: 'entreno' },
+  historial: { titulo: 'Historial', pantalla: pantallaHistorial, pestanaDe: 'entreno' },
+  admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
 };
 
-const ctx = { usuario: null, claims: {}, perfil: null };
+const ctx = { usuario: null, claims: {}, perfil: null, params: [] };
 
 function modoSinBarra() {
   barra.hidden = true;
@@ -40,13 +51,20 @@ function modoApp() {
 
 function irA() {
   if (!ctx.usuario || !ctx.perfil) return;
-  const clave = (location.hash.match(/^#\/(\w+)/) || [])[1];
-  const ruta = RUTAS[clave] ? clave : 'hoy';
+  const partes = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const ruta = RUTAS[partes[0]] ? partes[0] : 'hoy';
+  ctx.params = partes.slice(1);
+  if (activa.sesion) enviar(ctx.usuario.uid);   // al cambiar de pantalla se envían las ediciones pendientes
   $('#titulo-pantalla').textContent = RUTAS[ruta].titulo;
+  const pestana = RUTAS[ruta].pestanaDe || ruta;
   pestanas.querySelectorAll('a').forEach((a) => {
-    if (a.dataset.ruta === ruta) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (a.dataset.ruta === pestana) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  RUTAS[ruta].pantalla(main, ctx);
+  if (activa.finDescanso) iniciarBarraDescanso(); else ocultarBarraDescanso();
+  Promise.resolve(RUTAS[ruta].pantalla(main, ctx)).catch((e) => {
+    console.error(e);
+    main.innerHTML = `<section class="tarjeta vidrio"><h2>Algo falló</h2><p class="suave">${esc(e.message)}</p></section>`;
+  });
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
 }
@@ -81,6 +99,7 @@ async function obtenerClaims(usuario, forzar) {
 /* ---------- Flujo principal ---------- */
 async function alEntrar(usuario) {
   ctx.usuario = usuario;
+  window.__uid = usuario.uid;
   ctx.perfil = null;
   modoSinBarra();
   main.innerHTML = '<section class="cargando"><div class="spinner"></div><p>Cargando…</p></section>';
@@ -96,6 +115,8 @@ async function alEntrar(usuario) {
       pantallaAsistente(main, usuario.uid, (datos) => { ctx.perfil = datos; modoApp(); });
       return;
     }
+    await cargarActiva(usuario.uid).catch((e) => console.warn('Sin sesión activa recuperable', e));
+    if (activa.sesion && !location.hash.startsWith('#/sesion')) location.hash = '#/sesion';   // reanuda el entrenamiento
     modoApp();
   } catch (e) {
     console.error(e);

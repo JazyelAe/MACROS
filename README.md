@@ -11,12 +11,21 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Base, instalación, cuenta, invitaciones, perfil, sin conexión, actualización | ✅ |
-| 2 | Entrenamiento | pendiente |
+| 2 | Entrenamiento (rutinas, heavy duty, descanso, historial, récords, calculadora). Importar de Hevy: pendiente de un CSV real | ✅ |
 | 3 | Macros | pendiente |
 | 4 | Agua y sueño | pendiente |
 | 5 | Metas | pendiente |
 | 6 | Reportes y respaldo | pendiente |
 | 7 | Pulido | pendiente |
+
+## Uso: entrenamiento
+1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
+2. **Entreno → + Nueva**: nombre, días de la semana y ejercicios. Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Marca una letra para hacer superseries.
+3. **Hoy → ▶ Empezar**: los pesos vienen de la última vez. Toca una serie para editarla y **✓** para marcarla; arranca el descanso. Al cambiar el peso de la serie al fallo se recalculan las demás.
+4. Si cierras la app a media sesión, al abrirla vuelve a la sesión. Funciona sin conexión y se sincroniza después.
+5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio. La próxima vez verás "Antes" y una sugerencia de doble progresión.
+
+Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que el aviso de fin de descanso no suena (al volver verás el tiempo real). Una PWA no lee Apple Salud.
 
 ## Instalar en el iPhone
 1. Abre `https://<tu-usuario>.github.io/macros/` en **Safari**.
@@ -113,6 +122,7 @@ Pruebas de extremo a extremo (Chromium tamaño iPhone, con conexión y sin conex
 ```powershell
 npx playwright install chromium   # solo la primera vez
 node pruebas/e2e/fase1.mjs docs/capturas
+node pruebas/e2e/fase2.mjs docs/capturas
 node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.

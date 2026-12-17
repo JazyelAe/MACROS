@@ -1,6 +1,7 @@
 // Perfil: datos, unidades, sesión y eliminación de cuenta.
 import { esc, conCarga, toast } from '../util.js';
 import { actualizarPerfil } from '../datos.js';
+import { quitarCampo } from '../datos-entreno.js';
 import { salir, eliminarCuenta } from '../auth.js';
 import { VERSION_APP } from '../config.js';
 import { htmlPerfil, activarPerfil, leerPerfilForm } from './perfil-form.js';
@@ -34,9 +35,10 @@ export function pantallaPerfil(main, ctx) {
     conCarga(form.querySelector('button[type=submit]'), async () => {
       const datos = leerPerfilForm(form);
       const cambios = { nombre: datos.nombre, unidades: datos.unidades };
-      if (datos.estaturaCm) cambios.estaturaCm = datos.estaturaCm;
+      cambios.estaturaCm = datos.estaturaCm ?? quitarCampo();   // vacía = se borra
       actualizarPerfil(ctx.usuario.uid, cambios);
-      Object.assign(ctx.perfil, cambios);
+      Object.assign(ctx.perfil, cambios, { estaturaCm: datos.estaturaCm });
+      if (datos.estaturaCm == null) delete ctx.perfil.estaturaCm;
       toast('Guardado');
     });
   });

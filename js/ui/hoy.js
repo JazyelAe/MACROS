@@ -1,17 +1,27 @@
-// Pantalla Hoy. En esta fase solo muestra la fecha y el estado; cada módulo agrega su tarjeta.
+// Pantalla Hoy: resumen del día. Cada módulo agrega su tarjeta.
 import { esc } from '../util.js';
-import { fechaLocal, fechaLarga } from '../fechas.js';
+import { fechaLocal, fechaLarga, diaSemana } from '../fechas.js';
+import { rutinas } from '../datos-entreno.js';
+import { tarjetaSesionActiva, empezar } from './entreno.js';
+import { activa } from '../sesion-estado.js';
 
-export function pantallaHoy(main, ctx) {
+export async function pantallaHoy(main, ctx) {
   const hoy = fechaLocal();
+  const lista = activa.sesion ? [] : await rutinas(ctx.usuario.uid).catch(() => []);
+  const deHoy = lista.filter((r) => r.dias?.includes(diaSemana(hoy)));
   main.innerHTML = `
     <section class="tarjeta vidrio">
       <p class="suave chico" style="margin:0;text-transform:capitalize">${esc(fechaLarga(hoy))}</p>
       <p class="grande" style="margin:6px 0 0">Hola, ${esc(ctx.perfil?.nombre || '')}</p>
     </section>
-    <section class="tarjeta vidrio">
-      <h2>Tu cuenta está lista</h2>
-      <p class="suave">Esta es la primera versión: cuenta, perfil y funcionamiento sin conexión.
-      El registro de entrenamiento llega en la siguiente actualización.</p>
-    </section>`;
+    ${tarjetaSesionActiva()}
+    ${!activa.sesion ? (deHoy.length ? deHoy.map((r) => `
+      <section class="tarjeta vidrio destacada">
+        <p class="suave chico" style="margin:0">Rutina de hoy</p>
+        <h2 style="margin:4px 0 12px;font-size:1.4rem">${esc(r.nombre)} <span class="suave chico">· ${r.ejercicios.length} ejercicios</span></h2>
+        <button class="boton primario bloque" data-empezar="${esc(r.id)}">▶ Empezar entrenamiento</button>
+      </section>`).join('') : `<section class="tarjeta vidrio">
+        <h2>${lista.length ? 'Hoy no hay rutina asignada' : 'Crea tu primera rutina'}</h2>
+        <a class="boton bloque" href="#/entreno">Ir a Entreno</a></section>`) : ''}`;
+  main.querySelectorAll('[data-empezar]').forEach((b) => b.addEventListener('click', () => empezar(ctx, deHoy.find((r) => r.id === b.dataset.empezar))));
 }

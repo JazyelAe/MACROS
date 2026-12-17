@@ -1,0 +1,355 @@
+{
+ "version": 1,
+ "grupos": {
+  "cuadriceps": "Cuádriceps",
+  "isquios": "Isquiotibiales",
+  "gluteo": "Glúteo",
+  "pantorrilla": "Pantorrilla",
+  "pecho": "Pecho",
+  "espalda": "Espalda",
+  "hombro": "Hombro",
+  "trapecio": "Trapecio",
+  "biceps": "Bíceps",
+  "triceps": "Tríceps",
+  "abdomen": "Abdomen",
+  "antebrazo": "Antebrazo"
+ },
+ "ejercicios": [
+  {
+   "id": "b-sentadilla-barra",
+   "nombre": "Sentadilla con barra",
+   "grupo": "cuadriceps",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-sentadilla-frontal",
+   "nombre": "Sentadilla frontal",
+   "grupo": "cuadriceps",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-sentadilla-hack",
+   "nombre": "Sentadilla hack (máquina)",
+   "grupo": "cuadriceps",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-prensa-piernas",
+   "nombre": "Prensa de piernas",
+   "grupo": "cuadriceps",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-extension-cuadriceps",
+   "nombre": "Extensión de cuádriceps",
+   "grupo": "cuadriceps",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-zancada-mancuernas",
+   "nombre": "Zancadas con mancuernas",
+   "grupo": "cuadriceps",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-bulgara-mancuernas",
+   "nombre": "Sentadilla búlgara con mancuernas",
+   "grupo": "cuadriceps",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-peso-muerto",
+   "nombre": "Peso muerto convencional",
+   "grupo": "isquios",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-peso-muerto-rumano",
+   "nombre": "Peso muerto rumano",
+   "grupo": "isquios",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-rumano-mancuernas",
+   "nombre": "Peso muerto rumano con mancuernas",
+   "grupo": "isquios",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-curl-femoral-acostado",
+   "nombre": "Curl femoral acostado",
+   "grupo": "isquios",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-curl-femoral-sentado",
+   "nombre": "Curl femoral sentado",
+   "grupo": "isquios",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-hip-thrust",
+   "nombre": "Empuje de cadera con barra",
+   "grupo": "gluteo",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-abduccion-cadera",
+   "nombre": "Abducción de cadera (máquina)",
+   "grupo": "gluteo",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-pantorrilla-de-pie",
+   "nombre": "Elevación de talones de pie",
+   "grupo": "pantorrilla",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-pantorrilla-sentado",
+   "nombre": "Elevación de talones sentado",
+   "grupo": "pantorrilla",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-press-banca",
+   "nombre": "Press de banca con barra",
+   "grupo": "pecho",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-press-inclinado-barra",
+   "nombre": "Press inclinado con barra",
+   "grupo": "pecho",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-press-banca-mancuernas",
+   "nombre": "Press de banca con mancuernas",
+   "grupo": "pecho",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-press-inclinado-mancuernas",
+   "nombre": "Press inclinado con mancuernas",
+   "grupo": "pecho",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-press-pecho-maquina",
+   "nombre": "Press de pecho en máquina",
+   "grupo": "pecho",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-aperturas-maquina",
+   "nombre": "Aperturas en máquina",
+   "grupo": "pecho",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-cruce-poleas",
+   "nombre": "Cruce de poleas",
+   "grupo": "pecho",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-fondos",
+   "nombre": "Fondos en paralelas",
+   "grupo": "pecho",
+   "equipo": "otro"
+  },
+  {
+   "id": "b-dominadas",
+   "nombre": "Dominadas",
+   "grupo": "espalda",
+   "equipo": "otro"
+  },
+  {
+   "id": "b-jalon-pecho",
+   "nombre": "Jalón al pecho",
+   "grupo": "espalda",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-jalon-agarre-cerrado",
+   "nombre": "Jalón con agarre cerrado",
+   "grupo": "espalda",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-remo-barra",
+   "nombre": "Remo con barra",
+   "grupo": "espalda",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-remo-mancuerna",
+   "nombre": "Remo con mancuerna a una mano",
+   "grupo": "espalda",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-remo-sentado-polea",
+   "nombre": "Remo sentado en polea",
+   "grupo": "espalda",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-remo-maquina",
+   "nombre": "Remo en máquina",
+   "grupo": "espalda",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-pullover-polea",
+   "nombre": "Pullover en polea",
+   "grupo": "espalda",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-press-militar",
+   "nombre": "Press militar con barra",
+   "grupo": "hombro",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-press-hombro-mancuernas",
+   "nombre": "Press de hombro con mancuernas",
+   "grupo": "hombro",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-press-hombro-maquina",
+   "nombre": "Press de hombro en máquina",
+   "grupo": "hombro",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-elevaciones-laterales",
+   "nombre": "Elevaciones laterales con mancuernas",
+   "grupo": "hombro",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-laterales-polea",
+   "nombre": "Elevación lateral en polea",
+   "grupo": "hombro",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-pajaros-maquina",
+   "nombre": "Aperturas posteriores en máquina",
+   "grupo": "hombro",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-face-pull",
+   "nombre": "Jalón a la cara en polea",
+   "grupo": "hombro",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-encogimientos",
+   "nombre": "Encogimientos con mancuernas",
+   "grupo": "trapecio",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-curl-barra",
+   "nombre": "Curl de bíceps con barra",
+   "grupo": "biceps",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-curl-mancuernas",
+   "nombre": "Curl de bíceps con mancuernas",
+   "grupo": "biceps",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-curl-martillo",
+   "nombre": "Curl martillo",
+   "grupo": "biceps",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-curl-predicador",
+   "nombre": "Curl en banco predicador",
+   "grupo": "biceps",
+   "equipo": "maquina"
+  },
+  {
+   "id": "b-curl-polea",
+   "nombre": "Curl de bíceps en polea",
+   "grupo": "biceps",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-press-frances",
+   "nombre": "Press francés con barra",
+   "grupo": "triceps",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-extension-triceps-polea",
+   "nombre": "Extensión de tríceps en polea",
+   "grupo": "triceps",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-extension-triceps-cuerda",
+   "nombre": "Extensión de tríceps con cuerda",
+   "grupo": "triceps",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-extension-sobre-cabeza",
+   "nombre": "Extensión de tríceps sobre la cabeza",
+   "grupo": "triceps",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-press-cerrado",
+   "nombre": "Press de banca agarre cerrado",
+   "grupo": "triceps",
+   "equipo": "barra"
+  },
+  {
+   "id": "b-crunch-polea",
+   "nombre": "Crunch en polea",
+   "grupo": "abdomen",
+   "equipo": "polea"
+  },
+  {
+   "id": "b-elevacion-piernas",
+   "nombre": "Elevación de piernas colgado",
+   "grupo": "abdomen",
+   "equipo": "otro"
+  },
+  {
+   "id": "b-plancha",
+   "nombre": "Plancha",
+   "grupo": "abdomen",
+   "equipo": "otro"
+  },
+  {
+   "id": "b-curl-muneca",
+   "nombre": "Curl de muñeca",
+   "grupo": "antebrazo",
+   "equipo": "mancuerna"
+  },
+  {
+   "id": "b-muscle-up",
+   "nombre": "Muscle-up",
+   "grupo": "espalda",
+   "equipo": "otro"
+  },
+  {
+   "id": "b-flexiones",
+   "nombre": "Flexiones",
+   "grupo": "pecho",
+   "equipo": "otro"
+  }
+ ]
+}

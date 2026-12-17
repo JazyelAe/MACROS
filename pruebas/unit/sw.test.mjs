@@ -12,7 +12,7 @@ const archivos = (dir) => readdirSync(dir).flatMap((n) => {
 test('APP_SHELL contiene todos los .js, .css y el manifest', () => {
   const sw = readFileSync('sw.js', 'utf8');
   const shell = JSON.parse('[' + sw.match(/const APP_SHELL = \[([\s\S]*?)\];/)[1].replace(/'/g, '"') + ']');
-  const necesarios = [...archivos('js'), ...archivos('css'), 'manifest.json', 'index.html'];
+  const necesarios = [...archivos('js'), ...archivos('css'), ...archivos('datos'), 'manifest.json', 'index.html'];
   const faltan = necesarios.filter((a) => !shell.includes(a));
   assert.deepEqual(faltan, []);
 });

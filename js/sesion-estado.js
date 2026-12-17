@@ -1,0 +1,126 @@
+// Estado del entrenamiento activo: borrador local primero, Firestore después.
+import { leerBorrador, guardarBorrador, borrarBorrador } from './borrador.js';
+import { crearEntreno, actualizarEntreno, entrenoActivo, borrarEntreno, guardarEjercicio, sumarAlDia, catalogo as leerCatalogo } from './datos-entreno.js';
+import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes } from './entreno.js';
+import { actualizarRecords } from './fuerza.js';
+import { fechaLocal } from './fechas.js';
+import { nuevoId } from './ids.js';
+import { marcarActividadEnCurso, mantenerPantalla } from './pwa.js';
+
+const CLAVE = 'sesion';
+export const activa = { id: null, sesion: null, finDescanso: null, totalDescanso: 0, catalogo: null };
+let pendientes = {};          // rutas de Firestore aún no enviadas (ediciones de peso/reps)
+let temporizadorFlush = null;
+
+const copia = () => ({ id: activa.id, sesion: activa.sesion, finDescanso: activa.finDescanso, totalDescanso: activa.totalDescanso });
+
+/** Al abrir la app: reanuda la sesión del borrador local o, si no hay, la activa en Firestore. */
+export async function cargarActiva(uid) {
+  const b = await leerBorrador(CLAVE).catch(() => null);
+  if (b?.sesion?.estado === 'activo' && b.uid === uid) {
+    Object.assign(activa, b);
+    // Re-envía la sesión completa por si Firestore perdió la cola (p. ej., iOS borró la caché del sitio).
+    actualizarEntreno(uid, activa.id, { ejercicios: activa.sesion.ejercicios, notas: activa.sesion.notas || '' })
+      .catch(() => crearEntreno(uid, activa.id, activa.sesion));
+  } else {
+    const f = await entrenoActivo(uid).catch(() => null);
+    if (f) {
+      const { id, modificado, ...sesion } = f;
+      Object.assign(activa, { id, sesion, finDescanso: null, totalDescanso: 0 });
+      await guardarBorrador(CLAVE, { ...copia(), uid });
+    }
+  }
+  if (activa.sesion) { marcarActividadEnCurso(true); }
+  return activa.sesion;
+}
+
+export async function asegurarCatalogo(uid, perfil, forzar = false) {
+  if (!activa.catalogo || forzar) activa.catalogo = await leerCatalogo(uid, perfil);
+  return activa.catalogo;
+}
+
+export async function iniciar(uid, perfil, rutina, items) {
+  const catalogo = await asegurarCatalogo(uid, perfil, true);
+  const sesion = crearSesion({ rutina, items, catalogo, perfil, inicio: Date.now(), fecha: fechaLocal(), nuevoId: () => nuevoId(8) });
+  Object.assign(activa, { id: nuevoId(), sesion, finDescanso: null, totalDescanso: 0 });
+  await guardarBorrador(CLAVE, { ...copia(), uid });
+  crearEntreno(uid, activa.id, sesion);
+  marcarActividadEnCurso(true);
+  mantenerPantalla(true);
+}
+
+/** Aplica un cambio local, lo guarda en el borrador y agenda (o envía ya) las rutas a Firestore. */
+export async function cambiar(uid, rutas, { inmediato = false } = {}) {
+  await guardarBorrador(CLAVE, { ...copia(), uid });
+  Object.assign(pendientes, rutas);
+  clearTimeout(temporizadorFlush);
+  if (inmediato) enviar(uid);
+  else temporizadorFlush = setTimeout(() => enviar(uid), 3000);
+}
+
+export function enviar(uid) {
+  clearTimeout(temporizadorFlush);
+  if (!activa.id || !Object.keys(pendientes).length) return;
+  const r = pendientes;
+  pendientes = {};
+  actualizarEntreno(uid, activa.id, r);
+}
+
+/** Guarda el descanso (solo local: es estado de pantalla). */
+export async function fijarDescanso(uid, segundos) {
+  activa.finDescanso = segundos > 0 ? Date.now() + segundos * 1000 : null;
+  activa.totalDescanso = segundos;
+  await guardarBorrador(CLAVE, { ...copia(), uid });
+}
+
+export function agregarEjercicio(perfil, ejercicioId) {
+  const ej = activa.catalogo[ejercicioId];
+  const eid = nuevoId(8);
+  const orden = Math.max(-1, ...Object.values(activa.sesion.ejercicios).map((e) => e.orden)) + 1;
+  activa.sesion.ejercicios[eid] = {
+    ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento,
+    plantilla: 'libre', segundo: false, superserie: null, orden, notas: '',
+    series: seriesIniciales({ plantilla: 'libre', series: 3 }, ej, ajustes(perfil), false, () => nuevoId(8))
+  };
+  return eid;
+}
+
+function limpiar(uid) {
+  clearTimeout(temporizadorFlush);
+  pendientes = {};
+  Object.assign(activa, { id: null, sesion: null, finDescanso: null, totalDescanso: 0 });
+  marcarActividadEnCurso(false);
+  mantenerPantalla(false);
+  return borrarBorrador(CLAVE);
+}
+
+/** Termina: resumen, memoria y récords de cada ejercicio, y suma al día. Devuelve {id, resumen, records}. */
+export async function terminar(uid, perfil) {
+  enviar(uid);
+  const { id, sesion } = activa;
+  const catalogo = await asegurarCatalogo(uid, perfil);
+  const fin = Date.now();
+  const r = resumen(sesion, fin);
+  const recordsNuevos = [];
+  for (const [, ej] of ordenados(sesion.ejercicios)) {
+    const previo = catalogo[ej.ejercicioId] || {};
+    const memoria = memoriaEjercicio(ej, sesion.fecha, previo);
+    if (!memoria) continue;
+    const { records, nuevos } = actualizarRecords(previo.records, Object.values(ej.series), sesion.fecha);
+    if (nuevos.length && previo.records) recordsNuevos.push({ nombre: ej.nombre, nuevos });   // el primer registro no cuenta como récord
+    const actualizado = { ...previo, ...memoria, records };
+    catalogo[ej.ejercicioId] = actualizado;
+    guardarEjercicio(uid, ej.ejercicioId, actualizado);
+  }
+  const { porGrupo, ...resumenDia } = r;
+  actualizarEntreno(uid, id, { estado: 'terminado', fin, resumen: r });
+  sumarAlDia(uid, sesion.fecha, id, resumenDia);
+  await limpiar(uid);
+  return { id, resumen: r, recordsNuevos };
+}
+
+export async function descartar(uid) {
+  const id = activa.id;
+  await limpiar(uid);
+  if (id) borrarEntreno(uid, id);
+}

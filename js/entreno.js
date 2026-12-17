@@ -1,0 +1,157 @@
+// Lógica de una sesión de entrenamiento. Módulo puro (sin DOM ni Firestore).
+import { pesosHD, epley } from './fuerza.js';
+import { aKg } from './unidades.js';
+
+export const TIPOS = ['calentamiento', 'normal', 'fallo', 'drop', 'backoff'];
+export const NOMBRE_TIPO = { calentamiento: 'Aprox', normal: 'Normal', fallo: 'Fallo', drop: 'Drop', backoff: 'Back-off' };
+
+/**
+ * Configuración de entrenamiento por omisión: valores GENÉRICOS de ejemplo.
+ * La configuración real de cada persona se captura en la app (Perfil → Entrenamiento) y vive en su perfil.
+ */
+export const AJUSTES_BASE = {
+  plantillaHD: { principal: { aprox: [{ pct: 40, reps: 10 }, { pct: 65, reps: 5 }] }, segunda: { aprox: [{ pct: 60, reps: 5 }] }, backoffPct: -15 },
+  descansoPorTipo: { calentamiento: 60, normal: 120, fallo: 180, drop: 0, backoff: 150 },
+  rango: [6, 10],
+  incrementos: { barra: 2.5, mancuerna: 2, maquina: 5, polea: 5, otro: 1 },
+  barraKg: 20,
+  discosKg: [25, 20, 15, 10, 5, 2.5, 1.25],
+  discosLb: [45, 35, 25, 10, 5, 2.5]
+};
+
+export const ajustes = (perfil) => ({ ...AJUSTES_BASE, ...(perfil?.entreno || {}) });
+
+/** Peso guardado de una serie: valor y unidad originales + kg. */
+export function conKg(serie) {
+  return { ...serie, kg: serie.valor === null || serie.valor === undefined ? null : aKg(serie.valor, serie.unidad) };
+}
+
+/** Serie de la sesión anterior del mismo tipo y posición dentro de ese tipo. */
+export function anteriorDe(ej, tipo, indiceEnTipo) {
+  const previas = (ej.ultima?.series || []).filter((s) => s.tipo === tipo);
+  return previas[indiceEnTipo] || null;
+}
+
+/** ¿Hay antes en la rutina otro ejercicio heavy duty del mismo grupo muscular? */
+export function esSegundo(items, i, catalogo) {
+  const grupo = catalogo[items[i].ejercicioId]?.grupo;
+  return items.slice(0, i).some((it) => it.plantilla === 'hd' && catalogo[it.ejercicioId]?.grupo === grupo);
+}
+
+/** Series iniciales de un ejercicio, precargadas con la plantilla y la sesión anterior. */
+export function seriesIniciales(item, ej, aj, segundo, nuevoId) {
+  const unidad = ej.unidad;
+  const ultimoTope = ej.historialTope?.[0];
+  let base;
+  if (item.plantilla === 'hd') {
+    const tope = ultimoTope && ultimoTope.unidad === unidad ? ultimoTope.valor : null;
+    const p = segundo ? aj.plantillaHD.segunda : aj.plantillaHD.principal;
+    base = pesosHD(tope, ej.incremento, { aprox: p.aprox, backoffPct: aj.plantillaHD.backoffPct });
+  } else {
+    base = Array.from({ length: item.series || 3 }, () => ({ tipo: 'normal', valor: null, reps: null }));
+  }
+  const cuenta = {};
+  const series = {};
+  base.forEach((s, orden) => {
+    const idx = cuenta[s.tipo] = (cuenta[s.tipo] ?? -1) + 1;
+    const ant = anteriorDe(ej, s.tipo, idx);
+    const valor = s.valor ?? (ant && ant.unidad === unidad ? ant.valor : null);
+    const reps = s.tipo === 'calentamiento' ? s.reps : (ant?.reps ?? (s.tipo === 'fallo' ? (ej.rango?.[1] ?? aj.rango[1]) : null));
+    series[nuevoId()] = conKg({ orden, tipo: s.tipo, valor, unidad, reps, rir: s.tipo === 'fallo' ? 0 : null, hecha: false });
+  });
+  return series;
+}
+
+/** Crea una sesión. items: [{ejercicioId, plantilla:'hd'|'libre', series?, superserie?}]. */
+export function crearSesion({ rutina = null, items, catalogo, perfil, inicio, fecha, nuevoId }) {
+  const aj = ajustes(perfil);
+  const ejercicios = {};
+  items.forEach((item, orden) => {
+    const ej = catalogo[item.ejercicioId];
+    if (!ej) return;
+    ejercicios[nuevoId()] = {
+      ejercicioId: item.ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento,
+      plantilla: item.plantilla || 'libre', segundo: item.plantilla === 'hd' && esSegundo(items, orden, catalogo),
+      superserie: item.superserie || null, orden, notas: '',
+      series: seriesIniciales(item, ej, aj, item.plantilla === 'hd' && esSegundo(items, orden, catalogo), nuevoId)
+    };
+  });
+  return { fecha, inicio, fin: null, estado: 'activo', rutinaId: rutina?.id || null, rutinaNombre: rutina?.nombre || 'Entrenamiento libre', notas: '', ejercicios };
+}
+
+export const ordenados = (mapa) => Object.entries(mapa || {}).sort((a, b) => a[1].orden - b[1].orden);
+
+/** Primera serie sin marcar, en orden. */
+export function serieActual(sesion) {
+  for (const [eid, ej] of ordenados(sesion.ejercicios)) {
+    for (const [sid, s] of ordenados(ej.series)) if (!s.hecha) return { eid, sid };
+  }
+  return null;
+}
+
+/** Segundos de descanso tras una serie. En superserie no hay descanso hasta el último ejercicio del grupo. */
+export function descansoTras(sesion, eid, sid, perfil) {
+  const aj = ajustes(perfil);
+  const ej = sesion.ejercicios[eid];
+  const base = aj.descansoPorTipo[ej.series[sid].tipo] ?? 120;
+  if (!ej.superserie) return base;
+  const grupo = ordenados(sesion.ejercicios).filter(([, e]) => e.superserie === ej.superserie);
+  return eid === grupo[grupo.length - 1][0] ? base : 0;
+}
+
+/** Al cambiar el peso tope, recalcula aproximaciones y back-off que aún no se hacen. */
+export function recalcularDesdeTope(ej, perfil) {
+  const aj = ajustes(perfil);
+  const tope = ordenados(ej.series).find(([, s]) => s.tipo === 'fallo')?.[1]?.valor;
+  if (ej.plantilla !== 'hd' || !(tope > 0)) return ej;
+  const p = ej.segundo ? aj.plantillaHD.segunda : aj.plantillaHD.principal;
+  const calc = pesosHD(tope, ej.incremento, { aprox: p.aprox, backoffPct: aj.plantillaHD.backoffPct });
+  const objetivos = {
+    calentamiento: calc.filter((c) => c.tipo === 'calentamiento').map((c) => c.valor),
+    backoff: calc.filter((c) => c.tipo === 'backoff').map((c) => c.valor)
+  };
+  const cuenta = {};
+  const series = {};
+  for (const [sid, s] of ordenados(ej.series)) {
+    const i = cuenta[s.tipo] = (cuenta[s.tipo] ?? -1) + 1;
+    const nuevo = objetivos[s.tipo]?.[i];
+    series[sid] = !s.hecha && nuevo !== undefined ? conKg({ ...s, valor: nuevo }) : s;
+  }
+  return { ...ej, series };
+}
+
+/** Resumen: volumen (kg × reps sin calentamiento), series efectivas, minutos y series por grupo. */
+export function resumen(sesion, finMs) {
+  let volumenKg = 0, series = 0;
+  const porGrupo = {};
+  for (const ej of Object.values(sesion.ejercicios)) {
+    for (const s of Object.values(ej.series)) {
+      if (!s.hecha || s.tipo === 'calentamiento' || !(s.reps > 0)) continue;
+      series++;
+      volumenKg += (s.kg || 0) * s.reps;
+      porGrupo[ej.grupo] = (porGrupo[ej.grupo] || 0) + 1;
+    }
+  }
+  const minutos = Math.max(0, Math.round(((finMs ?? Date.now()) - sesion.inicio) / 60000));
+  return { volumenKg: Math.round(volumenKg * 10) / 10, series, minutos, porGrupo };
+}
+
+/** Serie tope (fallo hecha de mayor peso) para el historial y la progresión. */
+export function topeDe(ej) {
+  const fallos = Object.values(ej.series).filter((s) => s.hecha && s.tipo === 'fallo' && s.valor > 0 && s.reps > 0);
+  if (!fallos.length) return null;
+  const t = fallos.reduce((a, b) => (b.kg > a.kg ? b : a));
+  return { valor: t.valor, unidad: t.unidad, reps: t.reps, unoRMKg: epley(t.kg, t.reps) };
+}
+
+/** Lo que se guarda en el ejercicio al terminar: última sesión e historial de topes (máx. 6). */
+export function memoriaEjercicio(ej, fecha, previo = {}) {
+  const series = ordenados(ej.series).map(([, s]) => s).filter((s) => s.hecha)
+    .map(({ tipo, valor, unidad, reps, rir }) => ({ tipo, valor, unidad, reps, rir: rir ?? null }));
+  if (!series.length) return null;
+  const tope = topeDe(ej);
+  const historialTope = tope
+    ? [{ fecha, valor: tope.valor, unidad: tope.unidad, reps: tope.reps }, ...(previo.historialTope || [])].slice(0, 6)
+    : (previo.historialTope || []);
+  return { ultima: { fecha, series }, historialTope };
+}
