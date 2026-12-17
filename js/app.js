@@ -17,6 +17,9 @@ import { pantallaComida } from './ui/comida.js';
 import { pantallaAlimentos } from './ui/alimentos.js';
 import { pantallaRecetas, pantallaReceta } from './ui/recetas.js';
 import { pantallaMetasMacro, pantallaPeso } from './ui/metas-macro.js';
+import { pantallaAgua } from './ui/agua.js';
+import { pantallaSueno } from './ui/sueno.js';
+import { pantallaAjustesDescanso } from './ui/ajustes-descanso.js';
 import { cargarActiva, activa, enviar } from './sesion-estado.js';
 
 const main = $('#app');
@@ -39,7 +42,10 @@ const RUTAS = {
   alimentos: { titulo: 'Mis alimentos', pantalla: pantallaAlimentos, pestanaDe: 'comida' },
   recetas: { titulo: 'Recetas', pantalla: pantallaRecetas, pestanaDe: 'comida' },
   receta: { titulo: 'Receta', pantalla: pantallaReceta, pestanaDe: 'comida' },
-  peso: { titulo: 'Peso', pantalla: pantallaPeso, pestanaDe: 'comida' }
+  peso: { titulo: 'Peso', pantalla: pantallaPeso, pestanaDe: 'comida' },
+  agua: { titulo: 'Agua', pantalla: pantallaAgua, pestanaDe: 'hoy' },
+  sueno: { titulo: 'Sueño', pantalla: pantallaSueno, pestanaDe: 'hoy' },
+  'ajustes-descanso': { titulo: 'Agua y sueño', pantalla: pantallaAjustesDescanso, pestanaDe: 'hoy' }
 };
 
 const ctx = { usuario: null, claims: {}, perfil: null, params: [] };

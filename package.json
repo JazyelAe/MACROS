@@ -5,7 +5,7 @@
   "description": "PWA personal: entrenamiento, macros, agua, sueño y metas. Solo herramientas de desarrollo: la app no se compila.",
   "scripts": {
     "test": "node --test pruebas/unit/*.test.mjs apps-script/pruebas/*.test.mjs",
-    "test:reglas": "firebase emulators:exec --only firestore --project demo-macros \"node --test pruebas/reglas/*.test.mjs\"",
+    "test:reglas": "firebase emulators:exec --only firestore --project demo-macros \"node --test --test-concurrency=1 pruebas/reglas/*.test.mjs\"",
     "vendor": "node tools/vendor-firebase.mjs && node tools/vendor-zxing.mjs",
     "alimentos": "python -I tools/alimentos-usda.py",
     "iconos": "python3 tools/iconos.py",

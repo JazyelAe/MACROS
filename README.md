@@ -13,7 +13,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 1 | Base, instalación, cuenta, invitaciones, perfil, sin conexión, actualización | ✅ |
 | 2 | Entrenamiento (rutinas, heavy duty, descanso, historial, récords, calculadora). Importar de Hevy: pendiente de un CSV real | ✅ |
 | 3 | Macros: búsqueda en 167 alimentos USDA, comidas por hora, recientes, favoritos, repetir comida, recetas, alimentos propios, código de barras (cámara + escrito, Open Food Facts), metas P/C/G, peso y % de grasa con tendencia, revisión adaptativa semanal | ✅ |
-| 4 | Agua y sueño | pendiente |
+| 4 | Agua (meta por peso o fija, extra al entrenar, vasos de un toque con deshacer, ritmo, racha) y sueño (me voy a dormir/desperté, siestas, calidad, edición, promedio, deuda de 14 días, regularidad) | ✅ |
 | 5 | Metas | pendiente |
 | 6 | Reportes y respaldo | pendiente |
 | 7 | Pulido | pendiente |
@@ -38,6 +38,15 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 7. **Revisión semanal**: con al menos 14 días de historial y, en cada una de las dos últimas semanas, ≥ 5 días con comida y ≥ 4 pesajes, la app estima tu gasto y **propone** un cambio de máximo ±150 kcal (nunca menos de 1,500 kcal; el ritmo se limita a subir ≤ 0.5 % o bajar ≤ 1 % del peso por semana). Solo se aplica si tocas **Aplicar**; mueve los carbohidratos y deja igual la proteína y la grasa.
 
 Datos: los 167 alimentos base vienen de **USDA FoodData Central** (SR Legacy, dominio público) con su ID `fdc`; se generan con `tools/alimentos-usda.py` y viven en `datos/alimentos.json` (funcionan sin conexión, no requieren API key). Las kcal de cada alimento son las de USDA o de la etiqueta, así que pueden no coincidir exactamente con P×4 + C×4 + G×9 (la fibra y el alcohol cambian la cuenta). Los productos escaneados vienen de [Open Food Facts](https://world.openfoodfacts.org) (base abierta; revisa que los valores coincidan con tu etiqueta). El lector de códigos es [ZXing](https://github.com/zxing-js/library) (Apache-2.0), incluido en `js/vendor/zxing.js`; no depende de `BarcodeDetector`.
+
+## Uso: agua y sueño
+1. **Agua** (tarjeta en Hoy): toca un vaso y se suma al instante; durante 5 s aparece **Deshacer**. La meta es **35 ml por kg** de tu último peso (o una cantidad fija) más un extra los días con entrenamiento. "Te faltan X para ir al día" compara con lo que llevarías a esa hora dentro de tu horario activo. La **racha** cuenta días seguidos con la meta cumplida (hoy no la rompe mientras el día siga abierto).
+2. **Sueño** (tarjeta en Hoy): **Me voy a dormir** al acostarte y **Desperté** al levantarte; si iOS cierra la app en la noche, al abrirla sigue contando (se guarda en el teléfono y en tu cuenta). La noche cuenta para el día en que despiertas. Después puedes calificarla del 1 al 5 (opcional). **Siesta** funciona igual y se suma al día.
+3. **Sueño → Registro**: toca un día para registrar o corregir la noche a mano (y restar el rato despierto). Si te despertaste y volviste a dormir con los botones, los tramos se suman sin contar el rato despierto.
+4. Cifras: **promedio de 7 días**, **deuda de sueño** de 14 días (los días recientes pesan más) y **regularidad** (cuánto varían tus horas de dormir y despertar). Los días sin registro no cuentan como 0: cada cifra dice cuántos días tienen datos.
+5. **Ajustes de agua y sueño**: ml por kg o meta fija, extra por entrenar, nombre y ml de los 3 vasos, horario activo y horas que necesitas dormir.
+
+La app no lee Apple Salud ni el reloj: una app web no tiene acceso a esos datos, así que el sueño se registra con los botones o a mano.
 
 ## Instalar en el iPhone
 1. Abre `https://<tu-usuario>.github.io/macros/` en **Safari**.
@@ -136,6 +145,7 @@ npx playwright install chromium   # solo la primera vez
 node pruebas/e2e/fase1.mjs docs/capturas
 node pruebas/e2e/fase2.mjs docs/capturas
 node pruebas/e2e/fase3.mjs docs/capturas   # simula la cámara con un video y Open Food Facts
+node pruebas/e2e/fase4.mjs docs/capturas   # agua y sueño
 node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` (SDK de Firebase) y `js/vendor/zxing.js` (lector de códigos) están empaquetados: sin CDN, funcionan sin conexión. Para actualizarlos: `npm run vendor`.

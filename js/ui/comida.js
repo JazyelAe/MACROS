@@ -383,6 +383,11 @@ export async function pantallaComida(main, ctx) {
       if (textoGrasa && !(grasa >= 2 && grasa <= 70)) { toast('El % de grasa debe estar entre 2 y 70.', 'error'); return; }
       dia.peso = { kg: Math.round(kg * 10) / 10, ...(textoGrasa ? { grasaPct: Math.round(grasa * 10) / 10 } : {}) };
       guardarPeso(uid, fecha, dia.peso);
+      // El último peso vive también en el perfil: la meta de agua lo usa sin leer días.
+      if (!ctx.perfil.ultimoPeso?.fecha || fecha >= ctx.perfil.ultimoPeso.fecha) {
+        ctx.perfil.ultimoPeso = { kg: dia.peso.kg, fecha };
+        actualizarPerfil(uid, { ultimoPeso: ctx.perfil.ultimoPeso });
+      }
       sessionStorage.removeItem(claveAdapt(uid, hoy));
       toast('Peso guardado');
       pintar();

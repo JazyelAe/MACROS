@@ -12,6 +12,6 @@ export const firebaseConfig = {
 // URL de la aplicación web de Apps Script (Implementar → Aplicación web). Ver apps-script/Macros.gs.
 export const APPS_SCRIPT_URL = '';
 
-export const VERSION_APP = '0.3.0';
+export const VERSION_APP = '0.4.0';
 
 export const configurado = !firebaseConfig.apiKey.startsWith('PEGA_AQUI');

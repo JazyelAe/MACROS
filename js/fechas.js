@@ -78,3 +78,20 @@ export function fechaLarga(fecha) {
   const d = new Date(aUTC(fecha));
   return new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
 }
+
+/**
+ * Instante (ms) de una fecha 'AAAA-MM-DD' y hora 'HH:MM' en la zona de la app, sin importar la zona del teléfono.
+ * Se corrige con la diferencia que da Intl para ese día (funciona aunque la zona tuviera horario de verano).
+ */
+export function instanteLocal(fecha, hora) {
+  const [a, m, d] = fecha.split('-').map(Number);
+  const [h, mi] = hora.split(':').map(Number);
+  const deseado = Date.UTC(a, m - 1, d, h, mi);
+  let t = deseado + 6 * 3600000;                       // primera aproximación (UTC−6)
+  for (let i = 0; i < 2; i++) {
+    const f = fechaLocal(new Date(t)), hh = horaLocal(new Date(t));
+    const visto = Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10), +hh.slice(0, 2), +hh.slice(3, 5));
+    t += deseado - visto;
+  }
+  return t;
+}

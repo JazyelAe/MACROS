@@ -16,6 +16,24 @@ export function toast(mensaje, tipo = 'info', ms = 3200) {
   temporizadorToast = setTimeout(() => { t.hidden = true; }, ms);
 }
 
+/** Aviso con botón "Deshacer" durante `ms` (5 s). Si se toca, corre `alDeshacer` una sola vez. */
+export function avisoDeshacer(mensaje, alDeshacer, ms = 5000) {
+  const t = document.getElementById('toast');
+  t.className = 'toast con-boton';
+  t.innerHTML = '';
+  const span = document.createElement('span');
+  span.textContent = mensaje;
+  const b = document.createElement('button');
+  b.className = 'boton chico';
+  b.type = 'button';
+  b.textContent = 'Deshacer';
+  b.addEventListener('click', () => { t.hidden = true; clearTimeout(temporizadorToast); alDeshacer(); }, { once: true });
+  t.append(span, b);
+  t.hidden = false;
+  clearTimeout(temporizadorToast);
+  temporizadorToast = setTimeout(() => { t.hidden = true; }, ms);
+}
+
 /** Ejecuta una acción de un botón mostrando estado de carga y errores legibles. */
 export async function conCarga(boton, fn) {
   const texto = boton.textContent;

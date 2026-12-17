@@ -52,9 +52,11 @@ Todo cuelga de `users/{uid}`. Campos de ejemplo.
 
 ```
 users/{uid}                         perfil
-  nombre, estaturaCm, sexo, necesidadSuenoMin, unidades:{barra:'kg',...}
+  nombre, estaturaCm, unidades:{barra:'kg',...}
   metasMacro:{p,c,g, kcalModo:'suma'|'fija', kcalFija}
-  agua:{mlPorKg, extraEntrenoMl, vasos:[{id,nombre,ml}], horarioActivo:{ini:'07:00',fin:'23:00'}}
+  agua:{mlPorKg, extraEntrenoMl, metaFijaMl|null, vasos:[{id,nombre,ml}] (1–3), horario:{ini:'07:00',fin:'23:00'}}
+  sueno:{necesidadMin, abierto:{inicio, tipo:'noche'|'siesta'}}   (abierto = sesión en curso; copia en IndexedDB)
+  ultimoPeso:{kg, fecha}               (copia del último pesaje: la meta de agua no lee días)
   descansoPorTipo:{calentamiento:60, normal:120, fallo:180, drop:0, backoff:150}
   plantillaHD:{aprox:[{pct:40,reps:8},{pct:70,reps:5}], backoffPct:-15, rango:[8,10],
                segunda:{aprox:[{pct:60,reps:6}], series:2}}   (valores de ejemplo)
@@ -66,7 +68,7 @@ users/{uid}/dias/{AAAA-MM-DD}       un documento por día (Hoy = 1 lectura)
   fecha, comidas:{<id>:{hora, nombre, items:{<id>:{ref, tipo, nombre, gramos, por100g, kcal,p,c,g}}}}   (g = grasa)
   totales:{kcal,p,c,g}                 (se recalcula al escribir)
   agua:{tomas:{<id>:{ml, ts}}, totalMl, metaMl}
-  sueno:{inicio, fin, min, calidad, siestas:{<id>:{inicio,fin,min}}}
+  sueno:{inicio, fin, min, calidad 1–5, tramos, siestas:{<id>:{inicio,fin,min}}}   (día en que despiertas; ms epoch)
   peso:{kg, grasaPct, ts}
   entreno:{ids:[...], volumenKg, series, minutos}   (resumen)
   modificado

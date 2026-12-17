@@ -60,8 +60,32 @@ service cloud.firestore {
           && (!('ultimaDecision' in a) || a.ultimaDecision in ['aceptada', 'rechazada']);
     }
 
+    function horaValida(h) { return h is string && h.matches('^[0-2][0-9]:[0-5][0-9]$'); }
+    function aguaAjustesValidos(a) {
+      return a is map
+          && a.keys().hasOnly(['mlPorKg', 'extraEntrenoMl', 'metaFijaMl', 'vasos', 'horario'])
+          && (!('mlPorKg' in a) || (a.mlPorKg is number && a.mlPorKg >= 10 && a.mlPorKg <= 80))
+          && (!('extraEntrenoMl' in a) || (a.extraEntrenoMl is number && a.extraEntrenoMl >= 0 && a.extraEntrenoMl <= 3000))
+          && (!('metaFijaMl' in a) || a.metaFijaMl == null || (a.metaFijaMl is number && a.metaFijaMl >= 500 && a.metaFijaMl <= 10000))
+          && (!('vasos' in a) || (a.vasos is list && a.vasos.size() >= 1 && a.vasos.size() <= 3))
+          && (!('horario' in a) || (a.horario is map && a.horario.keys().hasOnly(['ini', 'fin'])
+                                    && horaValida(a.horario.ini) && horaValida(a.horario.fin)));
+    }
+    function suenoAjustesValidos(z) {
+      return z is map
+          && z.keys().hasOnly(['necesidadMin', 'abierto'])
+          && (!('necesidadMin' in z) || (z.necesidadMin is number && z.necesidadMin >= 240 && z.necesidadMin <= 720))
+          && (!('abierto' in z) || z.abierto == null
+              || (z.abierto is map && z.abierto.keys().hasOnly(['inicio', 'tipo']) && z.abierto.inicio is number
+                  && z.abierto.tipo in ['noche', 'siesta']));
+    }
+    function ultimoPesoValido(u) {
+      return u is map && u.keys().hasOnly(['kg', 'fecha']) && u.kg is number && u.kg >= 20 && u.kg <= 400 && fechaValida(u.fecha);
+    }
+
     function perfilValido(p) {
-      return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'entreno', 'metasMacro', 'adaptativo', 'zona', 'creado', 'modificado'])
+      return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'entreno', 'metasMacro', 'adaptativo', 'agua', 'sueno', 'ultimoPeso',
+                               'zona', 'creado', 'modificado'])
           && p.keys().hasAll(['nombre', 'zona', 'creado', 'modificado'])
           && textoCorto(p.nombre, 40) && p.nombre.size() > 0
           && p.zona == 'America/Mexico_City'
@@ -70,6 +94,9 @@ service cloud.firestore {
           && (!('entreno' in p) || entrenoAjustesValidos(p.entreno))
           && (!('metasMacro' in p) || metasMacroValidas(p.metasMacro))
           && (!('adaptativo' in p) || adaptativoValido(p.adaptativo))
+          && (!('agua' in p) || aguaAjustesValidos(p.agua))
+          && (!('sueno' in p) || suenoAjustesValidos(p.sueno))
+          && (!('ultimoPeso' in p) || ultimoPesoValido(p.ultimoPeso))
           && p.creado is timestamp
           && p.modificado == request.time;
     }
@@ -156,13 +183,30 @@ service cloud.firestore {
           && (!('grasaPct' in p) || (p.grasaPct is number && p.grasaPct >= 2 && p.grasaPct <= 70))
           && p.ts is number;
     }
+    function aguaDiaValida(a) {
+      return a is map && a.keys().hasOnly(['tomas', 'totalMl', 'metaMl'])
+          && (!('tomas' in a) || (a.tomas is map && a.tomas.size() <= 100))
+          && (!('totalMl' in a) || (a.totalMl is number && a.totalMl >= 0 && a.totalMl <= 20000))
+          && (!('metaMl' in a) || a.metaMl == null || (a.metaMl is number && a.metaMl >= 0 && a.metaMl <= 20000));
+    }
+    function suenoDiaValido(z) {
+      return z is map && z.keys().hasOnly(['inicio', 'fin', 'min', 'calidad', 'tramos', 'siestas'])
+          && (!('inicio' in z) || z.inicio is number)
+          && (!('fin' in z) || z.fin is number)
+          && (!('min' in z) || (z.min is number && z.min >= 0 && z.min <= 1440))
+          && (!('calidad' in z) || z.calidad == null || (z.calidad is int && z.calidad >= 1 && z.calidad <= 5))
+          && (!('tramos' in z) || z.tramos is int)
+          && (!('siestas' in z) || (z.siestas is map && z.siestas.size() <= 10));
+    }
     function diaValido(d, fecha) {
-      return d.keys().hasOnly(['fecha', 'entreno', 'comidas', 'totales', 'peso', 'modificado'])
+      return d.keys().hasOnly(['fecha', 'entreno', 'comidas', 'totales', 'peso', 'agua', 'sueno', 'modificado'])
           && d.fecha == fecha
           && (!('entreno' in d) || d.entreno is map)
           && (!('comidas' in d) || (d.comidas is map && d.comidas.size() <= 20))
           && (!('totales' in d) || totalesValidos(d.totales))
           && (!('peso' in d) || pesoValido(d.peso))
+          && (!('agua' in d) || aguaDiaValida(d.agua))
+          && (!('sueno' in d) || suenoDiaValido(d.sueno))
           && d.modificado == request.time;
     }
     match /users/{uid}/dias/{fecha} {

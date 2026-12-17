@@ -6,6 +6,8 @@ import { tarjetaSesionActiva, empezar } from './entreno.js';
 import { activa } from '../sesion-estado.js';
 import { leerDia } from '../datos-comida.js';
 import { htmlResumen } from './comida.js';
+import { montarTarjetaAgua } from './agua.js';
+import { montarTarjetaSueno } from './sueno.js';
 
 export async function pantallaHoy(main, ctx) {
   const hoy = fechaLocal();
@@ -14,10 +16,12 @@ export async function pantallaHoy(main, ctx) {
   const dia = await leerDia(ctx.usuario.uid, hoy).catch(() => ({}));   // 1 lectura: el documento del día
   main.innerHTML = `
     <section class="tarjeta vidrio">
-      <p class="suave chico" style="margin:0;text-transform:capitalize">${esc(fechaLarga(hoy))}</p>
+      <p class="suave chico" style="margin:0">${esc(fechaLarga(hoy).replace(/^./, (c) => c.toUpperCase()))}</p>
       <p class="grande" style="margin:6px 0 0">Hola, ${esc(ctx.perfil?.nombre || '')}</p>
     </section>
     ${tarjetaSesionActiva()}
+    <div id="hoy-sueno"></div>
+    <div id="hoy-agua"></div>
     <a class="tarjeta vidrio tarjeta-enlace" href="#/comida" aria-label="Comida de hoy">
       <div class="fila entre"><h2 style="margin:0">Comida</h2><span class="suave">›</span></div>
       ${htmlResumen(dia.totales, ctx.perfil?.metasMacro, false)}
@@ -30,5 +34,7 @@ export async function pantallaHoy(main, ctx) {
       </section>`).join('') : `<section class="tarjeta vidrio">
         <h2>${lista.length ? 'Hoy no hay rutina asignada' : 'Crea tu primera rutina'}</h2>
         <a class="boton bloque" href="#/entreno">Ir a Entreno</a></section>`) : ''}`;
+  montarTarjetaAgua(main.querySelector('#hoy-agua'), ctx, dia);
+  await montarTarjetaSueno(main.querySelector('#hoy-sueno'), ctx, dia);
   main.querySelectorAll('[data-empezar]').forEach((b) => b.addEventListener('click', () => empezar(ctx, deHoy.find((r) => r.id === b.dataset.empezar))));
 }

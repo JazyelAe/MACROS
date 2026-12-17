@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 const CACHES_VIGENTES = [CACHE_APP];
@@ -20,6 +20,7 @@ const APP_SHELL = [
   'js/ui/modal.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/datos-comida.js', 'js/lector-codigos.js', 'js/vendor/zxing.js',
   'js/ui/comida.js', 'js/ui/alimentos.js', 'js/ui/recetas.js', 'js/ui/metas-macro.js', 'js/ui/escaner.js',
+  'js/agua.js', 'js/sueno.js', 'js/datos-descanso.js', 'js/ui/agua.js', 'js/ui/sueno.js', 'js/ui/ajustes-descanso.js',
   'datos/ejercicios.json', 'datos/alimentos.json',
   'iconos/icon-192.png', 'iconos/icon-512.png', 'iconos/apple-touch-icon.png'
 ];
