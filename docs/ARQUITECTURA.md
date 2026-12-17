@@ -63,7 +63,7 @@ users/{uid}                         perfil
   creado, modificado
 
 users/{uid}/dias/{AAAA-MM-DD}       un documento por día (Hoy = 1 lectura)
-  fecha, comidas:{<id>:{hora, nombre, items:{<id>:{ref, nombre, g, kcal,p,c,g_}}}}
+  fecha, comidas:{<id>:{hora, nombre, items:{<id>:{ref, tipo, nombre, gramos, por100g, kcal,p,c,g}}}}   (g = grasa)
   totales:{kcal,p,c,g}                 (se recalcula al escribir)
   agua:{tomas:{<id>:{ml, ts}}, totalMl, metaMl}
   sueno:{inicio, fin, min, calidad, siestas:{<id>:{inicio,fin,min}}}
@@ -81,9 +81,10 @@ users/{uid}/ejercicios/{id}         propios y ajustes de los de la base
   descanso?:{...}, base?:'id-base', records:{pesoKg, unoRMKg, volumenKg, fecha}
 
 users/{uid}/rutinas/{id}            nombre, dias:[1..7], ejercicios:[{ejercicioId, plantilla, superserie?}]
-users/{uid}/alimentos/{id}          nombre, codigo?, por100g:{kcal,p,c,g}, porcion?, fuente
-users/{uid}/recetas/{id}            nombre, ingredientes[{ref,g}], porciones, por100g
-users/{uid}/favoritos/{id}          ref, tipo, usos, ultimoUso     (recientes = orden por ultimoUso)
+users/{uid}/alimentos/{id}          nombre, marca?, codigo?, por100g:{kcal,p,c,g}, porciones?[{n,g}], fuente:'propio'|'off'
+users/{uid}/recetas/{id}            nombre, ingredientes[{ref,nombre,gramos,por100g}], porciones, pesoFinalG?, por100g, porcionG
+users/{uid}/favoritos/{ref}         ref, tipo, nombre, por100g, porciones, gramos, usos, ultimoUso, fav
+                                    (recientes = orden por ultimoUso; favoritos = fav == true)
 users/{uid}/metas/{id}              tipo:'peso'|'fuerza'|'frecuencia'|'volumen'|'cardio'|'habilidad'
                                     inicio, objetivo, fechaIni, fechaFin, ritmo, hitos[], niveles?[],
                                     estado, siguienteId?
@@ -134,7 +135,8 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 - **Conflictos**: fusión por campo (mapas con ID). Si un mismo campo cambió en dos dispositivos, gana el último y el valor anterior se copia a `conflictos/` para revisarlo en Perfil.
 
 ## 7. Service worker y actualización
-- Cachés: `macros-app-vN` (app shell, `js/vendor/firebase.js` y JSON estáticos), `macros-off` (respuestas de Open Food Facts, máx. 100). `activate` borra **solo** `macros-*` distintas de las actuales.
+- Cachés: `macros-app-vN` (app shell, `js/vendor/*.js` y JSON estáticos). `activate` borra **solo** `macros-*` distintas de las actuales.
+- Open Food Facts no se guarda en caché del SW: el producto encontrado se guarda como **alimento propio** en Firestore (con su código), así que la próxima vez se encuentra sin red y queda en el respaldo.
 - Revisado: los SW de AlertaVecinal (`alertavecinal-*`) y MiRecetario (`recetario-*`) solo borran sus propios prefijos y tienen otro scope: no afectan a esta app.
 - Estrategias: navegación → red primero con respaldo; estáticos propios → caché primero (solo la caché de Macros) con respuesta controlada sin conexión; otros orígenes (Firestore, Auth, Apps Script, Open Food Facts) → sin intervenir.
 - **Sin `skipWaiting` automático**: la versión nueva queda en espera; la app muestra "Nueva versión disponible" solo si no hay entreno activo; al aceptar → `postMessage('activar')` → `controllerchange` → recarga.

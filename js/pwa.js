@@ -13,12 +13,16 @@ let recargando = false;
 
 export async function registrarSW() {
   if (!('serviceWorker' in navigator)) return;
+  // En la primera visita el SW toma el control (clients.claim) sin que haya versión anterior:
+  // eso no es una actualización y no debe recargar (borraría lo que la persona está escribiendo).
+  let habiaControl = Boolean(navigator.serviceWorker.controller);
   registro = await navigator.serviceWorker.register('sw.js', { scope: './' });
   registro.addEventListener('updatefound', () => {
     const nuevo = registro.installing;
     nuevo?.addEventListener('statechange', () => { if (nuevo.state === 'installed') revisarAviso(); });
   });
   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!habiaControl) { habiaControl = true; return; }
     if (recargando) return;
     recargando = true;
     location.reload();

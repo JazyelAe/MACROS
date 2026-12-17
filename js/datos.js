@@ -68,7 +68,7 @@ export function actualizarPerfil(uid, cambios) {
 
 /* ---------- Eliminación de cuenta ---------- */
 // Subcolecciones de users/{uid}. Cada fase agrega las suyas (y sus reglas).
-export const SUBCOLECCIONES = ['entrenos', 'rutinas', 'ejercicios', 'dias'];
+export const SUBCOLECCIONES = ['entrenos', 'rutinas', 'ejercicios', 'dias', 'alimentos', 'recetas', 'favoritos'];
 
 export async function borrarTodosMisDatos(uid) {
   for (const nombre of SUBCOLECCIONES) {

@@ -50,7 +50,7 @@ test('dias: el ID debe ser la fecha y coincidir con el campo', async () => {
   await assertSucceeds(setDoc(doc(d, 'users/ana/dias/2026-12-15'), { fecha: '2026-12-15', entreno: { series: 10 }, modificado: ts() }));
   await assertFails(setDoc(doc(d, 'users/ana/dias/2026-12-16'), { fecha: '2026-12-15', modificado: ts() }));
   await assertFails(setDoc(doc(d, 'users/ana/dias/hoy'), { fecha: 'hoy', modificado: ts() }));
-  await assertFails(setDoc(doc(d, 'users/ana/dias/2026-12-15'), { fecha: '2026-12-15', comidas: {}, modificado: ts() }));
+  await assertFails(setDoc(doc(d, 'users/ana/dias/2026-12-15'), { fecha: '2026-12-15', otro: {}, modificado: ts() }));   // campo desconocido
 });
 
 test('nadie más accede a los datos de entrenamiento', async () => {

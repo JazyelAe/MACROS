@@ -13,6 +13,10 @@ import { pantallaEntreno, pantallaHistorial } from './ui/entreno.js';
 import { pantallaSesion, iniciarBarraDescanso, ocultarBarraDescanso } from './ui/sesion.js';
 import { pantallaRutina, pantallaEjercicios } from './ui/rutinas.js';
 import { pantallaAjustes } from './ui/ajustes-entreno.js';
+import { pantallaComida } from './ui/comida.js';
+import { pantallaAlimentos } from './ui/alimentos.js';
+import { pantallaRecetas, pantallaReceta } from './ui/recetas.js';
+import { pantallaMetasMacro, pantallaPeso } from './ui/metas-macro.js';
 import { cargarActiva, activa, enviar } from './sesion-estado.js';
 
 const main = $('#app');
@@ -23,13 +27,19 @@ const pestanas = $('#pestanas');
 const RUTAS = {
   hoy: { titulo: 'Hoy', icono: ICONOS.hoy, pantalla: pantallaHoy, pestana: true },
   entreno: { titulo: 'Entreno', icono: ICONOS.entreno, pantalla: pantallaEntreno, pestana: true },
+  comida: { titulo: 'Comida', icono: ICONOS.comida, pantalla: pantallaComida, pestana: true },
   perfil: { titulo: 'Perfil', icono: ICONOS.perfil, pantalla: pantallaPerfil, pestana: true },
   sesion: { titulo: 'Entrenando', pantalla: pantallaSesion, pestanaDe: 'entreno' },
   rutina: { titulo: 'Rutina', pantalla: pantallaRutina, pestanaDe: 'entreno' },
   ejercicios: { titulo: 'Ejercicios', pantalla: pantallaEjercicios, pestanaDe: 'entreno' },
   ajustes: { titulo: 'Ajustes', pantalla: pantallaAjustes, pestanaDe: 'entreno' },
   historial: { titulo: 'Historial', pantalla: pantallaHistorial, pestanaDe: 'entreno' },
-  admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
+  admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' },
+  'metas-macro': { titulo: 'Metas de macros', pantalla: pantallaMetasMacro, pestanaDe: 'comida' },
+  alimentos: { titulo: 'Mis alimentos', pantalla: pantallaAlimentos, pestanaDe: 'comida' },
+  recetas: { titulo: 'Recetas', pantalla: pantallaRecetas, pestanaDe: 'comida' },
+  receta: { titulo: 'Receta', pantalla: pantallaReceta, pestanaDe: 'comida' },
+  peso: { titulo: 'Peso', pantalla: pantallaPeso, pestanaDe: 'comida' }
 };
 
 const ctx = { usuario: null, claims: {}, perfil: null, params: [] };

@@ -10,3 +10,6 @@ serviceAccountKey*.json
 .env*
 .clasp.json
 .clasprc.json
+
+# Notas locales de sesión (no van al repo)
+CONTEXTO-SESION-LOCAL.txt

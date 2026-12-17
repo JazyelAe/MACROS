@@ -4,17 +4,24 @@ import { fechaLocal, fechaLarga, diaSemana } from '../fechas.js';
 import { rutinas } from '../datos-entreno.js';
 import { tarjetaSesionActiva, empezar } from './entreno.js';
 import { activa } from '../sesion-estado.js';
+import { leerDia } from '../datos-comida.js';
+import { htmlResumen } from './comida.js';
 
 export async function pantallaHoy(main, ctx) {
   const hoy = fechaLocal();
   const lista = activa.sesion ? [] : await rutinas(ctx.usuario.uid).catch(() => []);
   const deHoy = lista.filter((r) => r.dias?.includes(diaSemana(hoy)));
+  const dia = await leerDia(ctx.usuario.uid, hoy).catch(() => ({}));   // 1 lectura: el documento del día
   main.innerHTML = `
     <section class="tarjeta vidrio">
       <p class="suave chico" style="margin:0;text-transform:capitalize">${esc(fechaLarga(hoy))}</p>
       <p class="grande" style="margin:6px 0 0">Hola, ${esc(ctx.perfil?.nombre || '')}</p>
     </section>
     ${tarjetaSesionActiva()}
+    <a class="tarjeta vidrio tarjeta-enlace" href="#/comida" aria-label="Comida de hoy">
+      <div class="fila entre"><h2 style="margin:0">Comida</h2><span class="suave">›</span></div>
+      ${htmlResumen(dia.totales, ctx.perfil?.metasMacro, false)}
+    </a>
     ${!activa.sesion ? (deHoy.length ? deHoy.map((r) => `
       <section class="tarjeta vidrio destacada">
         <p class="suave chico" style="margin:0">Rutina de hoy</p>

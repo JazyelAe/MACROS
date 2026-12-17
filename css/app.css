@@ -287,3 +287,39 @@ textarea {
 .modal::backdrop { background: rgba(3, 7, 15, 0.6); }
 .modal-cuerpo { padding: 18px; overflow: auto; max-height: 88vh; }
 .modal h2 { margin: 0 0 12px; font-size: 1.1rem; }
+
+/* ---------- Comida ---------- */
+.navega-dia { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; }
+.navega-dia .boton.chico { min-width: 48px; font-size: 1.3rem; }
+.navega-dia a { color: var(--acento-2); }
+.kcal-dia { margin-bottom: 12px; }
+.kcal-dia .grande { font-size: 2.4rem; }
+.aviso-texto { color: var(--aviso); }
+.macros { display: grid; gap: 10px; }
+.macro .fila { font-weight: 600; font-size: 0.95rem; }
+.pista { height: 8px; margin-top: 5px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.pista span { display: block; height: 100%; border-radius: 8px; background: var(--acento); }
+.m-p .pista span { background: #7cc4ff; }
+.m-c .pista span { background: #3ddc97; }
+.m-g .pista span { background: #ffb547; }
+.pista span.pasado { background: repeating-linear-gradient(45deg, var(--error), var(--error) 6px, #ff8f8f 6px, #ff8f8f 12px); }
+.acciones-comida { display: grid; gap: 10px; }
+.comida .lista li { padding: 6px 0; }
+.tarjeta-enlace { display: block; color: var(--texto); text-decoration: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip-boton.ancho { padding: 6px 12px; font-size: 0.85rem; }
+.valores-vivo { font-weight: 700; margin: 0 0 14px; }
+.resultados { margin-top: 10px; max-height: 55vh; overflow: auto; }
+.resultados h3 { margin: 10px 0 2px; font-size: 0.85rem; color: var(--texto-suave); }
+.resultados .lista li { padding: 4px 0; }
+.etiqueta { display: block; font-size: 0.9rem; color: var(--texto-suave); margin-bottom: 6px; }
+.rejilla-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.rejilla-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 10px; }
+.rejilla-3 label { font-size: 0.8rem; }
+.grande-medio { font-size: 1.05rem; font-weight: 700; }
+.resumen-receta { margin-top: 12px; padding: 12px; border-radius: var(--radio-chico); background: rgba(0, 0, 0, 0.22); }
+.resumen-receta p { margin: 4px 0; }
+.grafica-peso { width: 100%; height: auto; margin: 6px 0; }
+.visor { position: relative; border-radius: var(--radio-chico); overflow: hidden; background: #000; aspect-ratio: 4 / 3; margin-bottom: 8px; }
+.visor video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.visor .guia { position: absolute; left: 8%; right: 8%; top: 30%; bottom: 30%; border: 2px solid rgba(124, 196, 255, 0.9); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35); }

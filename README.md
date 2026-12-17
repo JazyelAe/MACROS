@@ -12,7 +12,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 |---|---|---|
 | 1 | Base, instalación, cuenta, invitaciones, perfil, sin conexión, actualización | ✅ |
 | 2 | Entrenamiento (rutinas, heavy duty, descanso, historial, récords, calculadora). Importar de Hevy: pendiente de un CSV real | ✅ |
-| 3 | Macros | pendiente |
+| 3 | Macros: búsqueda en 167 alimentos USDA, comidas por hora, recientes, favoritos, repetir comida, recetas, alimentos propios, código de barras (cámara + escrito, Open Food Facts), metas P/C/G, peso y % de grasa con tendencia, revisión adaptativa semanal | ✅ |
 | 4 | Agua y sueño | pendiente |
 | 5 | Metas | pendiente |
 | 6 | Reportes y respaldo | pendiente |
@@ -26,6 +26,18 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio. La próxima vez verás "Antes" y una sugerencia de doble progresión.
 
 Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que el aviso de fin de descanso no suena (al volver verás el tiempo real). Una PWA no lee Apple Salud.
+
+## Uso: comida
+1. **Comida → Configura tus metas**: proteína, carbohidratos y grasa en gramos. La meta de kcal es **P×4 + C×4 + G×9** (o un valor fijo, si lo eliges). Escribe también el ritmo que buscas en kg por semana (+ subir, − bajar, 0 mantener).
+2. **+ Agregar alimento**: busca (sin importar acentos), elige y escribe los gramos o toca una porción. Se agrega a la comida en curso (la que empezó hace ≤ 90 min) o crea una nueva con la hora actual.
+   - Los **recientes** tienen un botón **+ N g** que agrega la misma cantidad de la última vez en un toque. La ★ marca favoritos.
+3. **Escanear código**: apunta la cámara al código de barras o escríbelo. Si ya lo guardaste, aparece al instante; si no, se busca en Open Food Facts y queda guardado en **Mis alimentos** (la próxima vez funciona sin red). Si no existe o no hay red, se abre la captura manual con el código ya escrito (puedes capturar "por porción" y la app lo convierte a 100 g).
+4. **Repetir comida**: elige el día y toca **Copiar**. Las comidas se editan con **···** (nombre, hora, mover al día anterior o eliminar) y cada alimento tocándolo.
+5. **Recetas**: ingredientes, porciones y, si quieres, el peso ya cocinado. Se agregan por porción como cualquier alimento.
+6. **Peso**: escríbelo (y el % de grasa de tu báscula) en la pestaña Comida. **Peso y tendencia** muestra la media suavizada: úsala en lugar del dato de un día.
+7. **Revisión semanal**: con al menos 14 días de historial y, en cada una de las dos últimas semanas, ≥ 5 días con comida y ≥ 4 pesajes, la app estima tu gasto y **propone** un cambio de máximo ±150 kcal (nunca menos de 1,500 kcal; el ritmo se limita a subir ≤ 0.5 % o bajar ≤ 1 % del peso por semana). Solo se aplica si tocas **Aplicar**; mueve los carbohidratos y deja igual la proteína y la grasa.
+
+Datos: los 167 alimentos base vienen de **USDA FoodData Central** (SR Legacy, dominio público) con su ID `fdc`; se generan con `tools/alimentos-usda.py` y viven en `datos/alimentos.json` (funcionan sin conexión, no requieren API key). Las kcal de cada alimento son las de USDA o de la etiqueta, así que pueden no coincidir exactamente con P×4 + C×4 + G×9 (la fibra y el alcohol cambian la cuenta). Los productos escaneados vienen de [Open Food Facts](https://world.openfoodfacts.org) (base abierta; revisa que los valores coincidan con tu etiqueta). El lector de códigos es [ZXing](https://github.com/zxing-js/library) (Apache-2.0), incluido en `js/vendor/zxing.js`; no depende de `BarcodeDetector`.
 
 ## Instalar en el iPhone
 1. Abre `https://<tu-usuario>.github.io/macros/` en **Safari**.
@@ -109,7 +121,7 @@ git push
 ```powershell
 npm install
 npm test               # pruebas de lógica y del backend (simulador de Apps Script)
-npm run test:reglas    # reglas de Firestore en el emulador (requiere Java 11+)
+npm run test:reglas    # reglas de Firestore en el emulador (requiere Java 11 o más nuevo)
 ```
 Probar la app contra los emuladores (sin tocar tu proyecto real):
 ```powershell
@@ -123,9 +135,11 @@ Pruebas de extremo a extremo (Chromium tamaño iPhone, con conexión y sin conex
 npx playwright install chromium   # solo la primera vez
 node pruebas/e2e/fase1.mjs docs/capturas
 node pruebas/e2e/fase2.mjs docs/capturas
+node pruebas/e2e/fase3.mjs docs/capturas   # simula la cámara con un video y Open Food Facts
 node pruebas/e2e/actualizacion.mjs
 ```
-- `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
+- `js/vendor/firebase.js` (SDK de Firebase) y `js/vendor/zxing.js` (lector de códigos) están empaquetados: sin CDN, funcionan sin conexión. Para actualizarlos: `npm run vendor`.
+- `datos/alimentos.json` se regenera con `npm run alimentos -- <carpeta del CSV de SR Legacy> datos/alimentos.json` (instrucciones en `tools/alimentos-usda.py`).
 - **Cada vez que cambies un archivo de la app, sube `VERSION` en `sw.js`.** La app mostrará "Nueva versión disponible" (nunca durante un entrenamiento).
 
 ## Respaldo

@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { posix } from 'node:path';
+
+// posix.join: las rutas del APP_SHELL usan "/" también en Windows.
+const { join } = posix;
 
 const archivos = (dir) => readdirSync(dir).flatMap((n) => {
   const r = join(dir, n);
