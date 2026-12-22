@@ -7,6 +7,7 @@ import { leerPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync }
 import { pantallaSinConfig, pantallaInstalar, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
 import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
+import { pantallaApariencia } from './ui/apariencia.js';
 import { pantallaPerfil } from './ui/perfil.js';
 import { pantallaAdmin } from './ui/admin.js';
 import { pantallaEntreno, pantallaHistorial } from './ui/entreno.js';
@@ -50,6 +51,7 @@ const RUTAS = {
   ejercicios: { titulo: 'Ejercicios', pantalla: pantallaEjercicios, pestanaDe: 'entreno' },
   ajustes: { titulo: 'Ajustes', pantalla: pantallaAjustes, pestanaDe: 'entreno' },
   historial: { titulo: 'Historial', pantalla: pantallaHistorial, pestanaDe: 'entreno' },
+  apariencia: { titulo: 'Apariencia', pantalla: pantallaApariencia, pestanaDe: 'perfil' },
   admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
 };
 

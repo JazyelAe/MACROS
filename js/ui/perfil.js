@@ -8,17 +8,18 @@ import { htmlPerfil, activarPerfil, leerPerfilForm } from './perfil-form.js';
 
 export function pantallaPerfil(main, ctx) {
   main.innerHTML = `
-    <form class="tarjeta vidrio" id="form" novalidate>
-      <h2>Tus datos</h2>
-      ${htmlPerfil(ctx.perfil || {})}
-      <button class="boton primario bloque" type="submit">Guardar cambios</button>
-    </form>
     <nav class="tarjeta vidrio menu">
+      <a href="#/apariencia">Apariencia y tamaño de letra <span>›</span></a>
       <a href="#/objetivos">Objetivos diarios (macros, agua, sueño) <span>›</span></a>
       <a href="#/ajustes">Ajustes de entrenamiento <span>›</span></a>
       <a href="#/respaldo">Respaldo y restauración <span>›</span></a>
       ${ctx.claims.admin ? '<a href="#/admin">Invitaciones (admin) <span>›</span></a>' : ''}
     </nav>
+    <form class="tarjeta vidrio" id="form" novalidate>
+      <h2>Tus datos</h2>
+      ${htmlPerfil(ctx.perfil || {})}
+      <button class="boton primario bloque" type="submit">Guardar cambios</button>
+    </form>
     <section class="tarjeta vidrio pila">
       <h2>Cuenta</h2>
       <p class="suave chico">${esc(ctx.usuario.email)}</p>

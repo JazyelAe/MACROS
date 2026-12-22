@@ -35,7 +35,7 @@ const dir = mkdtempSync(join(tmpdir(), 'macros-'));
 const ruta = join(dir, 'codigo.y4m');
 video(ruta);
 const navegador = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${ruta}`] });
-const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, permissions: ['camera'] });
+const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark', permissions: ['camera'] });
 const p = await contexto.newPage();
 const errores = [];
 p.on('pageerror', (e) => errores.push(e.message));

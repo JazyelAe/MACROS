@@ -23,8 +23,8 @@ try {
   await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 }).catch(() => {});
   const anim = await p.evaluate(async () => {
     const d = document.querySelector('dialog .dibujo');
-    const img = new Image(); img.src = getComputedStyle(d).backgroundImage.slice(5, -2); await img.decode();
-    const pos = () => getComputedStyle(d).backgroundPositionX;
+    const img = new Image(); img.src = getComputedStyle(d).maskImage.slice(5, -2); await img.decode();
+    const pos = () => getComputedStyle(d).maskPosition;
     const vistas = new Set();
     for (let i = 0; i < 12; i++) { vistas.add(pos()); await new Promise((r) => setTimeout(r, 200)); }
     return { ancho: img.naturalWidth, alto: img.naturalHeight, vistas: [...vistas] };

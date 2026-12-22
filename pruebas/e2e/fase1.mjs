@@ -17,7 +17,7 @@ await fetch(`http://127.0.0.1:8080/emulator/v1/projects/demo-macros/databases/(d
 
 const navegador = await chromium.launch();
 // Escala 1: con el service worker activo, Chromium headless se cuelga al capturar a escala 2 o más.
-const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1 });
+const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
 const pagina = await contexto.newPage();
 const errores = [];
 pagina.on('pageerror', (e) => errores.push(e.message));

@@ -11,7 +11,7 @@ const resultados = [];
 const ok = (n, c, x = '') => { resultados.push(`${c ? '✔' : '✘'} ${n}${x ? ' — ' + x : ''}`); if (!c) process.exitCode = 1; };
 const navegador = await chromium.launch();
 try {
-  const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1 });
+  const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
   const p = await contexto.newPage();
   await p.goto('http://localhost:3000/?emu=1');
   await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 }).catch(() => p.reload());

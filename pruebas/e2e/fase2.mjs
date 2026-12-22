@@ -17,7 +17,7 @@ await fetch(`${AUTH}/emulator/v1/projects/demo-macros/accounts`, { method: 'DELE
 await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-macros/databases/(default)/documents', { method: 'DELETE' });
 
 const navegador = await chromium.launch();
-const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1 });
+const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
 let p = await contexto.newPage();
 const errores = [];
 const vigilar = (pg) => { pg.on('pageerror', (e) => errores.push(e.message)); pg.on('dialog', (d) => d.accept()); };

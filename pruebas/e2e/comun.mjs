@@ -39,7 +39,7 @@ export async function limpiarEmuladores() {
 
 export async function abrirNavegador() {
   const navegador = await chromium.launch();
-  const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1 });
+  const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
   const p = await contexto.newPage();
   const errores = [];
   p.on('pageerror', (e) => errores.push(e.message));

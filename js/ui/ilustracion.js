@@ -11,7 +11,7 @@ export const EQUIPOS = { barra: 'Barra', mancuerna: 'Mancuerna', maquina: 'Máqu
 export function miniatura(ej, { animada = false, grande = false } = {}) {
   const clases = `mini-ej ${grande ? 'grande-ej' : ''}`;
   if (!ej?.img) return `<span class="${clases} sin-dibujo" aria-hidden="true">${ICONOS.entreno}</span>`;
-  return `<span class="${clases}" ${grande ? `role="img" aria-label="${esc(ej.nombre)}: posición inicial y final"` : 'aria-hidden="true"'}><span class="dibujo ${animada ? 'animado' : ''}" style="background-image:url('img/ejercicios/${esc(ej.id)}.webp')"></span></span>`;
+  return `<span class="${clases}" ${grande ? `role="img" aria-label="${esc(ej.nombre)}: posición inicial y final"` : 'aria-hidden="true"'}><span class="dibujo ${animada ? 'animado' : ''}" style="-webkit-mask-image:url('img/ejercicios/${esc(ej.id)}.webp');mask-image:url('img/ejercicios/${esc(ej.id)}.webp')"></span></span>`;
 }
 
 /** Ficha del ejercicio: movimiento, músculo, récords y última sesión. */

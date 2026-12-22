@@ -99,3 +99,28 @@ Nunca se quitó: estaba en *Comida → + Comida → Escanear código*. Ahora es 
 2. Que tocar ✓ con el teclado abierto marque a la primera.
 3. Que la cámara del teléfono lea un código real (la lectura ya se probó con una cámara simulada).
 4. Que el gris de *Anterior* se lea bien con la luz del gimnasio.
+
+## Modo claro, paletas y tamaño de letra
+
+Se probaron seis paletas sobre las pantallas reales de Hoy y de series. En las seis el texto se lee bien
+(más de 15:1 el principal y más de 5.7:1 el secundario), así que la elección se hizo por **confusión de colores**:
+qué tanto se distingue el color de los botones de los colores que ya significan algo (hecho, error, tipos de serie),
+también con daltonismo. Se mide como distancia de color; por debajo de 8 dos colores se confunden.
+
+| Paleta | Texto del botón | Distancia mínima | Se confunde con | Decisión |
+|---|---|---|---|---|
+| Cielo (azul) | 6.0:1 | 11.8 | nada | **Recomendada** |
+| Grafito (negro) | 15.1:1 | 14.4 | nada | Incluida: mayor contraste |
+| Uva (morado) | 7.2:1 | 9.6 | nada | Incluida: la más distinta |
+| Petróleo | 6.3:1 | 6.7 | serie back-off | Descartada |
+| Bosque (verde) | 6.5:1 | 4.2 | serie hecha | Descartada |
+| Arena (naranja) | 5.8:1 | 1.9 | aviso y aproximación | Descartada |
+
+![Paletas claras](ux/paletas-claras.png)
+
+- La barra superior es oscura también en claro, porque la app instalada pinta la hora y la batería en blanco.
+- Macros en claro: #257de0, #e05a14 y #009a80, validados para daltonismo y con 3:1 o más sobre blanco.
+- El tamaño normal bajó de 16 a 15 px. Hay cinco: 14, 15, 16, 18 y 20 px. Los campos nunca bajan de 16 px
+  (Safari haría zoom al escribir) y el texto mínimo es de 11 px.
+- Tema, paleta y tamaño se guardan en el dispositivo, no en la cuenta.
+- axe-core: sin fallas WCAG A/AA en 23 vistas por 4 temas (92 revisiones).

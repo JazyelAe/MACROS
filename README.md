@@ -150,6 +150,7 @@ node pruebas/e2e/fase5.mjs docs/capturas   # metas y ajuste adaptativo
 node pruebas/e2e/fase6.mjs docs/capturas   # reportes y respaldo
 node pruebas/e2e/ux.mjs docs/capturas      # selector con dibujos, tabla de series y atajos del escáner
 node pruebas/e2e/escaner.mjs docs/capturas # lector con cámara simulada (video con un EAN-13)
+node pruebas/e2e/apariencia.mjs docs/capturas # tema, paletas y tamaño de letra
 node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
