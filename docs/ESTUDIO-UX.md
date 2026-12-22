@@ -140,3 +140,16 @@ Tras ver los renders se eligió un solo diseño en blanco, negro y gris, que sus
 - axe-core: sin fallas WCAG A/AA en 23 vistas por 2 temas (46 revisiones).
 
 ![Diseño final](ux/papel-negro.png)
+
+## Vidrio líquido y verde más claro
+
+- **Flotan y desenfocan de verdad:** barra inferior, descanso, mensajes y aviso de versión (relleno del 30 al 38 %).
+- **Botones:** mismo relleno translúcido y canto brillante, sin desenfoque propio. Detrás solo hay color liso, así que se
+  vería igual, y decenas de filtros harían lento el deslizamiento.
+- **Palomita hecha:** verde claro (#97e9bf en claro, #8debbd en oscuro) con la ✓ en verde muy oscuro.
+- **Revisado en WebKit** (WebKitGTK 2.52, misma familia de motor que Safari): 13 vistas por 2 temas. El contraste de los
+  textos sobre las barras, medido en píxeles mientras el contenido pasa por debajo, nunca baja de 5.2:1.
+- Con "Reducir transparencia", o sin soporte de desenfoque, las barras se vuelven sólidas.
+- Límite: la refracción del vidrio de iOS (la imagen que se dobla en el borde) no existe en Safari para páginas web.
+
+![Vidrio](ux/vidrio.png)

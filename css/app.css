@@ -1,6 +1,7 @@
 /* Macros · estructura y componentes. Los colores están en css/temas.css. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }   /* que `hidden` gane a display:flex */
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 html, body { margin: 0; min-height: 100%; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
@@ -15,6 +16,35 @@ body {
 .tarjeta { background: var(--superficie); border: 1px solid transparent; border-bottom-color: var(--borde); }
 .vidrio:not(.tarjeta) { background: var(--flotante); border: 1px solid var(--borde); box-shadow: var(--sombra); }
 
+/* ---------- Vidrio líquido ----------
+   Lo que flota desenfoca de verdad lo que pasa debajo. Los botones dentro de la página llevan el mismo relleno y canto
+   pero sin desenfoque: detrás solo hay color liso, se vería igual, y decenas de filtros harían lento el deslizamiento. */
+.pestanas.vidrio, .descanso.vidrio, .aviso-version.vidrio, .toast {
+  background: var(--cristal-flota); border: 1px solid var(--cristal-borde); box-shadow: var(--cristal-canto), var(--sombra);
+  -webkit-backdrop-filter: var(--cristal-flota-filtro); backdrop-filter: var(--cristal-flota-filtro);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .pestanas.vidrio, .descanso.vidrio, .aviso-version.vidrio, .toast { background: var(--cristal-flota-solido); }
+}
+@media (prefers-reduced-transparency: reduce) {   /* Ajustes → Accesibilidad → Reducir transparencia */
+  .pestanas.vidrio, .descanso.vidrio, .aviso-version.vidrio, .toast { background: var(--cristal-flota-solido); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.boton, .chip-boton, .check, .letras button, .cab-ej .boton-icono, .segmentado button[aria-pressed="true"] {
+  background: var(--cristal); border: 1px solid var(--cristal-borde); box-shadow: var(--cristal-canto);
+}
+.boton.primario, .chip-boton[aria-pressed="true"], .letras button[aria-pressed="true"], .segmentado button[aria-pressed="true"] {
+  background: var(--cristal-primario); color: var(--acento-texto); border-color: transparent;
+}
+.boton.primario, .chip-boton[aria-pressed="true"], .letras button[aria-pressed="true"], .segmentado button[aria-pressed="true"] {
+  box-shadow: inset 1px 1.5px 1px -1px rgba(255, 255, 255, 0.65), inset -1px -1.5px 1px -1px rgba(255, 255, 255, 0.4);
+}
+.cab-ej .boton-icono { border-radius: 50%; }
+.descanso .suave { color: var(--texto); }
+.check[aria-pressed="true"] { background: var(--hecho); color: var(--hecho-sobre); border-color: transparent; }
+.boton, .check, .chip-boton { transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.boton:active, .check:active, .chip-boton:active { transform: scale(0.95); }
+@media (prefers-reduced-motion: reduce) { .boton, .check, .chip-boton { transition: none; } }
+
 /* ---------- Estructura ---------- */
 .barra-superior {
   position: sticky; top: 0; z-index: 10;
@@ -28,25 +58,24 @@ body {
 
 main {
   max-width: 640px; margin: 0 auto;
-  padding: 16px calc(var(--seg-der) + 16px) calc(var(--seg-abajo) + 84px) calc(var(--seg-izq) + 16px);
+  padding: 16px calc(var(--seg-der) + 16px) calc(var(--seg-abajo) + 96px) calc(var(--seg-izq) + 16px);
   outline: none;
 }
 main.sin-barra { padding-top: calc(var(--seg-arriba) + 24px); }
 
 .pestanas {
-  position: fixed; z-index: 20; left: 0; right: 0; bottom: 0;
-  display: flex; justify-content: center; gap: 4px;
-  padding: 4px calc(var(--seg-der) + 8px) calc(var(--seg-abajo) + 4px) calc(var(--seg-izq) + 8px);
+  position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
+  bottom: var(--pie); width: min(100vw - 24px, 520px);
+  display: flex; gap: 2px; padding: 4px; border-radius: 999px;
 }
-.pestanas.vidrio { background: var(--fondo); border-width: 1px 0 0; box-shadow: none; }
 .pestanas a {
-  flex: 1; max-width: 120px; min-height: 52px;
+  flex: 1; min-width: 0; min-height: 52px; border-radius: 999px; border: 1px solid transparent;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: var(--texto-suave); text-decoration: none; font-weight: 600;
+  color: var(--texto); text-decoration: none; font-weight: 600;
   font-size: clamp(11px, 0.75rem, 13px);   /* con letra muy grande no cabrían en una línea */
 }
 .pestanas a svg { width: 24px; height: 24px; }
-.pestanas a[aria-current="page"] { color: var(--texto); font-weight: 700; }
+.pestanas a[aria-current="page"] { font-weight: 700; background: var(--cristal); border-color: var(--cristal-borde); box-shadow: var(--cristal-canto); }
 .pestanas a[aria-current="page"] svg { stroke-width: 2.6; }
 
 /* ---------- Tarjetas y texto ---------- */
@@ -93,12 +122,11 @@ input[type="date"], input[type="time"] { min-width: 0; max-width: 100%; -webkit-
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: var(--toque); padding: 10px 16px;
   font: inherit; font-weight: 600; text-align: center; color: var(--texto);
-  background: var(--superficie-2); border: 1px solid var(--borde-boton); border-radius: var(--radio-chico);
+  border-radius: 24px;
   cursor: pointer; text-decoration: none; touch-action: manipulation;
 }
-.boton:active { transform: scale(0.98); }
 .boton[disabled] { opacity: 0.5; pointer-events: none; }
-.boton.primario { background: var(--acento); font-weight: 700; color: var(--acento-texto); border-color: transparent; }
+.boton.primario { font-weight: 700; }
 .boton.peligro { color: var(--error); border-color: var(--error-borde); background: transparent; }
 .boton svg { width: 22px; height: 22px; flex-shrink: 0; }
 .boton.bloque { width: 100%; }
@@ -110,7 +138,6 @@ input[type="date"], input[type="time"] { min-width: 0; max-width: 100%; -webkit-
   min-width: 52px; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 999px;
   font: inherit; font-weight: 700; color: var(--texto-suave); background: transparent;
 }
-.segmentado button[aria-pressed="true"] { background: var(--acento); color: var(--acento-texto); }
 
 .lista { list-style: none; margin: 0; padding: 0; }
 .lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--borde); }
@@ -139,9 +166,8 @@ input[type="date"], input[type="time"] { min-width: 0; max-width: 100%; -webkit-
 }
 .toast {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--seg-abajo) + 92px);
-  padding: 12px 18px; border-radius: 18px; background: var(--flotante); text-align: center; border: 1px solid var(--borde);
-  box-shadow: var(--sombra); font-weight: 600; width: max-content; max-width: 92vw;
+  bottom: calc(var(--pie) + 76px);
+  padding: 12px 18px; border-radius: 18px; text-align: center; font-weight: 600; width: max-content; max-width: 92vw;
 }
 .toast.error { background: var(--error-fondo); border-color: var(--error-borde); }
 
@@ -170,10 +196,8 @@ textarea {
 .titulo-seccion { font-size: var(--t-l); margin: 20px 2px 10px; }
 .etiqueta { padding: 3px 10px; border-radius: 8px; background: var(--acento); color: var(--acento-texto); font-size: var(--t-s); font-weight: 700; }
 .chip-boton {
-  min-width: 44px; min-height: 44px; border-radius: 999px; border: 1px solid var(--borde);
-  background: var(--hundido); color: var(--texto); font: inherit; font-weight: 700;
+  min-width: 44px; min-height: 44px; border-radius: 999px; color: var(--texto); font: inherit; font-weight: 700;
 }
-.chip-boton[aria-pressed="true"] { background: var(--acento); color: var(--acento-texto); border-color: transparent; }
 .dias { flex-wrap: wrap; gap: 6px; }
 
 /* Tira fija del entrenamiento: duración, volumen, series y Terminar */
@@ -224,22 +248,20 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 .serie.hecha .celda { background: transparent; border-color: transparent; }
 .serie.hecha .anterior, .serie.hecha .rir { color: var(--texto-suave); }
 .check {
-  width: 48px; height: 44px; padding: 0; border-radius: 10px; border: 1px solid var(--borde-control);
-  background: none; color: var(--texto-suave); font-size: 1.25rem; font-weight: 800; touch-action: manipulation;
+  width: 48px; height: 44px; padding: 0; border-radius: 14px; color: var(--texto-suave); font-size: 1.25rem; font-weight: 800; touch-action: manipulation;
 }
-.check[aria-pressed="true"] { background: var(--ok); color: var(--ok-sobre); border-color: transparent; }
 /* Ejercicio con todas sus series hechas: palomita verde junto al nombre. */
 .tarjeta:has(.serie.hecha):not(:has(.serie:not(.hecha))) .nombre-ej::after { content: " ✓"; color: var(--ok); font-weight: 800; }
 .agregar-serie { margin-top: 10px; min-height: 44px; }
 
 /* Dibujos de ejercicios: el archivo trae dos cuadros, uno junto al otro */
-.mini-ej { flex-shrink: 0; width: 48px; height: 48px; display: block; border-radius: 10px; overflow: hidden; }
+.mini-ej { flex-shrink: 0; width: 48px; height: 48px; display: block; }
 .mini-ej.sin-dibujo { display: grid; place-items: center; color: var(--texto-suave); }
 .mini-ej.sin-dibujo svg { width: 24px; height: 24px; }
 .dibujo { display: block; width: 100%; height: 100%; background: var(--dibujo-linea); -webkit-mask-size: 200% 100%; mask-size: 200% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .dibujo.animado { animation: movimiento 2s step-end infinite; }
 @keyframes movimiento { 50% { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
-.grande-ej { width: min(100%, 300px); height: auto; aspect-ratio: 1; margin: 0 auto; border-radius: var(--radio); }
+.grande-ej { width: min(100%, 300px); height: auto; aspect-ratio: 1; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) {   /* sin movimiento: las dos posiciones lado a lado */
   .dibujo.animado { animation: none; }
   .grande-ej { width: 100%; aspect-ratio: 2; }
@@ -287,10 +309,8 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 
 .descanso {
   position: fixed; z-index: 25; left: 50%; transform: translateX(-50%);
-  bottom: calc(var(--seg-abajo) + 70px); width: min(92vw, 520px);
-  padding: 10px 12px; border-radius: var(--radio); }
-.descanso.vidrio { border-color: var(--borde-control); }
-:root:not([data-modo="claro"]) .descanso .boton:not(.primario) { background: #333; }
+  bottom: calc(var(--pie) + 70px); width: min(100vw - 24px, 520px);
+  padding: 10px 12px; border-radius: 28px; }
 .descanso-fila { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; }
 #descanso-tiempo { display: block; font-size: 1.375rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 #descanso-etiqueta { display: block; font-size: var(--t-xs); }
@@ -412,7 +432,6 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 .segmentado.tres { display: flex; }
 .segmentado.tres button { flex: 1; padding: 6px 4px; }
 .letras { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.letras button { min-height: 52px; border: 1px solid var(--borde-control); border-radius: var(--radio-chico); background: var(--superficie-2); color: var(--texto); font-family: inherit; font-weight: 700; }
-.letras button[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); }
+.letras button { min-height: 52px; border-radius: 18px; color: var(--texto); font-family: inherit; font-weight: 700; }
 /* La barra de descanso no debe tapar el final de la pantalla. */
-body:has(#descanso:not([hidden])) main { padding-bottom: calc(var(--seg-abajo) + 168px); }
+body:has(#descanso:not([hidden])) main { padding-bottom: calc(var(--seg-abajo) + 182px); }
