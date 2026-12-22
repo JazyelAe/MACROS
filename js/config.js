@@ -3,10 +3,10 @@
 // Lo que protege los datos son las reglas de Firestore (firestore.rules) y los dominios autorizados de Auth.
 // Pégala desde: Consola de Firebase → Configuración del proyecto → Tus apps → Web.
 export const firebaseConfig = {
-  apiKey: 'PEGA_AQUI_TU_API_KEY',
-  authDomain: 'PEGA_AQUI.firebaseapp.com',
-  projectId: 'PEGA_AQUI',
-  appId: 'PEGA_AQUI'
+  apiKey: 'AIzaSyD0Zo0qWdwHxljC4oxQOJashemTEnv2lF0',
+  authDomain: 'macros-84959.firebaseapp.com',
+  projectId: 'macros-84959',
+  appId: '1:927500792233:web:8e1699c6fd9163ad9c14b8'
 };
 
 // URL de la aplicación web de Apps Script (Implementar → Aplicación web). Ver apps-script/Macros.gs.
