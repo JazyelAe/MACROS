@@ -3,31 +3,84 @@ import { esc, conCarga, toast } from '../util.js';
 import { catalogo, rutinas, guardarRutina, borrarRutina, guardarEjercicio, biblioteca, valoresPorEquipo } from '../datos-entreno.js';
 import { nuevoId } from '../ids.js';
 import { abrirModal } from './modal.js';
+import { miniatura, verEjercicio, EQUIPOS } from './ilustracion.js';
 
 const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const EQUIPOS = { barra: 'Barra', mancuerna: 'Mancuerna', maquina: 'Máquina', polea: 'Polea', otro: 'Otro' };
 
-/** Modal para elegir un ejercicio (con búsqueda y opción de crear uno propio). */
-export async function elegirEjercicio(ctx, alElegir) {
+const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+
+/** Filtros de la biblioteca (búsqueda, músculo y equipo). Devuelve { html, conectar(raiz, alCambiar), pasa(ej) }. */
+function filtros(grupos) {
+  const f = { q: '', grupo: '', equipo: '' };
+  const opciones = (o, todos) => `<option value="">${todos}</option>` + Object.entries(o).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  return {
+    html: `<input id="buscar" type="search" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" autocomplete="off">
+      <div class="fila" style="gap:8px;margin-top:8px">
+        <select id="f-grupo" aria-label="Músculo">${opciones(grupos, 'Todo músculo')}</select>
+        <select id="f-equipo" aria-label="Equipo">${opciones(EQUIPOS, 'Todo equipo')}</select>
+      </div>`,
+    conectar(raiz, alCambiar) {
+      raiz.querySelector('#buscar').addEventListener('input', (e) => { f.q = sinAcentos(e.target.value.trim()); alCambiar(); });
+      raiz.querySelector('#f-grupo').addEventListener('change', (e) => { f.grupo = e.target.value; alCambiar(); });
+      raiz.querySelector('#f-equipo').addEventListener('change', (e) => { f.equipo = e.target.value; alCambiar(); });
+    },
+    get vacio() { return !f.q && !f.grupo && !f.equipo; },
+    pasa: (e) => (!f.grupo || e.grupo === f.grupo) && (!f.equipo || e.equipo === f.equipo)
+      && sinAcentos(`${e.nombre} ${grupos[e.grupo] || ''}`).includes(f.q)
+  };
+}
+
+/**
+ * Selector de ejercicios con dibujos animados. alElegir recibe una lista de ids.
+ * varios: se marcan varios y se agregan juntos; si no, el primer toque elige.
+ */
+export async function elegirEjercicio(ctx, alElegir, { varios = true } = {}) {
   const [cat, b] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil), biblioteca()]);
   const lista = Object.values(cat).filter((e) => !e.oculto).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
+  const usados = lista.filter((e) => e.ultima?.fecha).sort((x, y) => y.ultima.fecha.localeCompare(x.ultima.fecha)).slice(0, 6);
+  const filtro = filtros(b.grupos);
+  const elegidos = [];
   abrirModal(`
-    <h2>Elegir ejercicio</h2>
-    <input id="buscar" type="search" placeholder="Buscar…" autocomplete="off">
-    <ul class="lista elegible" id="lista" style="max-height:50vh;overflow:auto;margin-top:8px"></ul>
-    <div class="fila" style="margin-top:12px"><button class="boton" data-cerrar>Cancelar</button><button class="boton" id="crear">+ Crear ejercicio</button></div>`,
+    <div class="picker-cab">
+      <div class="fila entre"><button class="enlace" data-cerrar>Cancelar</button><h2 style="margin:0">${varios ? 'Agregar ejercicios' : 'Elegir ejercicio'}</h2><button class="enlace" id="crear">Crear</button></div>
+      ${filtro.html}
+    </div>
+    <div class="picker-lista" id="lista"></div>
+    <div class="picker-pie" hidden><button class="boton primario bloque" id="agregar-elegidos"></button></div>`,
   (d, cerrar) => {
-    const pintar = () => {
-      const q = d.querySelector('#buscar').value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
-      const f = lista.filter((e) => (e.nombre + ' ' + (b.grupos[e.grupo] || '')).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').includes(q));
-      d.querySelector('#lista').innerHTML = f.map((e) => `<li><button class="elegir" data-id="${esc(e.id)}"><span>${esc(e.nombre)}</span><span class="suave chico">${esc(b.grupos[e.grupo] || e.grupo)} · ${esc(e.unidad)}</span></button></li>`).join('')
-        || '<li class="suave">Sin resultados.</li>';
+    const fila = (e) => {
+      const n = elegidos.indexOf(e.id);
+      return `<div class="fila-ej ${n >= 0 ? 'elegido' : ''}">
+        <button class="elegir" data-id="${esc(e.id)}" ${varios ? `aria-pressed="${n >= 0}"` : ''}>${miniatura(e, { animada: true })}
+          <span class="fila-ej-texto"><b>${esc(e.nombre)}</b><span class="suave chico">${esc(b.grupos[e.grupo] || e.grupo)}, ${esc((EQUIPOS[e.equipo] || '').toLowerCase())}</span></span>
+          ${n >= 0 ? `<span class="orden-elegido">${n + 1}</span>` : ''}</button>
+        <button class="boton-icono" data-ver="${esc(e.id)}" aria-label="Ver ${esc(e.nombre)}">ⓘ</button></div>`;
     };
-    d.querySelector('#buscar').addEventListener('input', pintar);
-    d.querySelector('#lista').addEventListener('click', (e) => { const x = e.target.closest('[data-id]'); if (x) { cerrar(); alElegir(x.dataset.id); } });
-    d.querySelector('#crear').addEventListener('click', () => { cerrar(); editarEjercicio(ctx, null, (id) => alElegir(id)); });
+    const pintar = () => {
+      const caja = d.querySelector('#lista');
+      const y = caja.scrollTop;
+      const f = lista.filter(filtro.pasa);
+      caja.innerHTML = (filtro.vacio && usados.length ? `<h3>Usados hace poco</h3>${usados.map(fila).join('')}<h3>Todos</h3>` : '')
+        + (f.map(fila).join('') || '<p class="suave">Sin resultados. Cambia los filtros o toca Crear.</p>');
+      caja.scrollTop = y;
+      d.querySelector('.picker-pie').hidden = !elegidos.length;
+      d.querySelector('#agregar-elegidos').textContent = `Agregar ${elegidos.length} ejercicio${elegidos.length === 1 ? '' : 's'}`;
+    };
+    filtro.conectar(d, () => { d.querySelector('#lista').scrollTop = 0; pintar(); });
+    d.querySelector('#lista').addEventListener('click', (ev) => {
+      const ver = ev.target.closest('[data-ver]');
+      if (ver) { verEjercicio(cat[ver.dataset.ver]); return; }
+      const id = ev.target.closest('[data-id]')?.dataset.id;
+      if (!id) return;
+      if (!varios) { cerrar(); alElegir([id]); return; }
+      const n = elegidos.indexOf(id);
+      if (n >= 0) elegidos.splice(n, 1); else elegidos.push(id);
+      pintar();
+    });
+    d.querySelector('#agregar-elegidos').addEventListener('click', () => { cerrar(); alElegir([...elegidos]); });
+    d.querySelector('#crear').addEventListener('click', () => { cerrar(); editarEjercicio(ctx, null, (id) => alElegir([...elegidos, id])); });
     pintar();
-  });
+  }, 'completa');
 }
 
 /** Formulario de ejercicio (nuevo o existente). */
@@ -83,20 +136,24 @@ export async function pantallaEjercicios(main, ctx) {
   main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
   const [cat, b] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil), biblioteca()]);
   const lista = Object.values(cat).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
+  const filtro = filtros(b.grupos);
   main.innerHTML = `
     <button class="boton primario bloque" id="nuevo" style="margin-bottom:14px">+ Crear ejercicio</button>
     <section class="tarjeta vidrio">
-      <input id="buscar" type="search" placeholder="Buscar ejercicio…">
-      <ul class="lista" id="lista"></ul>
+      ${filtro.html}
+      <div id="lista" style="margin-top:8px"></div>
     </section>`;
   const pintar = () => {
-    const q = main.querySelector('#buscar').value.toLowerCase();
-    main.querySelector('#lista').innerHTML = lista.filter((e) => e.nombre.toLowerCase().includes(q)).map((e) => `
-      <li><button class="elegir" data-id="${esc(e.id)}"><span>${esc(e.nombre)}${e.oculto ? ' <span class="suave">(oculto)</span>' : ''}</span>
-      <span class="suave chico">${esc(b.grupos[e.grupo] || e.grupo)} · ${esc(e.unidad)}${e.records?.unoRMKg ? ` · 1RM ${e.records.unoRMKg} kg` : ''}</span></button></li>`).join('');
+    main.querySelector('#lista').innerHTML = lista.filter(filtro.pasa).map((e) => `
+      <div class="fila-ej"><button class="elegir" data-ver="${esc(e.id)}">${miniatura(e, { animada: true })}
+        <span class="fila-ej-texto"><b>${esc(e.nombre)}${e.oculto ? ' (oculto)' : ''}</b>
+        <span class="suave chico">${esc(b.grupos[e.grupo] || e.grupo)}, ${esc(e.unidad)}${e.records?.unoRMKg ? `, 1RM ${e.records.unoRMKg} kg` : ''}</span></span></button>
+        <button class="boton chico" data-id="${esc(e.id)}" aria-label="Editar ${esc(e.nombre)}">Editar</button></div>`).join('') || '<p class="suave">Sin resultados.</p>';
   };
-  main.querySelector('#buscar').addEventListener('input', pintar);
+  filtro.conectar(main, pintar);
   main.querySelector('#lista').addEventListener('click', (ev) => {
+    const ver = ev.target.closest('[data-ver]');
+    if (ver) { verEjercicio(cat[ver.dataset.ver]); return; }
     const x = ev.target.closest('[data-id]');
     if (x) editarEjercicio(ctx, cat[x.dataset.id], () => pantallaEjercicios(main, ctx));
   });
@@ -124,16 +181,18 @@ export async function pantallaRutina(main, ctx) {
         <ul class="lista" id="items">${r.ejercicios.map((it, i) => {
           const e = cat[it.ejercicioId];
           return `<li data-i="${i}" class="item-rutina">
-            <div style="flex:1"><b>${esc(e?.nombre || 'Ejercicio no encontrado')}</b>
-              <div class="fila" style="gap:6px;margin-top:6px;flex-wrap:wrap">
-                <span class="segmentado"><button type="button" data-plantilla="hd" aria-pressed="${it.plantilla === 'hd'}">Heavy duty</button><button type="button" data-plantilla="libre" aria-pressed="${it.plantilla !== 'hd'}">Libre</button></span>
-                ${it.plantilla !== 'hd' ? `<label class="chico suave fila" style="gap:4px;margin:0">Series <input type="number" class="mini" data-series min="1" max="10" value="${it.series || 3}"></label>` : ''}
-                <select class="mini" data-superserie aria-label="Superserie"><option value="">Sin superserie</option>${['A', 'B', 'C'].map((l) => `<option ${it.superserie === l ? 'selected' : ''}>${l}</option>`).join('')}</select>
-              </div></div>
-            <div class="columna"><button class="boton chico" data-mover="-1" aria-label="Subir">↑</button><button class="boton chico" data-mover="1" aria-label="Bajar">↓</button><button class="boton chico peligro" data-quitar aria-label="Quitar">✕</button></div>
+            <div class="cab-ej">
+              <button class="cab-ej-ver" data-ver aria-label="Ver ${esc(e?.nombre || '')}">${miniatura(e)}<b class="nombre-ej">${esc(e?.nombre || 'Ejercicio no encontrado')}</b></button>
+              <button class="boton-icono" data-mover="-1" aria-label="Subir" ${i === 0 ? 'disabled' : ''}>↑</button><button class="boton-icono" data-mover="1" aria-label="Bajar" ${i === r.ejercicios.length - 1 ? 'disabled' : ''}>↓</button><button class="boton-icono error-texto" data-quitar aria-label="Quitar">✕</button>
+            </div>
+            <div class="opciones-rutina">
+              <span class="segmentado"><button type="button" data-plantilla="hd" aria-pressed="${it.plantilla === 'hd'}">Heavy duty</button><button type="button" data-plantilla="libre" aria-pressed="${it.plantilla !== 'hd'}">Libre</button></span>
+              ${it.plantilla !== 'hd' ? `<label class="chico suave fila" style="gap:6px;margin:0">Series <input type="number" inputmode="numeric" class="mini" data-series min="1" max="10" value="${it.series || 3}"></label>` : ''}
+              <select class="mini ancho" data-superserie aria-label="Superserie"><option value="">Sin superserie</option>${['A', 'B', 'C'].map((l) => `<option value="${l}" ${it.superserie === l ? 'selected' : ''}>Superserie ${l}</option>`).join('')}</select>
+            </div>
           </li>`;
         }).join('') || '<li class="suave">Agrega ejercicios.</li>'}</ul>
-        <button class="boton bloque" id="agregar" style="margin-top:10px">+ Agregar ejercicio</button>
+        <button class="boton bloque" id="agregar" style="margin-top:10px">+ Agregar ejercicios</button>
         <p class="suave chico">Heavy duty: aproximaciones + serie al fallo + back-off, calculadas con tu plantilla (Ajustes). Si un ejercicio repite músculo, usa la variante del 2.º ejercicio.</p>
       </section>
       <button class="boton primario bloque" id="guardar">Guardar rutina</button>
@@ -152,6 +211,7 @@ export async function pantallaRutina(main, ctx) {
       const li = ev.target.closest('[data-i]'); if (!li) return;
       const i = Number(li.dataset.i);
       const t = ev.target.closest('button');
+      if (t?.hasAttribute('data-ver')) { verEjercicio(cat[r.ejercicios[i].ejercicioId]); return; }
       if (t?.dataset.plantilla) r.ejercicios[i].plantilla = t.dataset.plantilla;
       else if (t?.dataset.mover) {
         const j = i + Number(t.dataset.mover);
@@ -167,9 +227,9 @@ export async function pantallaRutina(main, ctx) {
       if (ev.target.matches('[data-series]')) it.series = Math.min(10, Math.max(1, Number(ev.target.value) || 3));
       if (ev.target.matches('[data-superserie]')) { if (ev.target.value) it.superserie = ev.target.value; else delete it.superserie; }
     });
-    main.querySelector('#agregar').addEventListener('click', () => elegirEjercicio(ctx, async (eid) => {
+    main.querySelector('#agregar').addEventListener('click', () => elegirEjercicio(ctx, async (ids) => {
       Object.assign(cat, await catalogo(ctx.usuario.uid, ctx.perfil));
-      r.ejercicios.push({ ejercicioId: eid, plantilla: 'hd' });
+      for (const id of ids) r.ejercicios.push({ ejercicioId: id, plantilla: 'hd' });
       pintar();
     }));
     main.querySelector('#guardar').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => {

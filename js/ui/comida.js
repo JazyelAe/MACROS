@@ -1,5 +1,5 @@
 // Pestaña Comida: el día con sus comidas, buscador de alimentos, cantidades, alimentos propios, recetas y escáner.
-import { esc, conCarga, toast } from '../util.js';
+import { esc, conCarga, toast, ICONOS } from '../util.js';
 import { fechaLocal, horaLocal, sumarDias, fechaLarga } from '../fechas.js';
 import { leerDia } from '../datos-dias.js';
 import {
@@ -23,7 +23,7 @@ export function htmlResumenMacros(totales, metas) {
   const barra = (k, nombre) => {
     const x = pr[k];
     const pct = x.meta ? Math.min(100, Math.round(100 * x.actual / x.meta)) : 0;
-    return `<div class="barra-macro ${x.meta && x.actual > x.meta * 1.05 ? 'pasado' : ''}">
+    return `<div class="barra-macro macro-${k} ${x.meta && x.actual > x.meta * 1.05 ? 'pasado' : ''}">
       <div class="fila entre"><span>${nombre}</span><span><b>${r0(x.actual)}</b>${x.meta ? ` / ${r0(x.meta)} g` : ' g'}</span></div>
       ${x.meta ? `<div class="pista" role="progressbar" aria-label="${nombre}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}</div>`;
   };
@@ -53,7 +53,8 @@ export async function pantallaComida(main, ctx) {
     <section class="tarjeta vidrio" id="resumen">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}</section>
     <div class="fila" style="margin-bottom:14px">
       <a class="boton primario" style="flex:1" href="#/agregar/${fecha}/nueva">+ Comida</a>
-      <button class="boton" style="flex:1" id="repetir">Repetir comida</button>
+      <a class="boton" style="flex:1" id="escanear-dia" href="#/agregar/${fecha}/nueva/escanear">${ICONOS.codigo} Escanear</a>
+      <button class="boton" id="repetir" aria-label="Repetir comida">Repetir</button>
     </div>
     ${comidas.map(([cid, c]) => {
       const items = Object.entries(c.items || {});
@@ -189,8 +190,8 @@ export async function pantallaAgregar(main, ctx) {
     <section class="tarjeta vidrio">
       <input id="buscar" type="search" placeholder="Buscar alimento o receta" autocomplete="off" aria-label="Buscar alimento">
       <div class="fila" style="margin-top:10px">
-        <button class="boton chico" id="escanear" style="flex:1">Escanear código</button>
-        <button class="boton chico" id="nuevo-alimento" style="flex:1">+ Alimento propio</button>
+        <button class="boton chico" id="escanear" style="flex:1">${ICONOS.codigo} Escanear</button>
+        <button class="boton chico" id="nuevo-alimento" style="flex:1">+ Propio</button>
       </div>
       <div class="pestanas-buscar" role="group" aria-label="Listas de alimentos">
         <button class="chip-boton" data-tab="recientes" aria-pressed="true">Recientes</button>
@@ -244,6 +245,10 @@ export async function pantallaAgregar(main, ctx) {
 
   main.querySelector('#nuevo-alimento').addEventListener('click', () => modalAlimento(ctx, null, async (a) => { fuentes = await todos(uid); elegir(a); }));
   main.querySelector('#escanear').addEventListener('click', () => abrirEscaner((codigo) => porCodigo(ctx, codigo, async (a) => { fuentes = await todos(uid); elegir(a); })));
+  if (ctx.params[2] === 'escanear') {   // atajo desde Hoy o Comida: abre la cámara directo
+    history.replaceState(null, '', `#/agregar/${fecha}/${ctx.params[1]}`);
+    main.querySelector('#escanear').click();
+  }
   mostrarTab();
   fuentes = await todos(uid);
   if (!fuentes.base.length) {

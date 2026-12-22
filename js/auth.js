@@ -3,7 +3,7 @@ import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   deleteUser, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider
 } from './vendor/firebase.js';
-import { auth } from './servicios.js';
+import { auth, usaEmulador } from './servicios.js';
 import { APPS_SCRIPT_URL } from './config.js';
 import { borrarTodosMisDatos } from './datos.js';
 
@@ -28,7 +28,8 @@ export async function claims(forzar = false) {
 
 /** Llama a una acción del backend de Apps Script con el token de sesión. */
 export async function backend(accion, datos = {}) {
-  if (!APPS_SCRIPT_URL) throw new Error('El backend de invitaciones aún no está configurado (APPS_SCRIPT_URL).');
+  // Con emuladores nunca se llama al backend real.
+  if (!APPS_SCRIPT_URL || usaEmulador) throw new Error('El backend de invitaciones aún no está configurado (APPS_SCRIPT_URL).');
   if (!navigator.onLine) throw Object.assign(new Error(), { code: 'auth/network-request-failed' });
   const idToken = await auth.currentUser.getIdToken();
   const r = await fetch(APPS_SCRIPT_URL, {

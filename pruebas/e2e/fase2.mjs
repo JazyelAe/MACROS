@@ -22,8 +22,8 @@ let p = await contexto.newPage();
 const errores = [];
 const vigilar = (pg) => { pg.on('pageerror', (e) => errores.push(e.message)); pg.on('dialog', (d) => d.accept()); };
 vigilar(p);
-// Abre el editor de una serie solo si no está abierto (al marcar, la app abre sola la siguiente).
-const abrir = async (fila) => { if ((await fila.getAttribute('class')).includes('abierta') === false) await fila.locator('.serie-info').click(); };
+// Las celdas de peso y reps están siempre a la vista: se escribe directo en la fila.
+const celda = (fila, campo) => fila.locator(`[data-campo=${campo}]`);
 const foto = (n) => p.screenshot({ path: `${capturas}/${n}.png` });
 
 try {
@@ -55,6 +55,7 @@ try {
     await p.click('#agregar');
     await p.fill('dialog #buscar', nombre);
     await p.locator('dialog .elegir', { hasText: nombre }).first().click();
+    await p.click('#agregar-elegidos');
     await p.locator('#items li', { hasText: nombre }).waitFor();
   };
   await agregar('Press de banca con barra');
@@ -69,20 +70,20 @@ try {
   }
   await foto('10-rutina');
   await p.getByRole('button', { name: 'Guardar rutina' }).click();
-  await p.locator('.lista', { hasText: 'Torso Ejemplo' }).first().waitFor();
+  await p.locator('.rutina', { hasText: 'Torso Ejemplo' }).waitFor();
   ok('Rutina creada con HD, libre y superserie', true);
 
   // --- Empezar desde Hoy ---
   await p.click('a[data-ruta=hoy]');
-  await p.getByRole('button', { name: '▶ Empezar entrenamiento' }).click();
+  await p.getByRole('button', { name: 'Empezar entrenamiento' }).click();
   await p.locator('#reloj-sesion').waitFor();
   ok('Empieza la rutina de hoy desde Hoy', true);
   ok('Marca actividad en curso (bloquea el aviso de versión)', await p.evaluate(() => localStorage.getItem('macros-actividad-en-curso') === '1'));
 
   const press = p.locator('.ejercicio', { hasText: 'Press de banca con barra' });
   const filas = () => press.locator('.serie');
-  const valores = async (loc) => loc.locator('.serie .valores b:first-child').allInnerTexts();
-  ok('Sin historial: pesos vacíos', (await valores(press)).every((v) => v === '–'), (await valores(press)).join(','));
+  const valores = async (loc) => loc.locator('.serie [data-campo=valor]').evaluateAll((l) => l.map((i) => i.value));
+  ok('Sin historial: pesos vacíos', (await valores(press)).every((v) => v === ''), (await valores(press)).join(','));
 
   // ✓ sin peso → pide capturarlo
   await filas().nth(0).locator('.check').click();
@@ -90,11 +91,10 @@ try {
   ok('No deja marcar una serie sin peso', true);
 
   // Capturar el tope (serie al fallo) → recalcula aproximaciones y back-off
-  await abrir(filas().nth(2));
-  await press.locator('.stepper[data-campo=valor] input').fill('100');
-  await press.locator('.stepper[data-campo=valor] input').dispatchEvent('change');
+  await celda(filas().nth(2), 'valor').fill('100');
   await p.waitForTimeout(200);
   ok('El tope de 100 kg calcula 40 / 65 / 100 / 85 (plantilla genérica)', (await valores(press)).join(',') === '40,65,100,85', (await valores(press)).join(','));
+  await p.locator('#toast').waitFor({ state: 'hidden' });
   await foto('11-sesion-editor');
 
   // ✓ aproximación → descanso de 60 s
@@ -120,9 +120,7 @@ try {
   // --- Sin conexión: marcar series ---
   await contexto.setOffline(true);
   await p.evaluate(() => dispatchEvent(new Event('offline')));
-  await abrir(pressR.locator('.serie').nth(2));
-  await pressR.locator('.stepper[data-campo=reps] input').fill('10');
-  await pressR.locator('.stepper[data-campo=reps] input').dispatchEvent('change');
+  await celda(pressR.locator('.serie').nth(2), 'reps').fill('10');
   for (const i of [1, 2]) await pressR.locator('.serie').nth(i).locator('.check').click();
   const marcadas = await p.waitForFunction(() => [...document.querySelectorAll('.ejercicio')].find((e) => e.textContent.includes('Press de banca con barra'))
     ?.querySelectorAll('.check[aria-pressed=true]').length === 3, null, { timeout: 5000 }).then(() => true, () => false);
@@ -135,42 +133,35 @@ try {
   ok('Al reconectar se sincroniza ("Al día")', true);
 
   // Back-off: capturar reps y marcar
-  await abrir(pressR.locator('.serie').nth(3));
-  await pressR.locator('.stepper[data-campo=reps] input').fill('9');
-  await pressR.locator('.stepper[data-campo=reps] input').dispatchEvent('change');
+  await celda(pressR.locator('.serie').nth(3), 'reps').fill('9');
   await pressR.locator('.serie').nth(3).locator('.check').click();
 
   // 2.º ejercicio de pecho → variante con 1 aproximación
   const ap = p.locator('.ejercicio', { hasText: 'Aperturas en máquina' });
-  ok('2.º ejercicio del mismo músculo usa la variante (1 aprox + 2 al fallo)', (await ap.locator('.serie').count()) === 3 && (await ap.innerText()).includes('HD 2.º'));
-  ok('Aperturas en lb (unidad del perfil para máquinas)', (await ap.locator('.serie .valores').first().innerText()).includes('lb'));
+  ok('2.º ejercicio del mismo músculo usa la variante (1 aprox + 2 al fallo)', (await ap.locator('.serie').count()) === 3 && (await ap.innerText()).includes('2.º del músculo'));
+  ok('Aperturas en lb (unidad del perfil para máquinas)', (await ap.locator('.serie-cab').innerText()).includes('lb'));
 
   // Superserie: curl sin descanso, tríceps con descanso
   const curl = p.locator('.ejercicio', { hasText: 'Curl martillo' });
-  await abrir(curl.locator('.serie').first());
   // Como en el teléfono: escribir el peso, tocar repeticiones y seguir escribiendo sin perder el teclado.
-  await curl.locator('.stepper[data-campo=valor] input').click();
+  await celda(curl, 'valor').click();
   await p.keyboard.type('14');
-  await curl.locator('.stepper[data-campo=reps] input').click();
+  await celda(curl, 'reps').click();
   await p.waitForTimeout(400);
   await p.keyboard.type('12');
-  ok('Al pasar de peso a repeticiones no se pierde el foco', (await curl.locator('.stepper[data-campo=reps] input').inputValue()) === '12');
+  ok('Al pasar de peso a repeticiones no se pierde el foco', (await celda(curl, 'reps').inputValue()) === '12' && (await celda(curl, 'valor').inputValue()) === '14');
   await curl.locator('.check').first().click();
   await p.waitForTimeout(300);
   ok('Superserie: sin descanso entre ejercicios del grupo', await p.locator('#descanso').isHidden());
   const tri = p.locator('.ejercicio', { hasText: 'Extensión de tríceps con cuerda' });
-  await abrir(tri.locator('.serie').first());
-  for (const [c, v] of [['valor', '50'], ['reps', '12']]) {
-    await tri.locator(`.stepper[data-campo=${c}] input`).fill(v);
-    await tri.locator(`.stepper[data-campo=${c}] input`).dispatchEvent('change');
-  }
+  for (const [c, v] of [['valor', '50'], ['reps', '12']]) await celda(tri, c).fill(v);
   await tri.locator('.check').first().click();
   await p.locator('#descanso').waitFor({ state: 'visible' });
   ok('Superserie: descanso al terminar la ronda (normal 120 s)', ['2:00', '1:59'].includes(await p.locator('#descanso-tiempo').innerText()));
   await foto('13-sesion');
 
   // --- Terminar ---
-  await p.getByRole('button', { name: 'Terminar entrenamiento' }).click();
+  await p.getByRole('button', { name: 'Terminar', exact: true }).click();
   await p.getByText('¡Entrenamiento guardado!').waitFor({ timeout: 15000 });
   await p.getByText('Al día').waitFor({ timeout: 20000 });
   await foto('14-resumen');
@@ -192,15 +183,15 @@ try {
 
   // --- Siguiente sesión: vez anterior y doble progresión ---
   await p.click('a[data-ruta=hoy]');
-  await p.getByRole('button', { name: '▶ Empezar entrenamiento' }).click();
+  await p.getByRole('button', { name: 'Empezar entrenamiento' }).click();
   const press2 = p.locator('.ejercicio', { hasText: 'Press de banca con barra' });
   await press2.waitFor();
-  ok('Precarga el tope y muestra la vez anterior', (await valores(press2)).join(',') === '40,65,100,85' && (await press2.innerText()).includes('Antes 100×10'), (await valores(press2)).join(','));
+  ok('Precarga el tope y muestra la vez anterior', (await valores(press2)).join(',') === '40,65,100,85' && (await press2.innerText()).includes('100 × 10'), (await valores(press2)).join(','));
   ok('Sugiere subir al llegar al máximo del rango (10 reps)', (await press2.locator('.sugerencia').innerText()).includes('sube a 102.5'));
   await press2.locator('.sugerencia').click();
   await p.waitForTimeout(200);
   ok('Aplicar la sugerencia recalcula la plantilla', (await valores(press2)).join(',') === '40,67.5,102.5,87.5', (await valores(press2)).join(','));
-  await p.getByRole('button', { name: 'Descartar' }).click();
+  await p.getByRole('button', { name: 'Descartar entrenamiento' }).click();
   await p.getByRole('heading', { name: 'Rutinas' }).waitFor();
   ok('Descartar borra la sesión y vuelve a Entreno', true);
 

@@ -27,7 +27,7 @@ export function abrirCalculadora(perfil, pesoInicial = null, unidadInicial = 'kg
       const r = discosPorLado(peso, barra, discos);
       res.innerHTML = `
         <div><h3>Por lado (barra de ${barra} ${unidad})</h3>
-          <p class="grande" style="font-size:1.4rem">${r.porLado.length ? r.porLado.join(' + ') : 'Solo la barra'}</p>
+          <p class="grande">${r.porLado.length ? r.porLado.join(' + ') : 'Solo la barra'}</p>
           ${r.faltante > 0 ? `<p class="chico" style="color:var(--aviso)">Con tus discos llegas a ${r.logrado} ${unidad} (faltan ${r.faltante}).</p>` : ''}
           ${r.faltante < 0 ? `<p class="chico" style="color:var(--aviso)">Es menos que la barra sola.</p>` : ''}</div>
         <div><h3>Aproximaciones (plantilla principal)</h3>

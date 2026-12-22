@@ -21,8 +21,8 @@ export function htmlAgua(perfil, dia, meta) {
   const pct = meta ? Math.min(100, Math.round(100 * total / meta)) : 0;
   const ritmo = ritmoAgua(total, meta, horaLocal(), cfg);
   return `
-    <div class="fila entre"><h2 style="margin:0">Agua</h2><a class="chico" href="#/agua" style="color:var(--acento-2)">Historial</a></div>
-    <p style="margin:8px 0 0"><b class="grande" style="font-size:1.7rem" id="agua-total">${ml(total)}</b>
+    <div class="fila entre"><h2 style="margin:0">Agua</h2><a class="enlace-chico" href="#/agua">Historial</a></div>
+    <p style="margin:8px 0 0"><b class="grande" id="agua-total">${ml(total)}</b>
       <span class="suave">${meta ? `de ${ml(meta)}` : ''}</span></p>
     ${meta ? `<div class="progreso-agua" role="progressbar" aria-label="Agua" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
       <p class="suave chico" style="margin:0">${total >= meta ? '¡Meta cumplida!' : ritmo.diferenciaMl >= 0 ? `Vas al día (a esta hora tocaban ${ml(ritmo.esperadoMl)}).` : `Para ir al día te faltan ${ml(-ritmo.diferenciaMl)}.`}</p>`
@@ -87,12 +87,12 @@ export function htmlSueno(perfil, dia) {
   const abierto = perfil.suenoAbierto;
   const min = minutosDia(dia.sueno);
   if (abierto) {
-    return `<div class="fila entre"><h2 style="margin:0">Sueño</h2><a class="chico" href="#/sueno" style="color:var(--acento-2)">Historial</a></div>
+    return `<div class="fila entre"><h2 style="margin:0">Sueño</h2><a class="enlace-chico" href="#/sueno">Historial</a></div>
       <p class="suave" style="margin:8px 0 12px">Durmiendo desde las <b>${esc(horaLocal(new Date(abierto)))}</b> (${esc(fechaCorta(fechaLocal(new Date(abierto))))}).</p>
       <button class="boton primario bloque" id="desperte">Desperté</button>
       <button class="enlace" id="cancelar-sueno">Cancelar (lo toqué por error)</button>`;
   }
-  return `<div class="fila entre"><h2 style="margin:0">Sueño</h2><a class="chico" href="#/sueno" style="color:var(--acento-2)">Historial</a></div>
+  return `<div class="fila entre"><h2 style="margin:0">Sueño</h2><a class="enlace-chico" href="#/sueno">Historial</a></div>
     <p style="margin:8px 0 12px">${min ? `Anoche: <b>${formatoHM(min)}</b>${dia.sueno?.calidad ? ` · calidad ${dia.sueno.calidad}/5` : ''}` : '<span class="suave">Sin registro de anoche.</span>'}</p>
     <button class="boton bloque" id="dormir">Me voy a dormir</button>`;
 }

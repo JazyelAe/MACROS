@@ -79,7 +79,7 @@ try {
   ok('Favoritos muestra lo marcado con ☆', true);
 
   // --- Alimento propio (valores por porción) ---
-  await p.getByRole('button', { name: '+ Alimento propio' }).click();
+  await p.getByRole('button', { name: '+ Propio' }).click();
   await modal().locator('#m-nombre').fill('Barra de avena casera');
   await modal().locator('#m-base [data-v=porcion]').click();
   await modal().locator('#m-porcion').fill('40');
@@ -91,7 +91,7 @@ try {
   await modal().getByRole('button', { name: 'Agregar' }).click();
 
   // --- Escáner: sin cámara → código a mano; Open Food Facts (simulado) ---
-  await p.getByRole('button', { name: 'Escanear código' }).click();
+  await p.getByRole('button', { name: 'Escanear' }).click();
   await modal().locator('#codigo-manual').waitFor();
   await p.waitForTimeout(800);
   const estadoCam = await modal().locator('#estado-escaner').innerText();
@@ -108,14 +108,14 @@ try {
   await p.waitForTimeout(500);
   // Segunda vez: sale del alimento guardado, sin volver a consultar.
   const antes = llamadasOFF;
-  await p.getByRole('button', { name: 'Escanear código' }).click();
+  await p.getByRole('button', { name: 'Escanear' }).click();
   await modal().locator('#codigo-manual').fill('7501234567893');
   await modal().getByRole('button', { name: 'Buscar' }).click();
   await p.locator('dialog[open] #m-agregar').waitFor();
   ok('El código ya escaneado sale de mis alimentos (sin red)', llamadasOFF === antes);
   await modal().getByRole('button', { name: 'Cancelar' }).click();
   // Código que no existe → captura manual con el código ya puesto.
-  await p.getByRole('button', { name: 'Escanear código' }).click();
+  await p.getByRole('button', { name: 'Escanear' }).click();
   await modal().locator('#codigo-manual').fill('4006381333931');
   await modal().getByRole('button', { name: 'Buscar' }).click();
   await p.locator('dialog[open] #m-nombre').waitFor();
@@ -183,7 +183,8 @@ try {
 
   // --- Hoy muestra el resumen ---
   await p.click('a[data-ruta=hoy]');
-  await p.locator('.kcal-grande').first().waitFor();
+  await p.locator('#tarjeta-macros .kcal-grande').waitFor();
+  await p.locator('#toast').waitFor({ state: 'hidden' });
   ok('Hoy muestra las kcal del día', (await p.locator('.kcal-grande .grande').first().innerText()) === '844');
   await foto('35-hoy');
 

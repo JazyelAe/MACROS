@@ -6,6 +6,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 - Requerimientos: [docs/REQUERIMIENTOS.md](docs/REQUERIMIENTOS.md)
 - Arquitectura: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)
 - Plan por fases: [docs/PLAN.md](docs/PLAN.md)
+- Estudio de experiencia de usuario: [docs/ESTUDIO-UX.md](docs/ESTUDIO-UX.md)
 
 ## Estado
 | Fase | Contenido | Estado |
@@ -22,8 +23,8 @@ Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), avi
 
 ## Uso: entrenamiento
 1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
-2. **Entreno → + Nueva**: nombre, días de la semana y ejercicios. Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Marca una letra para hacer superseries.
-3. **Hoy → ▶ Empezar**: los pesos vienen de la última vez. Toca una serie para editarla y **✓** para marcarla; arranca el descanso. Al cambiar el peso de la serie al fallo se recalculan las demás.
+2. **Entreno → + Nueva rutina**: nombre, días de la semana y ejercicios (con dibujos animados, filtros y selección múltiple). Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Elige una superserie A, B o C para encadenarlos.
+3. **Hoy → Empezar entrenamiento**: cada ejercicio es una tabla. Toca el peso o las reps y escribe; toca *Anterior* para copiar la vez pasada; **✓** marca la serie y arranca el descanso. Toca el número de la serie para cambiar su tipo (A aproximación, F fallo, D drop, B back-off), anotar el RIR o quitarla. **⋯** mueve, reemplaza o quita el ejercicio. Al cambiar el peso de la serie al fallo se recalculan las demás.
 4. Si cierras la app a media sesión, al abrirla vuelve a la sesión. Funciona sin conexión y se sincroniza después.
 5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio. La próxima vez verás "Antes" y una sugerencia de doble progresión.
 
@@ -33,7 +34,7 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 1. **Perfil → Objetivos diarios**: proteína, carbohidratos y grasa. Las calorías son P×4 + C×4 + G×9 (o un valor fijo). Ahí mismo: meta de agua y horas de sueño.
 2. **Comida → + Comida**: busca (“tortilla”, “pollo”…), toca el alimento, elige gramos o la porción y **Agregar**. Sigue agregando a la misma comida; **Listo** al terminar.
 3. **Recientes** recuerda la última cantidad: + Comida → alimento → Agregar (3 toques). Marca ☆ para Favoritos.
-4. **Escanear código**: apunta la cámara a la etiqueta. Si el producto no está en tus alimentos se busca en Open Food Facts y se guarda como tuyo; si no existe, lo capturas una vez (por 100 g o por porción). Sin cámara puedes escribir el código.
+4. **Escanear** (en Hoy y en Comida): apunta la cámara a la etiqueta. Si el producto no está en tus alimentos se busca en Open Food Facts y se guarda como tuyo; si no existe, lo capturas una vez (por 100 g o por porción). Sin cámara puedes escribir el código.
 5. **Mis alimentos y recetas**: crea recetas con ingredientes crudos, porciones y (opcional) el peso cocido.
 6. **Repetir comida** copia una comida de otro día. Toca una comida para cambiar hora, moverla al día anterior o borrarla; toca un alimento para cambiar gramos o quitarlo.
 7. **Ajuste adaptativo**: con 14 días de registros (comida ≥5 días/semana, peso ≥4 días/semana) y una meta de peso activa, Hoy te propone una vez por semana subir o bajar calorías (máximo ±150, nunca bajo 1,500). Tú decides.
@@ -147,6 +148,8 @@ node pruebas/e2e/fase3.mjs docs/capturas   # macros (Open Food Facts simulado so
 node pruebas/e2e/fase4.mjs docs/capturas   # agua y sueño
 node pruebas/e2e/fase5.mjs docs/capturas   # metas y ajuste adaptativo
 node pruebas/e2e/fase6.mjs docs/capturas   # reportes y respaldo
+node pruebas/e2e/ux.mjs docs/capturas      # selector con dibujos, tabla de series y atajos del escáner
+node pruebas/e2e/escaner.mjs docs/capturas # lector con cámara simulada (video con un EAN-13)
 node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
@@ -163,7 +166,7 @@ Perfil → **Respaldo** (Hoy te lo recuerda si pasa más de una semana):
 ## Lista de prueba en el iPhone real
 Lo que no se puede probar en un navegador de computadora:
 1. Instalar desde Safari (Compartir → Agregar a inicio) y abrir desde el ícono: sin barra de Safari, iconos y color correctos.
-2. **Escáner**: Comida → + Comida → Escanear código. Debe pedir permiso de cámara una vez; apunta a un código EAN de un producto: suena un pitido y abre la cantidad. Prueba también un producto que no exista (te pide capturarlo).
+2. **Escáner**: Hoy → Escanear. Debe pedir permiso de cámara una vez; apunta a un código EAN de un producto: suena un pitido y abre la cantidad. Prueba también un producto que no exista (te pide capturarlo).
 3. **Modo avión**: abre la app, registra agua, una comida desde Recientes y una serie; quita el modo avión y verifica que el indicador pase de "pendientes" a "Al día".
 4. **Descanso con pantalla bloqueada**: no suena (limitación de iOS); al desbloquear el tiempo es el real.
 5. **Sueño**: toca *Me voy a dormir*, cierra la app (deslizar hacia arriba) y al día siguiente *Desperté*.
@@ -174,4 +177,5 @@ Lo que no se puede probar en un navegador de computadora:
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
 - Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
+- Dibujos de ejercicios: [Everkinetic](https://github.com/everkinetic/data), licencia CC BY-SA 4.0, con cambios. Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
 - Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).

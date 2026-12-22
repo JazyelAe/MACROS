@@ -1,10 +1,11 @@
 // Pestaña Entreno: rutina de hoy, rutinas, historial y detalle de una sesión.
 import { esc, conCarga, toast } from '../util.js';
-import { rutinas, historial, leerEntreno, borrarEntreno, quitarDelDia, biblioteca } from '../datos-entreno.js';
+import { rutinas, historial, leerEntreno, borrarEntreno, quitarDelDia, biblioteca, catalogo } from '../datos-entreno.js';
 import { activa, iniciar } from '../sesion-estado.js';
-import { ordenados, NOMBRE_TIPO } from '../entreno.js';
+import { ordenados, NOMBRE_TIPO, marcasDeSeries } from '../entreno.js';
 import { fechaLocal, diaSemana, fechaCorta } from '../fechas.js';
 import { abrirCalculadora } from './calculadora.js';
+import { miniatura } from './ilustracion.js';
 
 const DIAS = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const kg = (v) => `${Math.round(v).toLocaleString('es-MX')} kg`;
@@ -26,27 +27,28 @@ export function tarjetaSesionActiva() {
 
 export async function pantallaEntreno(main, ctx) {
   main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
-  const lista = await rutinas(ctx.usuario.uid);
+  const [lista, cat] = await Promise.all([rutinas(ctx.usuario.uid), catalogo(ctx.usuario.uid, ctx.perfil)]);
   const hoy = diaSemana(fechaLocal());
-  const deHoy = lista.filter((r) => r.dias?.includes(hoy));
+  const tocaHoy = (r) => Boolean(r.dias?.includes(hoy));
+  const orden = [...lista.filter(tocaHoy), ...lista.filter((r) => !tocaHoy(r))];
+  const libre = !activa.sesion;
   main.innerHTML = `
     ${tarjetaSesionActiva()}
-    ${!activa.sesion ? (deHoy.length ? deHoy.map((r) => `
-      <section class="tarjeta vidrio destacada">
-        <p class="suave chico" style="margin:0">Hoy toca</p>
-        <h2 style="margin:4px 0 12px;font-size:1.4rem">${esc(r.nombre)}</h2>
-        <button class="boton primario bloque" data-empezar="${esc(r.id)}">▶ Empezar</button>
-      </section>`).join('') : `<section class="tarjeta vidrio"><h2>Hoy no tienes rutina asignada</h2>
-        <p class="suave chico">Puedes empezar cualquier rutina o un entrenamiento libre.</p></section>`) : ''}
-    <section class="tarjeta vidrio">
-      <div class="fila entre"><h2 style="margin:0">Rutinas</h2><a class="boton chico" href="#/rutina/nueva">+ Nueva</a></div>
-      <ul class="lista">${lista.map((r) => `
-        <li><a class="elegir" href="#/rutina/${esc(r.id)}"><span>${esc(r.nombre)}</span>
-          <span class="suave chico">${r.dias?.length ? r.dias.map((d) => DIAS[d]).join(' · ') : 'Sin día'} · ${r.ejercicios.length} ejercicios</span></a>
-          ${!activa.sesion ? `<button class="boton chico" data-empezar="${esc(r.id)}" aria-label="Empezar ${esc(r.nombre)}">▶</button>` : ''}</li>`).join('')
-        || '<li class="suave">Aún no tienes rutinas. Crea la primera.</li>'}</ul>
-      ${!activa.sesion ? '<button class="boton bloque" id="libre" style="margin-top:10px">Entrenamiento libre</button>' : ''}
-    </section>
+    <div class="fila" style="margin-bottom:14px">
+      ${libre ? '<button class="boton" id="libre" style="flex:1">Entreno libre</button>' : ''}
+      <a class="boton" href="#/rutina/nueva" style="flex:1">+ Nueva rutina</a>
+    </div>
+    <h2 class="titulo-seccion">Rutinas</h2>
+    ${orden.map((r) => {
+      const ejs = r.ejercicios.map((it) => cat[it.ejercicioId]).filter(Boolean);
+      return `<section class="tarjeta vidrio rutina ${tocaHoy(r) && libre ? 'destacada' : ''}">
+        <a class="rutina-ver" href="#/rutina/${esc(r.id)}" aria-label="Editar ${esc(r.nombre)}">
+          <span class="fila entre"><b class="rutina-nombre">${esc(r.nombre)}</b>${tocaHoy(r) ? '<span class="etiqueta">Hoy</span>' : `<span class="suave chico">${r.dias?.length ? r.dias.map((d) => DIAS[d]).join(', ') : 'Sin día'}</span>`}</span>
+          <span class="tira-ej">${ejs.slice(0, 5).map((e) => miniatura(e)).join('')}</span>
+          <span class="suave chico rutina-lista">${ejs.map((e) => esc(e.nombre)).join(', ')}</span></a>
+        ${libre ? `<button class="boton ${tocaHoy(r) ? 'primario' : ''} bloque" data-empezar="${esc(r.id)}" aria-label="Empezar ${esc(r.nombre)}">Empezar rutina</button>` : ''}
+      </section>`;
+    }).join('') || '<section class="tarjeta vidrio"><p class="suave" style="margin:0">Aún no tienes rutinas. Crea la primera y aquí la empiezas con un toque.</p></section>'}
     <nav class="tarjeta vidrio menu">
       <a href="#/historial">Historial <span>›</span></a>
       <a href="#/ejercicios">Ejercicios y récords <span>›</span></a>
@@ -95,12 +97,12 @@ async function detalle(main, ctx, id) {
       ${r.porGrupo ? `<p class="chico">${Object.entries(r.porGrupo).map(([g, n]) => `${esc(b.grupos[g] || g)} ${n}`).join(' · ')}</p>` : ''}
       ${e.notas ? `<p class="chico nota">📝 ${esc(e.notas)}</p>` : ''}
     </section>
-    ${ordenados(e.ejercicios).map(([, ej]) => `
+    ${ordenados(e.ejercicios).map(([, ej]) => { const marcas = marcasDeSeries(ej); return `
       <section class="tarjeta vidrio"><h2>${esc(ej.nombre)}</h2>
         ${ej.notas ? `<p class="chico nota">📝 ${esc(ej.notas)}</p>` : ''}
-        <ul class="lista">${ordenados(ej.series).filter(([, s]) => s.hecha).map(([, s]) => `
-          <li><span class="chip tipo-${s.tipo}">${NOMBRE_TIPO[s.tipo]}</span><span><b>${s.valor}</b> ${esc(s.unidad)} × <b>${s.reps}</b>${s.rir !== null && s.rir !== undefined ? ` · RIR ${s.rir}` : ''}</span></li>`).join('') || '<li class="suave">Sin series marcadas.</li>'}</ul>
-      </section>`).join('')}
+        <ul class="lista">${ordenados(ej.series).filter(([, s]) => s.hecha).map(([sid, s]) => `
+          <li><span class="fila"><span class="marca-serie tipo-${s.tipo}" aria-hidden="true">${marcas[sid]}</span>${NOMBRE_TIPO[s.tipo]}</span><span><b>${s.valor ?? 0}</b> ${esc(s.unidad)} × <b>${s.reps}</b>${s.rir !== null && s.rir !== undefined ? ` · RIR ${s.rir}` : ''}</span></li>`).join('') || '<li class="suave">Sin series marcadas.</li>'}</ul>
+      </section>`; }).join('')}
     <button class="boton peligro bloque" id="borrar">Eliminar este entrenamiento</button>
     <p class="suave chico">Eliminarlo no cambia los récords ni la "vez anterior" ya calculados.</p>`;
   main.querySelector('#borrar').addEventListener('click', () => {

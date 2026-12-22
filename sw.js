@@ -3,10 +3,12 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v8';
+const VERSION = 'v9';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
-const CACHES_VIGENTES = [CACHE_APP];
+// Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian.
+const CACHE_IMG = `${PREFIJO}img-v1`;
+const CACHES_VIGENTES = [CACHE_APP, CACHE_IMG];
 
 const APP_SHELL = [
   './',
@@ -17,7 +19,7 @@ const APP_SHELL = [
   'js/pwa.js', 'js/fechas.js', 'js/unidades.js', 'js/vendor/firebase.js',
   'js/ids.js', 'js/borrador.js', 'js/sonido.js', 'js/fuerza.js', 'js/entreno.js', 'js/datos-entreno.js', 'js/sesion-estado.js',
   'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/ui/perfil.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
-  'js/ui/modal.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
+  'js/ui/modal.js', 'js/ui/ilustracion.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
   'js/datos-dias.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
@@ -27,8 +29,21 @@ const APP_SHELL = [
 ];
 
 self.addEventListener('install', (evento) => {
-  evento.waitUntil(caches.open(CACHE_APP).then((c) => c.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' })))));
+  evento.waitUntil((async () => {
+    const c = await caches.open(CACHE_APP);
+    await c.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' })));
+    await guardarDibujos(c).catch(() => {});   // si falla la red aquí, la app se instala igual y cada dibujo se guarda al verlo
+  })());
 });
+
+async function guardarDibujos(cacheApp) {
+  const { ejercicios } = await (await cacheApp.match('datos/ejercicios.json')).json();
+  const img = await caches.open(CACHE_IMG);
+  await Promise.all(ejercicios.filter((e) => e.img).map(async (e) => {
+    const u = `img/ejercicios/${e.id}.webp`;
+    if (!(await img.match(u))) await img.add(u);
+  }));
+}
 
 self.addEventListener('activate', (evento) => {
   evento.waitUntil((async () => {
@@ -68,7 +83,7 @@ async function redPrimero(peticion) {
 
 // Archivos propios: de la caché de ESTA app (no de cualquier caché del origen); si faltan, de la red.
 async function cachePrimero(peticion) {
-  const cache = await caches.open(CACHE_APP);
+  const cache = await caches.open(new URL(peticion.url).pathname.includes('/img/ejercicios/') ? CACHE_IMG : CACHE_APP);
   const guardada = await cache.match(peticion, { ignoreSearch: true });
   if (guardada) return guardada;
   try {

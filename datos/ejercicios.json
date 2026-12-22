@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "grupos": {
   "cuadriceps": "Cuádriceps",
   "isquios": "Isquiotibiales",
@@ -19,37 +19,43 @@
    "id": "b-sentadilla-barra",
    "nombre": "Sentadilla con barra",
    "grupo": "cuadriceps",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-sentadilla-frontal",
    "nombre": "Sentadilla frontal",
    "grupo": "cuadriceps",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-sentadilla-hack",
    "nombre": "Sentadilla hack (máquina)",
    "grupo": "cuadriceps",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-prensa-piernas",
    "nombre": "Prensa de piernas",
    "grupo": "cuadriceps",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-extension-cuadriceps",
    "nombre": "Extensión de cuádriceps",
    "grupo": "cuadriceps",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-zancada-mancuernas",
    "nombre": "Zancadas con mancuernas",
    "grupo": "cuadriceps",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-bulgara-mancuernas",
@@ -61,31 +67,37 @@
    "id": "b-peso-muerto",
    "nombre": "Peso muerto convencional",
    "grupo": "isquios",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-peso-muerto-rumano",
    "nombre": "Peso muerto rumano",
    "grupo": "isquios",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-rumano-mancuernas",
    "nombre": "Peso muerto rumano con mancuernas",
    "grupo": "isquios",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true,
+   "notaImg": "El dibujo muestra peso muerto con mancuernas; en el rumano dobla menos las rodillas."
   },
   {
    "id": "b-curl-femoral-acostado",
    "nombre": "Curl femoral acostado",
    "grupo": "isquios",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-curl-femoral-sentado",
    "nombre": "Curl femoral sentado",
    "grupo": "isquios",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-hip-thrust",
@@ -97,103 +109,122 @@
    "id": "b-abduccion-cadera",
    "nombre": "Abducción de cadera (máquina)",
    "grupo": "gluteo",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-pantorrilla-de-pie",
    "nombre": "Elevación de talones de pie",
    "grupo": "pantorrilla",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-pantorrilla-sentado",
    "nombre": "Elevación de talones sentado",
    "grupo": "pantorrilla",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-press-banca",
    "nombre": "Press de banca con barra",
    "grupo": "pecho",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-press-inclinado-barra",
    "nombre": "Press inclinado con barra",
    "grupo": "pecho",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-press-banca-mancuernas",
    "nombre": "Press de banca con mancuernas",
    "grupo": "pecho",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-press-inclinado-mancuernas",
    "nombre": "Press inclinado con mancuernas",
    "grupo": "pecho",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-press-pecho-maquina",
    "nombre": "Press de pecho en máquina",
    "grupo": "pecho",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-aperturas-maquina",
    "nombre": "Aperturas en máquina",
    "grupo": "pecho",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-cruce-poleas",
    "nombre": "Cruce de poleas",
    "grupo": "pecho",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true
   },
   {
    "id": "b-fondos",
    "nombre": "Fondos en paralelas",
    "grupo": "pecho",
-   "equipo": "otro"
+   "equipo": "otro",
+   "img": true
   },
   {
    "id": "b-dominadas",
    "nombre": "Dominadas",
    "grupo": "espalda",
-   "equipo": "otro"
+   "equipo": "otro",
+   "img": true
   },
   {
    "id": "b-jalon-pecho",
    "nombre": "Jalón al pecho",
    "grupo": "espalda",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true
   },
   {
    "id": "b-jalon-agarre-cerrado",
    "nombre": "Jalón con agarre cerrado",
    "grupo": "espalda",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true
   },
   {
    "id": "b-remo-barra",
    "nombre": "Remo con barra",
    "grupo": "espalda",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true,
+   "notaImg": "El dibujo muestra el agarre supino (palmas al frente)."
   },
   {
    "id": "b-remo-mancuerna",
    "nombre": "Remo con mancuerna a una mano",
    "grupo": "espalda",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true,
+   "notaImg": "En el dibujo el codo va abierto; pégalo al torso para trabajar el dorsal."
   },
   {
    "id": "b-remo-sentado-polea",
    "nombre": "Remo sentado en polea",
    "grupo": "espalda",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true
   },
   {
    "id": "b-remo-maquina",
@@ -205,31 +236,37 @@
    "id": "b-pullover-polea",
    "nombre": "Pullover en polea",
    "grupo": "espalda",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true
   },
   {
    "id": "b-press-militar",
    "nombre": "Press militar con barra",
    "grupo": "hombro",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true,
+   "notaImg": "El dibujo muestra la variante sentada."
   },
   {
    "id": "b-press-hombro-mancuernas",
    "nombre": "Press de hombro con mancuernas",
    "grupo": "hombro",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-press-hombro-maquina",
    "nombre": "Press de hombro en máquina",
    "grupo": "hombro",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-elevaciones-laterales",
    "nombre": "Elevaciones laterales con mancuernas",
    "grupo": "hombro",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-laterales-polea",
@@ -253,73 +290,86 @@
    "id": "b-encogimientos",
    "nombre": "Encogimientos con mancuernas",
    "grupo": "trapecio",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-curl-barra",
    "nombre": "Curl de bíceps con barra",
    "grupo": "biceps",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-curl-mancuernas",
    "nombre": "Curl de bíceps con mancuernas",
    "grupo": "biceps",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-curl-martillo",
    "nombre": "Curl martillo",
    "grupo": "biceps",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-curl-predicador",
    "nombre": "Curl en banco predicador",
    "grupo": "biceps",
-   "equipo": "maquina"
+   "equipo": "maquina",
+   "img": true
   },
   {
    "id": "b-curl-polea",
    "nombre": "Curl de bíceps en polea",
    "grupo": "biceps",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true
   },
   {
    "id": "b-press-frances",
    "nombre": "Press francés con barra",
    "grupo": "triceps",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-extension-triceps-polea",
    "nombre": "Extensión de tríceps en polea",
    "grupo": "triceps",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true
   },
   {
    "id": "b-extension-triceps-cuerda",
    "nombre": "Extensión de tríceps con cuerda",
    "grupo": "triceps",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true
   },
   {
    "id": "b-extension-sobre-cabeza",
    "nombre": "Extensión de tríceps sobre la cabeza",
    "grupo": "triceps",
-   "equipo": "mancuerna"
+   "equipo": "mancuerna",
+   "img": true
   },
   {
    "id": "b-press-cerrado",
    "nombre": "Press de banca agarre cerrado",
    "grupo": "triceps",
-   "equipo": "barra"
+   "equipo": "barra",
+   "img": true
   },
   {
    "id": "b-crunch-polea",
    "nombre": "Crunch en polea",
    "grupo": "abdomen",
-   "equipo": "polea"
+   "equipo": "polea",
+   "img": true,
+   "notaImg": "El dibujo muestra la variante sentada."
   },
   {
    "id": "b-elevacion-piernas",
@@ -349,7 +399,8 @@
    "id": "b-flexiones",
    "nombre": "Flexiones",
    "grupo": "pecho",
-   "equipo": "otro"
+   "equipo": "otro",
+   "img": true
   }
  ]
 }

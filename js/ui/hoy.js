@@ -1,6 +1,6 @@
 // Pantalla Hoy: entrenamiento del día, macros, agua, sueño, peso y avisos (revisión de metas, ajuste de calorías, respaldo).
 // Cuota: el día es 1 lectura; la revisión semanal y el gasto adaptativo se calculan una vez por semana.
-import { esc, toast } from '../util.js';
+import { esc, toast, ICONOS } from '../util.js';
 import { fechaLocal, fechaLarga, diaSemana, idSemana, sumarDias } from '../fechas.js';
 import { rutinas } from '../datos-entreno.js';
 import { leerDia, leerDias } from '../datos-dias.js';
@@ -19,6 +19,7 @@ import { TIPOS_META, pasoSemanal } from '../metas.js';
 export async function pantallaHoy(main, ctx) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
+  if (!main.firstChild) main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
   const [lista, dia] = await Promise.all([
     activa.sesion ? [] : rutinas(uid).catch(() => []),
     leerDia(uid, hoy)
@@ -28,25 +29,25 @@ export async function pantallaHoy(main, ctx) {
   const metaAgua = metaAguaHoy(ctx.perfil, hayEntreno);
   const ultimo = ctx.perfil.ultimoPeso;
   main.innerHTML = `
-    <section class="tarjeta vidrio">
-      <p class="suave chico" style="margin:0">${esc(fechaLarga(hoy))}</p>
-      <p class="grande" style="margin:6px 0 0">Hola, ${esc(ctx.perfil?.nombre || '')}</p>
-    </section>
+    <p class="saludo"><b>Hola, ${esc(ctx.perfil?.nombre || '')}</b><span class="suave">${esc(fechaLarga(hoy))}</span></p>
     <div id="avisos"></div>
     ${tarjetaSesionActiva()}
     ${!activa.sesion ? (deHoy.length ? deHoy.map((r) => `
       <section class="tarjeta vidrio destacada">
         <p class="suave chico" style="margin:0">Rutina de hoy</p>
-        <h2 style="margin:4px 0 12px;font-size:1.4rem">${esc(r.nombre)} <span class="suave chico">· ${r.ejercicios.length} ejercicios</span></h2>
-        <button class="boton primario bloque" data-empezar="${esc(r.id)}">▶ Empezar entrenamiento</button>
+        <h2 class="rutina-nombre" style="margin:2px 0 12px">${esc(r.nombre)} <span class="suave chico">${r.ejercicios.length} ejercicios</span></h2>
+        <button class="boton primario bloque" data-empezar="${esc(r.id)}">Empezar entrenamiento</button>
       </section>`).join('') : Object.keys(dia.entreno || {}).length ? `<section class="tarjeta vidrio"><h2>Entrenamiento</h2><p class="ok-texto" style="margin:0">✓ Hoy ya entrenaste.</p></section>`
       : `<section class="tarjeta vidrio">
         <h2>${lista.length ? 'Hoy no hay rutina asignada' : 'Crea tu primera rutina'}</h2>
         <a class="boton bloque" href="#/entreno">Ir a Entreno</a></section>`) : ''}
     <section class="tarjeta vidrio" id="tarjeta-macros">
-      <div class="fila entre"><h2 style="margin:0">Macros</h2><a class="boton chico primario" href="#/agregar/${hoy}/nueva">+ Comida</a></div>
+      <div class="fila entre"><h2 style="margin:0">Macros</h2><a class="enlace-chico" href="#/comida">Ver comidas</a></div>
       <div style="margin-top:8px">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}</div>
-      <a class="chico" href="#/comida" style="color:var(--acento-2);display:inline-block;margin-top:10px">Ver comidas de hoy ›</a>
+      <div class="fila" style="margin-top:14px">
+        <a class="boton primario" style="flex:1" href="#/agregar/${hoy}/nueva">+ Comida</a>
+        <a class="boton" style="flex:1" id="escanear-hoy" href="#/agregar/${hoy}/nueva/escanear">${ICONOS.codigo} Escanear</a>
+      </div>
     </section>
     <section class="tarjeta vidrio" id="tarjeta-agua"></section>
     <section class="tarjeta vidrio" id="tarjeta-sueno"></section>

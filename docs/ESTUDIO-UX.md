@@ -1,0 +1,101 @@
+# Estudio de experiencia de usuario e interfaz
+
+**Alcance:** entrenamiento, selector de ejercicios, Hoy y Comida, en pantalla de iPhone (390 × 664 puntos útiles).
+**Método:** revisión heurística de las pantallas publicadas, recorrido de tareas, medición de tamaños y contraste sobre el CSS, y comparación del *flujo* con el de las apps de registro de pesas en tabla. No hubo prueba con más usuarios: la evidencia directa es tu reporte después de usarla.
+Todas las capturas usan datos de ejemplo.
+
+## Resumen
+
+| # | Hallazgo | Gravedad | Qué cambió |
+|---|---|---|---|
+| 1 | Para editar una serie había que tocarla y abrir un panel; peso y reps parecían texto, no campos | Alta | Tabla con peso y reps siempre editables |
+| 2 | Cada serie abierta ocupaba media pantalla y se perdía de vista el resto | Alta | Una fila de 56 puntos por serie |
+| 3 | El contorno de los campos casi no se veía (1.5:1; se recomienda 3:1) | Alta | 3.6:1 |
+| 4 | El selector solo tenía nombres; no se sabía qué ejercicio era cuál | Alta | Dibujo animado, ficha y filtros |
+| 5 | El lector de códigos existía, pero a tres toques y sin pista en la pantalla principal | Alta | Botón **Escanear** en Hoy y en Comida |
+| 6 | Títulos de 35 px junto a notas de 12 px: grande y amontonado a la vez | Media | Escala más corta y pareja |
+| 7 | Todas las barras de macros eran del mismo azul | Media | Un color por macro |
+| 8 | "Terminar" quedaba hasta abajo, después de todos los ejercicios | Media | Barra fija con duración, volumen, series y Terminar |
+| 9 | El editor de rutinas apretaba siete controles junto al nombre | Media | Nombre y dibujo arriba, opciones abajo |
+| 10 | Los ejercicios se agregaban de uno en uno | Media | Selección múltiple |
+
+## 1. Registrar series
+
+| Antes | Después |
+|---|---|
+| ![Antes](ux/antes-sesion.png) | ![Después](ux/despues-sesion.png) |
+
+**Problema.** La acción más repetida de la app dependía de un modo oculto: tocar la fila, esperar a que se abriera el panel, editar y luego buscar el ✓ de la fila, no del panel.
+
+**Diseño nuevo.** Cada ejercicio es una tabla: *Serie, Anterior, peso, Reps, ✓*.
+
+- **Escribir:** toca el número. Se selecciona completo, así que lo que escribas lo reemplaza.
+- **Repetir lo de la vez pasada:** toca *Anterior* y se copia. Si dejas la fila vacía y marcas ✓, también usa esos valores.
+- **Marcar:** ✓ pinta la fila de verde, suma el volumen y arranca el descanso (−15, +15, Saltar).
+- **Tipo de serie, RIR y quitar:** toca el número de la serie. A = aproximación, F = fallo, D = drop, B = back-off; las normales se numeran.
+- **Peso corporal:** el peso vacío vale 0. Antes no dejaba marcar unas dominadas sin escribir un peso.
+- **Opciones (⋯):** ver movimiento, discos, mover, reemplazar o quitar el ejercicio.
+
+Se conserva lo propio de Macros: cálculo heavy duty al cambiar el peso tope, sugerencia de progresión, superseries, y registro sin conexión.
+
+## 2. Elegir ejercicios
+
+![Selector](ux/despues-selector.png)
+
+- Cada ejercicio alterna entre su posición inicial y final. Tocar ⓘ lo abre en grande con tus récords.
+- Filtros por músculo y equipo; arriba salen los que usaste hace poco.
+- Se marcan varios y se agregan juntos.
+
+**De dónde salen los dibujos.** Se compararon cuatro caminos:
+
+| Fuente | Resultado |
+|---|---|
+| free-exercise-db (fotos) | Descartada: su propio README avisa que no se asuma que las fotos son de dominio público |
+| APIs de GIF con llave | Descartadas: la llave quedaría pública en el repositorio y no funcionarían sin conexión |
+| wger | No se pudo revisar desde el entorno de desarrollo |
+| **Everkinetic (dibujos)** | **Elegida:** licencia CC BY-SA 4.0, posición inicial y final de cada ejercicio |
+
+Los archivos van dentro de la app (cerca de 1 MB en total), así que no dependen de ningún servicio.
+**Límite:** 46 de los 56 ejercicios tienen dibujo. Faltan sentadilla búlgara, empuje de cadera, remo en máquina, elevación lateral en polea, aperturas posteriores en máquina, jalón a la cara, elevación de piernas colgado, plancha, curl de muñeca y muscle-up. Cinco dibujos muestran una variante cercana y la ficha lo dice.
+
+## 3. Texto y espacio
+
+| Uso | Antes | Después |
+|---|---|---|
+| Cifra principal | 35 px | 28 px |
+| Título de pantalla | 26 px | 20 px |
+| Título de tarjeta | 17 px | 18 px |
+| Texto | 17 px | 16 px |
+| Texto secundario | 11.5 a 14.5 px (cinco tamaños) | 13 px |
+| Etiqueta mínima | 11.5 px | 12 px (el RIR en la fila, 11 px) |
+
+Los campos no bajan de 16 px porque con menos iOS hace zoom al escribir. Los botones miden al menos 44 puntos de alto.
+
+## 4. Color y contraste
+
+| Par | Antes | Después | Mínimo WCAG AA |
+|---|---|---|---|
+| Texto / tarjeta | 13.7 | 15.1 | 4.5 |
+| Texto secundario / tarjeta | 6.3 | 9.0 | 4.5 |
+| Contorno de campo / tarjeta | **1.5** | 3.6 | 3 |
+| Texto de una serie hecha | 5.8 | 9.6 | 4.5 |
+
+- **Vidrio solo en lo que flota** (barra superior, pestañas y descanso). Las tarjetas ahora son opacas.
+- **Macros:** proteína azul, carbohidratos naranja, grasa verde azulado. Los tres pasan la validación para daltonismo, y siempre llevan su nombre al lado.
+- **Series:** aproximación ámbar, fallo rojo, drop morado, back-off turquesa. La letra dice lo mismo que el color.
+- La paleta sigue siendo provisional hasta tener la del INAOE.
+
+## 5. Lector de códigos de barras
+
+| Antes | Después |
+|---|---|
+| ![Antes](ux/antes-hoy.png) | ![Después](ux/despues-hoy.png) |
+
+Nunca se quitó: estaba en *Comida → + Comida → Escanear código*. Ahora es un toque desde **Hoy** o **Comida**. Si la cámara falla o no das permiso, se puede escribir el código.
+
+## Por comprobar en un iPhone real
+
+1. Que el teclado numérico no tape la fila que editas.
+2. Que tocar ✓ con el teclado abierto marque a la primera.
+3. Que la cámara del teléfono lea un código real (la lectura ya se probó con una cámara simulada).
+4. Que el gris de *Anterior* se lea bien con la luz del gimnasio.

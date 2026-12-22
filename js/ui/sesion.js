@@ -1,281 +1,330 @@
-// Pantalla del entrenamiento activo: series precargadas, ✓ de un toque y descanso automático.
+// Pantalla del entrenamiento activo: una tabla por ejercicio (serie · anterior · peso · reps · ✓), siempre editable.
 import { esc, toast } from '../util.js';
-import { activa, cambiar, enviar, fijarDescanso, terminar, descartar, asegurarCatalogo, agregarEjercicio } from '../sesion-estado.js';
-import { ordenados, serieActual, descansoTras, recalcularDesdeTope, conKg, NOMBRE_TIPO, TIPOS, anteriorDe, ajustes } from '../entreno.js';
+import {
+  activa, cambiar, enviar, fijarDescanso, terminar, descartar, asegurarCatalogo, agregarEjercicio, reemplazarEjercicio, moverEjercicio
+} from '../sesion-estado.js';
+import {
+  ordenados, serieActual, descansoTras, recalcularDesdeTope, conKg, resumen, marcasDeSeries, completarSerie,
+  NOMBRE_TIPO, LETRA_TIPO, AYUDA_TIPO, TIPOS, anteriorDe, ajustes
+} from '../entreno.js';
 import { sugerencia } from '../fuerza.js';
-import { redondear } from '../unidades.js';
+import { quitarCampo } from '../datos-entreno.js';
 import { mantenerPantalla } from '../pwa.js';
 import { desbloquearAudio, pitido } from '../sonido.js';
 import { abrirModal } from './modal.js';
 import { elegirEjercicio } from './rutinas.js';
+import { miniatura, verEjercicio } from './ilustracion.js';
 import { nuevoId } from '../ids.js';
 import { abrirCalculadora } from './calculadora.js';
 
-let seleccion = null;       // {eid, sid} de la serie abierta para editar
 let relojSesion = null;
 
-const fmtNum = (v) => (v === null || v === undefined ? '–' : String(v));
-const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const mmss = (s) => {
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(Math.floor(s % 60)).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+};
+const nodo = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 export async function pantallaSesion(main, ctx) {
   if (!activa.sesion) { location.hash = '#/entreno'; return; }
   await asegurarCatalogo(ctx.usuario.uid, ctx.perfil);
   mantenerPantalla(true);
-  seleccion = seleccion && activa.sesion.ejercicios[seleccion.eid]?.series[seleccion.sid] ? seleccion : serieActual(activa.sesion);
   pintar(main, ctx);
+  conectar(main, ctx);
   iniciarBarraDescanso();
   clearInterval(relojSesion);
   relojSesion = setInterval(() => {
     const el = document.getElementById('reloj-sesion');
-    if (!el) { clearInterval(relojSesion); return; }
+    if (!el || !activa.sesion) { clearInterval(relojSesion); return; }
     el.textContent = mmss((Date.now() - activa.sesion.inicio) / 1000);
   }, 1000);
 }
 
 function pintar(main, ctx) {
   const s = activa.sesion;
-  const todas = Object.values(s.ejercicios).flatMap((e) => Object.values(e.series));
-  const hechas = todas.filter((x) => x.hecha).length;
-  const scroll = scrollY;
   main.innerHTML = `
-    <section class="tarjeta vidrio fila entre">
-      <div><h2 style="margin:0">${esc(s.rutinaNombre)}</h2>
-        <span class="suave chico">${hechas}/${todas.length} series</span></div>
-      <span class="grande" id="reloj-sesion" style="font-size:1.6rem">${mmss((Date.now() - s.inicio) / 1000)}</span>
-    </section>
-    ${ordenados(s.ejercicios).map(([eid, ej]) => tarjetaEjercicio(eid, ej, ctx)).join('')}
-    <button class="boton bloque" id="agregar-ej" style="margin-bottom:14px">+ Agregar ejercicio</button>
-    <section class="tarjeta vidrio pila">
+    <div class="tira-sesion">
+      <div class="dato"><span>Duración</span><b id="reloj-sesion">${mmss((Date.now() - s.inicio) / 1000)}</b></div>
+      <div class="dato"><span>Volumen</span><b id="volumen-sesion"></b></div>
+      <div class="dato"><span>Series</span><b id="series-sesion"></b></div>
+      <button class="boton primario chico" id="terminar">Terminar</button>
+    </div>
+    <h2 class="titulo-sesion">${esc(s.rutinaNombre)}</h2>
+    <div id="ejercicios">${ordenados(s.ejercicios).map(([eid, ej]) => tarjetaEjercicio(eid, ej, ctx)).join('')}</div>
+    <button class="boton primario bloque" id="agregar-ej">+ Agregar ejercicio</button>
+    <section class="tarjeta" style="margin-top:14px">
       <label for="notas-sesion">Notas de la sesión</label>
-      <textarea id="notas-sesion" rows="2" maxlength="1000">${esc(s.notas || '')}</textarea>
-      <button class="boton primario bloque" id="terminar">Terminar entrenamiento</button>
-      <button class="boton peligro bloque" id="descartar">Descartar</button>
-    </section>`;
-  scrollTo(0, scroll);
-  conectar(main, ctx);
+      <textarea id="notas-sesion" rows="2" maxlength="1000" placeholder="Cómo te sentiste, molestias…">${esc(s.notas || '')}</textarea>
+    </section>
+    <button class="boton peligro bloque" id="descartar">Descartar entrenamiento</button>`;
+  sincronizar(main);
 }
 
-const htmlValores = (x) => `<b>${fmtNum(x.valor)}</b> ${esc(x.unidad)} × <b>${fmtNum(x.reps)}</b>${x.rir !== null && x.rir !== undefined ? ` <span class="suave">RIR ${x.rir}</span>` : ''}`;
-
-/** Actualiza solo los valores de las series, sin redibujar: conserva el foco y el teclado abiertos. */
-function refrescarValores(main) {
-  main.querySelectorAll('.serie').forEach((fila) => {
-    const x = activa.sesion?.ejercicios[fila.dataset.eid]?.series[fila.dataset.sid];
-    if (x) fila.querySelector('.valores').innerHTML = htmlValores(x);
-  });
+/** Datos de la vez anterior para cada serie, por tipo y posición. */
+function anteriores(ej) {
+  const cat = activa.catalogo[ej.ejercicioId] || {};
+  const cuenta = {};
+  return Object.fromEntries(ordenados(ej.series).map(([sid, x]) => {
+    const i = cuenta[x.tipo] = (cuenta[x.tipo] ?? -1) + 1;
+    return [sid, anteriorDe(cat, x.tipo, i)];
+  }));
 }
 
 function tarjetaEjercicio(eid, ej, ctx) {
   const cat = activa.catalogo[ej.ejercicioId] || {};
   const sug = ej.plantilla === 'hd' ? sugerencia(cat.historialTope?.filter((h) => h.unidad === ej.unidad), cat.rango || ajustes(ctx.perfil).rango, ej.incremento) : null;
-  const cuenta = {};
-  const filas = ordenados(ej.series).map(([sid, x]) => {
-    const i = cuenta[x.tipo] = (cuenta[x.tipo] ?? -1) + 1;
-    const ant = anteriorDe(cat, x.tipo, i);
-    const abierta = seleccion?.eid === eid && seleccion?.sid === sid;
-    return `
-      <div class="serie ${x.hecha ? 'hecha' : ''} ${abierta ? 'abierta' : ''}" data-eid="${eid}" data-sid="${sid}">
-        <button class="serie-info" data-accion="abrir" aria-expanded="${abierta}">
-          <span class="chip tipo-${x.tipo}">${NOMBRE_TIPO[x.tipo]}</span>
-          <span class="valores">${htmlValores(x)}</span>
-          <span class="anterior suave">${ant ? `Antes ${fmtNum(ant.valor)}×${fmtNum(ant.reps)}` : ''}</span>
-        </button>
-        <button class="check" data-accion="check" aria-label="${x.hecha ? 'Desmarcar' : 'Marcar'} serie" aria-pressed="${x.hecha}">✓</button>
-      </div>
-      ${abierta ? editorSerie(x, ej) : ''}`;
-  }).join('');
+  const topePendiente = Object.values(ej.series).some((x) => x.tipo === 'fallo' && !x.hecha);
+  const marcas = marcasDeSeries(ej);
+  const ants = anteriores(ej);
   return `
-    <section class="tarjeta vidrio ejercicio" data-eid="${eid}">
-      <div class="fila entre">
-        <h2 style="margin:0">${ej.superserie ? `<span class="chip superserie">${esc(ej.superserie)}</span> ` : ''}${esc(ej.nombre)}</h2>
-        <span class="suave chico">${esc(ej.unidad)}${ej.plantilla === 'hd' ? ' · HD' + (ej.segundo ? ' 2.º' : '') : ''}</span>
+    <section class="tarjeta ejercicio" data-eid="${eid}">
+      <div class="cab-ej">
+        <button class="cab-ej-ver" data-accion="ver" aria-label="Ver ${esc(ej.nombre)}">${miniatura(cat)}
+          <span class="cab-ej-texto"><b class="nombre-ej">${esc(ej.nombre)}</b>
+          ${ej.superserie || ej.plantilla === 'hd' ? `<span class="suave chico">${ej.superserie ? `<span class="superserie">Superserie ${esc(ej.superserie)}</span> ` : ''}${ej.plantilla === 'hd' ? `Heavy duty${ej.segundo ? ', 2.º del músculo' : ''}` : ''}</span>` : ''}</span></button>
+        <button class="boton-icono" data-accion="menu" aria-label="Opciones de ${esc(ej.nombre)}">⋯</button>
       </div>
-      ${sug && sug.accion !== 'mantener' ? `<button class="sugerencia" data-accion="sugerencia" data-valor="${sug.valor}">💡 ${esc(sug.motivo)} · <u>Aplicar</u></button>` : ''}
-      ${sug && sug.accion === 'mantener' ? `<p class="suave chico" style="margin:6px 0">💡 ${esc(sug.motivo)}</p>` : ''}
-      ${ej.notas ? `<p class="chico nota">📝 ${esc(ej.notas)}</p>` : ''}
-      <div class="series">${filas}</div>
-      <div class="fila" style="margin-top:10px;flex-wrap:wrap">
-        <button class="boton chico" data-accion="agregar-serie">+ Serie</button>
-        <button class="boton chico" data-accion="nota">Nota</button>
-        <button class="boton chico" data-accion="calc">Discos</button>
-        <button class="boton chico peligro" data-accion="quitar-ej" style="margin-left:auto">Quitar</button>
+      <input class="nota-ej" data-nota maxlength="300" value="${esc(ej.notas || '')}" placeholder="Agregar nota…" aria-label="Nota de ${esc(ej.nombre)}" autocomplete="off">
+      ${sug && sug.accion !== 'mantener' && topePendiente ? `<button class="sugerencia" data-accion="sugerencia" data-valor="${sug.valor}"><span>${esc(sug.motivo)} ${esc(ej.unidad)}</span><b>Aplicar</b></button>` : ''}
+      ${sug && sug.accion === 'mantener' ? `<p class="suave chico" style="margin:8px 0 0">${esc(sug.motivo)}</p>` : ''}
+      <div class="tabla-series">
+        <div class="serie-cab" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${esc(ej.unidad)}</span><span>Reps</span><span>✓</span></div>
+        ${ordenados(ej.series).map(([sid, x]) => filaSerie(eid, sid, x, marcas[sid], ants[sid], ej.unidad)).join('')}
       </div>
+      <button class="boton bloque agregar-serie" data-accion="agregar-serie">+ Agregar serie</button>
     </section>`;
 }
 
-function editorSerie(x, ej) {
+function filaSerie(eid, sid, x, marca, ant, unidad) {
+  const n = `serie ${marca}`;
+  const antTexto = ant ? `${ant.valor ?? 0}${ant.unidad !== unidad ? ' ' + ant.unidad : ''} × ${ant.reps}` : '–';
+  const copiable = ant && ant.unidad === unidad;
   return `
-    <div class="editor-serie">
-      <div class="stepper" data-campo="valor">
-        <button data-paso="-1" aria-label="Menos peso">−</button>
-        <label><input type="number" inputmode="decimal" step="any" value="${x.valor ?? ''}" aria-label="Peso en ${esc(ej.unidad)}"><span>${esc(ej.unidad)}</span></label>
-        <button data-paso="1" aria-label="Más peso">+</button>
-      </div>
-      <div class="stepper" data-campo="reps">
-        <button data-paso="-1" aria-label="Menos repeticiones">−</button>
-        <label><input type="number" inputmode="numeric" step="1" value="${x.reps ?? ''}" aria-label="Repeticiones"><span>reps</span></label>
-        <button data-paso="1" aria-label="Más repeticiones">+</button>
-      </div>
-      <div class="fila" style="flex-wrap:wrap;gap:6px">
-        <span class="suave chico">RIR</span>
-        ${[null, 0, 1, 2, 3, 4].map((r) => `<button class="chip-boton" data-rir="${r ?? ''}" aria-pressed="${(x.rir ?? null) === r}">${r ?? '–'}</button>`).join('')}
-      </div>
-      <div class="fila" style="gap:8px">
-        <select data-campo="tipo" aria-label="Tipo de serie">${TIPOS.map((t) => `<option value="${t}" ${t === x.tipo ? 'selected' : ''}>${NOMBRE_TIPO[t]}</option>`).join('')}</select>
-        <button class="boton chico peligro" data-accion="quitar-serie">Quitar serie</button>
-      </div>
+    <div class="serie" data-eid="${eid}" data-sid="${sid}">
+      <button class="marca-serie tipo-${x.tipo}" data-accion="opciones-serie" aria-label="${NOMBRE_TIPO[x.tipo]}, ${n}. Cambiar tipo, RIR o quitar">${marca}</button>
+      <button class="anterior" data-accion="copiar" ${copiable ? `aria-label="Copiar lo anterior: ${esc(antTexto)}"` : 'disabled'}>${esc(antTexto)}</button>
+      <input class="celda" data-campo="valor" type="number" inputmode="decimal" step="any" min="0" placeholder="${copiable ? ant.valor ?? 0 : '–'}" aria-label="Peso en ${esc(unidad)}, ${n}" autocomplete="off">
+      <span class="celda-reps"><input class="celda" data-campo="reps" type="number" inputmode="numeric" step="1" min="0" placeholder="${ant?.reps ?? '–'}" aria-label="Repeticiones, ${n}" autocomplete="off"><small class="rir" hidden></small></span>
+      <button class="check" data-accion="check" aria-label="Marcar ${n}" aria-pressed="false">✓</button>
     </div>`;
+}
+
+/** Pone en pantalla el estado de cada serie y los totales sin redibujar: no se pierde el foco ni el teclado. */
+function sincronizar(main) {
+  const s = activa.sesion;
+  if (!s) return;
+  const actual = serieActual(s);
+  main.querySelectorAll('.serie').forEach((fila) => {
+    const x = s.ejercicios[fila.dataset.eid]?.series[fila.dataset.sid];
+    if (!x) return;
+    fila.classList.toggle('hecha', x.hecha);
+    fila.classList.toggle('actual', actual?.sid === fila.dataset.sid);
+    const check = fila.querySelector('.check');
+    check.setAttribute('aria-pressed', String(x.hecha));
+    check.setAttribute('aria-label', check.getAttribute('aria-label').replace(/^\S+/, x.hecha ? 'Desmarcar' : 'Marcar'));
+    fila.querySelectorAll('input').forEach((inp) => {
+      const v = x[inp.dataset.campo] ?? '';
+      if (inp !== document.activeElement && inp.value !== String(v)) inp.value = v;
+    });
+    const rir = fila.querySelector('.rir');
+    rir.hidden = x.rir === null || x.rir === undefined || (x.tipo === 'fallo' && x.rir === 0);   // al fallo, RIR 0 se da por hecho
+    rir.textContent = `RIR ${x.rir}`;
+  });
+  const todas = Object.values(s.ejercicios).flatMap((e) => Object.values(e.series));
+  main.querySelector('#volumen-sesion').textContent = `${Math.round(resumen(s).volumenKg).toLocaleString('es-MX')} kg`;
+  main.querySelector('#series-sesion').textContent = `${todas.filter((x) => x.hecha).length}/${todas.length}`;
 }
 
 function conectar(main, ctx) {
   const uid = ctx.usuario.uid;
   const s = activa.sesion;
+  const caja = main.querySelector('#ejercicios');
+  const repintarTarjeta = (eid) => {
+    caja.querySelector(`.ejercicio[data-eid="${eid}"]`).replaceWith(nodo(tarjetaEjercicio(eid, s.ejercicios[eid], ctx)));
+    sincronizar(main);
+  };
+  const repintarLista = () => {
+    caja.innerHTML = ordenados(s.ejercicios).map(([eid, ej]) => tarjetaEjercicio(eid, ej, ctx)).join('');
+    sincronizar(main);
+  };
 
-  main.querySelectorAll('.ejercicio').forEach((tarjeta) => tarjeta.addEventListener('click', async (ev) => {
-    const eid = tarjeta.dataset.eid;
+  /* --- Escribir peso y reps: se guarda en cada tecla (en iOS tocar ✓ no siempre dispara "change") --- */
+  caja.addEventListener('input', async (ev) => {
+    const inp = ev.target.closest('.celda');
+    if (!inp) return;
+    const { eid, sid } = inp.closest('.serie').dataset;
+    const { campo } = inp.dataset;
+    const v = inp.value === '' ? null : Number(inp.value);
+    s.ejercicios[eid].series[sid][campo] = v === null || !Number.isFinite(v) || v < 0 ? null : (campo === 'reps' ? Math.round(v) : v);
+    const guardado = aplicarEdicion(eid, sid, campo, ctx);
+    sincronizar(main);
+    await guardado;
+  });
+  caja.addEventListener('focusin', (ev) => { if (ev.target.matches('.celda')) ev.target.select(); });   // escribir reemplaza lo precargado
+  caja.addEventListener('focusout', (ev) => { if (ev.target.matches('.celda')) setTimeout(() => activa.sesion && sincronizar(main)); });
+  caja.addEventListener('change', (ev) => {
+    if (!ev.target.matches('[data-nota]')) return;
+    const { eid } = ev.target.closest('.ejercicio').dataset;
+    s.ejercicios[eid].notas = ev.target.value.trim();
+    cambiar(uid, { [`ejercicios.${eid}.notas`]: s.ejercicios[eid].notas }, { inmediato: true });
+  });
+
+  caja.addEventListener('click', async (ev) => {
+    const boton = ev.target.closest('[data-accion]');
+    if (!boton) return;
+    const { eid } = boton.closest('.ejercicio').dataset;
+    const sid = boton.closest('.serie')?.dataset.sid;
     const ej = s.ejercicios[eid];
-    const fila = ev.target.closest('.serie');
-    const sid = fila?.dataset.sid || seleccion?.sid;
-    const accion = ev.target.closest('[data-accion]')?.dataset.accion;
-    const rutaSerie = (id) => `ejercicios.${eid}.series.${id}`;
+    const cat = activa.catalogo[ej.ejercicioId] || {};
+    const rutaSerie = `ejercicios.${eid}.series.${sid}`;
 
-    if (accion === 'check' && fila) {
-      desbloquearAudio();
-      const x = ej.series[sid];
-      if (!x.hecha && (x.valor === null || !(x.reps > 0))) {
-        seleccion = { eid, sid };
-        toast('Escribe peso y repeticiones antes de marcarla.', 'error');
-        pintar(main, ctx);
+    switch (boton.dataset.accion) {
+      case 'check': {
+        desbloquearAudio();
+        let x = ej.series[sid];
+        if (!x.hecha) {
+          const lista = completarSerie(x, anteriores(ej)[sid], { corporal: cat.equipo === 'otro' });
+          if (!lista) {
+            toast('Escribe peso y repeticiones antes de marcarla.', 'error');
+            boton.closest('.serie').querySelector(`[data-campo=${x.valor === null || x.valor === undefined ? 'valor' : 'reps'}]`).focus();
+            return;
+          }
+          x = ej.series[sid] = lista;
+        }
+        x.hecha = !x.hecha;
+        x.ts = Date.now();
+        if (x.tipo === 'fallo' && x.hecha && (x.rir === null || x.rir === undefined)) x.rir = 0;
+        sincronizar(main);
+        await cambiar(uid, { [rutaSerie]: x }, { inmediato: true });
+        if (x.hecha) {
+          await fijarDescanso(uid, descansoTras(s, eid, sid, ctx.perfil));
+          iniciarBarraDescanso();   // sin descanso (superserie) la oculta
+        }
         return;
       }
-      x.hecha = !x.hecha;
-      x.ts = Date.now();
-      if (x.tipo === 'fallo' && x.hecha && (x.rir === null || x.rir === undefined)) x.rir = 0;
-      await cambiar(uid, { [rutaSerie(sid)]: x }, { inmediato: true });
-      if (x.hecha) {
-        const seg = descansoTras(s, eid, sid, ctx.perfil);
-        await fijarDescanso(uid, seg);
-        iniciarBarraDescanso();   // sin descanso (superserie) la oculta
-        seleccion = serieActual(s);
+      case 'copiar': {
+        const ant = anteriores(ej)[sid];
+        Object.assign(ej.series[sid], { valor: ant.valor ?? 0, reps: ant.reps });
+        const guardado = aplicarEdicion(eid, sid, 'valor', ctx);
+        sincronizar(main);
+        await guardado;
+        return;
       }
-      pintar(main, ctx);
-      return;
+      case 'sugerencia': {
+        const tope = ordenados(ej.series).find(([, x]) => x.tipo === 'fallo' && !x.hecha);
+        if (!tope) return;
+        ej.series[tope[0]] = conKg({ ...tope[1], valor: Number(boton.dataset.valor) });
+        s.ejercicios[eid] = recalcularDesdeTope(ej, ctx.perfil);
+        sincronizar(main);
+        boton.remove();
+        await cambiar(uid, { [`ejercicios.${eid}.series`]: s.ejercicios[eid].series }, { inmediato: true });
+        return;
+      }
+      case 'agregar-serie': {
+        const ultima = ordenados(ej.series).at(-1)?.[1];
+        const nueva = conKg({ orden: (ultima?.orden ?? -1) + 1, tipo: ultima?.tipo === 'calentamiento' ? 'normal' : (ultima?.tipo || 'normal'),
+          valor: ultima?.valor ?? null, unidad: ej.unidad, reps: ultima?.reps ?? null, rir: null, hecha: false });
+        const nid = nuevoId(8);
+        ej.series[nid] = nueva;
+        repintarTarjeta(eid);
+        await cambiar(uid, { [`ejercicios.${eid}.series.${nid}`]: nueva }, { inmediato: true });
+        return;
+      }
+      case 'opciones-serie': opcionesSerie(eid, sid); return;
+      case 'menu': menuEjercicio(eid); return;
+      case 'ver': verEjercicio({ ...cat, nombre: ej.nombre }); return;
     }
-    if (accion === 'abrir' && fila) {
-      enviar(uid);
-      const misma = seleccion?.eid === eid && seleccion?.sid === fila.dataset.sid;
-      seleccion = misma ? null : { eid, sid: fila.dataset.sid };
-      pintar(main, ctx);
-      return;
-    }
-    if (accion === 'sugerencia') {
-      const tope = ordenados(ej.series).find(([, x]) => x.tipo === 'fallo' && !x.hecha);
-      if (!tope) return;
-      ej.series[tope[0]] = conKg({ ...tope[1], valor: Number(ev.target.closest('[data-valor]').dataset.valor) });
-      s.ejercicios[eid] = recalcularDesdeTope(ej, ctx.perfil);
-      await cambiar(uid, { [`ejercicios.${eid}.series`]: s.ejercicios[eid].series }, { inmediato: true });
-      pintar(main, ctx);
-      return;
-    }
-    if (accion === 'agregar-serie') {
-      const lista = ordenados(ej.series);
-      const ultima = lista[lista.length - 1]?.[1];
-      const nueva = conKg({ orden: (ultima?.orden ?? -1) + 1, tipo: ultima?.tipo === 'calentamiento' ? 'normal' : (ultima?.tipo || 'normal'),
-        valor: ultima?.valor ?? null, unidad: ej.unidad, reps: ultima?.reps ?? null, rir: null, hecha: false });
-      const nid = nuevoId(8);
-      ej.series[nid] = nueva;
-      seleccion = { eid, sid: nid };
-      await cambiar(uid, { [rutaSerie(nid)]: nueva }, { inmediato: true });
-      pintar(main, ctx);
-      return;
-    }
-    if (accion === 'quitar-serie' && sid) {
-      delete ej.series[sid];
-      seleccion = serieActual(s);
-      const { quitarCampo } = await import('../datos-entreno.js');
-      await cambiar(uid, { [rutaSerie(sid)]: quitarCampo() }, { inmediato: true });
-      pintar(main, ctx);
-      return;
-    }
-    if (accion === 'quitar-ej') {
-      if (!confirm(`¿Quitar ${ej.nombre} de esta sesión?`)) return;
-      delete s.ejercicios[eid];
-      seleccion = serieActual(s);
-      const { quitarCampo } = await import('../datos-entreno.js');
-      await cambiar(uid, { [`ejercicios.${eid}`]: quitarCampo() }, { inmediato: true });
-      pintar(main, ctx);
-      return;
-    }
-    if (accion === 'nota') {
-      abrirModal(`<h2>Nota · ${esc(ej.nombre)}</h2>
-        <textarea id="nota" rows="3" maxlength="300">${esc(ej.notas || '')}</textarea>
-        <div class="fila" style="margin-top:12px"><button class="boton" data-cerrar>Cancelar</button><button class="boton primario" id="ok">Guardar</button></div>`,
-      (d, cerrar) => d.querySelector('#ok').addEventListener('click', async () => {
-        ej.notas = d.querySelector('#nota').value.trim();
-        await cambiar(uid, { [`ejercicios.${eid}.notas`]: ej.notas }, { inmediato: true });
-        cerrar(); pintar(main, ctx);
-      }));
-      return;
-    }
-    if (accion === 'calc') {
-      const tope = ordenados(ej.series).find(([, x]) => !x.hecha)?.[1];
-      abrirCalculadora(ctx.perfil, tope?.valor ?? null, ej.unidad);
-      return;
-    }
-
-    // Steppers y RIR dentro del editor abierto
-    const paso = ev.target.closest('[data-paso]');
-    if (paso && seleccion?.eid === eid) {
-      const campo = paso.closest('.stepper').dataset.campo;
-      const x = ej.series[seleccion.sid];
-      const inc = campo === 'valor' ? ej.incremento : 1;
-      const base = x[campo] ?? (campo === 'valor' ? 0 : 0);
-      x[campo] = Math.max(0, redondear(base + Number(paso.dataset.paso) * inc, campo === 'valor' ? inc : 1));
-      await aplicarEdicion(eid, seleccion.sid, campo, ctx);
-      pintar(main, ctx);
-      return;
-    }
-    const rir = ev.target.closest('[data-rir]');
-    if (rir && seleccion?.eid === eid) {
-      const x = ej.series[seleccion.sid];
-      x.rir = rir.dataset.rir === '' ? null : Number(rir.dataset.rir);
-      await cambiar(uid, { [rutaSerie(seleccion.sid)]: x });
-      pintar(main, ctx);
-    }
-  }));
-
-  // Escritura directa en los steppers y cambio de tipo
-  main.querySelectorAll('.editor-serie input').forEach((inp) => inp.addEventListener('change', async () => {
-    const campo = inp.closest('.stepper').dataset.campo;
-    const { eid, sid } = seleccion;
-    const x = s.ejercicios[eid].series[sid];
-    const v = inp.value === '' ? null : Number(inp.value);
-    x[campo] = v === null || !Number.isFinite(v) || v < 0 ? null : (campo === 'reps' ? Math.round(v) : v);
-    inp.value = x[campo] ?? '';
-    await aplicarEdicion(eid, sid, campo, ctx);
-    refrescarValores(main);   // no se redibuja: al pasar de peso a repeticiones se perdería lo que se escribe
-  }));
-  main.querySelector('.editor-serie select')?.addEventListener('change', async (ev) => {
-    const { eid, sid } = seleccion;
-    const x = s.ejercicios[eid].series[sid];
-    x.tipo = ev.target.value;
-    await cambiar(uid, { [`ejercicios.${eid}.series.${sid}`]: x });
-    pintar(main, ctx);
   });
+
+  /* --- Hoja de una serie: tipo, RIR y quitar --- */
+  function opcionesSerie(eid, sid) {
+    const ej = s.ejercicios[eid];
+    const x = ej.series[sid];
+    const guardar = async () => { repintarTarjeta(eid); await cambiar(uid, { [`ejercicios.${eid}.series.${sid}`]: x }); };
+    abrirModal(`
+      <h2>Tipo de serie</h2>
+      <div class="opciones">${TIPOS.map((t) => `<button class="opcion" data-tipo="${t}" aria-pressed="${t === x.tipo}">
+        <span class="marca-serie tipo-${t}">${LETRA_TIPO[t] || '1'}</span><span><b>${NOMBRE_TIPO[t]}</b><br><span class="suave chico">${AYUDA_TIPO[t]}</span></span></button>`).join('')}</div>
+      <h3>RIR: repeticiones que te quedaban (opcional)</h3>
+      <div class="fila" style="gap:6px">${[null, 0, 1, 2, 3, 4].map((r) => `<button class="chip-boton" style="flex:1" data-rir="${r ?? ''}" aria-pressed="${(x.rir ?? null) === r}">${r ?? '–'}</button>`).join('')}</div>
+      <div class="fila" style="margin-top:18px"><button class="boton peligro" id="quitar-serie" style="flex:1">Quitar serie</button><button class="boton" data-cerrar style="flex:1">Cerrar</button></div>`,
+    (d, cerrar) => {
+      d.querySelectorAll('[data-tipo]').forEach((b) => b.addEventListener('click', () => { x.tipo = b.dataset.tipo; cerrar(); guardar(); }));
+      d.querySelectorAll('[data-rir]').forEach((b) => b.addEventListener('click', () => { x.rir = b.dataset.rir === '' ? null : Number(b.dataset.rir); cerrar(); guardar(); }));
+      d.querySelector('#quitar-serie').addEventListener('click', async () => {
+        delete ej.series[sid];
+        cerrar();
+        repintarTarjeta(eid);
+        await cambiar(uid, { [`ejercicios.${eid}.series.${sid}`]: quitarCampo() }, { inmediato: true });
+      });
+    }, 'hoja');
+  }
+
+  /* --- Hoja de un ejercicio --- */
+  function menuEjercicio(eid) {
+    const ej = s.ejercicios[eid];
+    const lista = ordenados(s.ejercicios).map(([id]) => id);
+    const i = lista.indexOf(eid);
+    abrirModal(`
+      <h2>${esc(ej.nombre)}</h2>
+      <div class="menu">
+        <button data-op="ver">Ver movimiento y récords</button>
+        <button data-op="discos">Calcular discos</button>
+        ${i > 0 ? '<button data-op="subir">Mover arriba</button>' : ''}
+        ${i < lista.length - 1 ? '<button data-op="bajar">Mover abajo</button>' : ''}
+        <button data-op="reemplazar">Reemplazar ejercicio</button>
+        <button data-op="quitar" class="error-texto">Quitar de esta sesión</button>
+      </div>
+      <button class="boton bloque" data-cerrar style="margin-top:12px">Cerrar</button>`,
+    (d, cerrar) => d.querySelector('.menu').addEventListener('click', async (ev) => {
+      const op = ev.target.closest('[data-op]')?.dataset.op;
+      if (!op) return;
+      cerrar();
+      if (op === 'ver') verEjercicio({ ...(activa.catalogo[ej.ejercicioId] || {}), nombre: ej.nombre });
+      if (op === 'discos') abrirCalculadora(ctx.perfil, ordenados(ej.series).find(([, x]) => !x.hecha)?.[1]?.valor ?? null, ej.unidad);
+      if (op === 'subir' || op === 'bajar') {
+        const rutas = moverEjercicio(eid, op === 'subir' ? -1 : 1);
+        repintarLista();
+        caja.querySelector(`.ejercicio[data-eid="${eid}"]`).scrollIntoView({ block: 'center' });
+        if (rutas) await cambiar(uid, rutas, { inmediato: true });
+      }
+      if (op === 'reemplazar') {
+        if (Object.values(ej.series).some((x) => x.hecha) && !confirm(`Ya marcaste series de ${ej.nombre}. ¿Reemplazarlo y perderlas?`)) return;
+        elegirEjercicio(ctx, async ([nuevo]) => {
+          await asegurarCatalogo(uid, ctx.perfil, true);
+          reemplazarEjercicio(ctx.perfil, eid, nuevo);
+          repintarTarjeta(eid);
+          await cambiar(uid, { [`ejercicios.${eid}`]: s.ejercicios[eid] }, { inmediato: true });
+        }, { varios: false });
+      }
+      if (op === 'quitar') {
+        if (!confirm(`¿Quitar ${ej.nombre} de esta sesión?`)) return;
+        delete s.ejercicios[eid];
+        repintarLista();
+        await cambiar(uid, { [`ejercicios.${eid}`]: quitarCampo() }, { inmediato: true });
+      }
+    }), 'hoja');
+  }
 
   main.querySelector('#notas-sesion').addEventListener('change', (ev) => {
     s.notas = ev.target.value;
     cambiar(uid, { notas: s.notas });
   });
-  main.querySelector('#agregar-ej').addEventListener('click', () => elegirEjercicio(ctx, async (ejercicioId) => {
+  main.querySelector('#agregar-ej').addEventListener('click', () => elegirEjercicio(ctx, async (ids) => {
     await asegurarCatalogo(uid, ctx.perfil, true);
-    const eid = agregarEjercicio(ctx.perfil, ejercicioId);
-    seleccion = { eid, sid: ordenados(s.ejercicios[eid].series)[0][0] };
-    await cambiar(uid, { [`ejercicios.${eid}`]: s.ejercicios[eid] }, { inmediato: true });
-    pintar(main, ctx);
+    const rutas = {};
+    for (const id of ids) {
+      const eid = agregarEjercicio(ctx.perfil, id);
+      rutas[`ejercicios.${eid}`] = s.ejercicios[eid];
+    }
+    repintarLista();
+    caja.querySelector(`.ejercicio[data-eid="${Object.keys(rutas)[0].split('.')[1]}"]`).scrollIntoView({ block: 'center' });
+    await cambiar(uid, rutas, { inmediato: true });
   }));
   main.querySelector('#terminar').addEventListener('click', async () => {
-    const pendientes = Object.values(s.ejercicios).flatMap((e) => Object.values(e.series)).filter((x) => !x.hecha).length;
+    const todas = Object.values(s.ejercicios).flatMap((e) => Object.values(e.series));
+    const pendientes = todas.filter((x) => !x.hecha).length;
+    if (pendientes === todas.length) { toast('Marca al menos una serie, o usa Descartar.', 'error'); return; }
     if (pendientes && !confirm(`Quedan ${pendientes} series sin marcar. ¿Terminar de todos modos? (No se guardan.)`)) return;
     const r = await terminar(uid, ctx.perfil);
     ocultarBarraDescanso();
@@ -293,7 +342,7 @@ function conectar(main, ctx) {
 /** Tras editar peso o reps: si es el tope de una plantilla HD, recalcula aproximaciones y back-off pendientes. */
 async function aplicarEdicion(eid, sid, campo, ctx) {
   const s = activa.sesion;
-  let ej = s.ejercicios[eid];
+  const ej = s.ejercicios[eid];
   ej.series[sid] = conKg(ej.series[sid]);
   if (campo === 'valor' && ej.series[sid].tipo === 'fallo' && ej.plantilla === 'hd') {
     s.ejercicios[eid] = recalcularDesdeTope(ej, ctx.perfil);
@@ -315,14 +364,19 @@ function barra() {
     b.className = 'descanso vidrio';
     b.hidden = true;
     b.innerHTML = `<div class="progreso"><span></span></div>
-      <div class="fila entre"><div><span class="suave chico" id="descanso-etiqueta">Descanso</span><br><b class="grande" id="descanso-tiempo" style="font-size:1.8rem">0:00</b></div>
-      <div class="fila"><button class="boton chico" id="descanso-mas">+30 s</button><button class="boton chico" id="descanso-saltar">Saltar</button></div></div>`;
+      <div class="descanso-fila"><button class="boton chico" id="descanso-menos" aria-label="Quitar 15 segundos">−15</button>
+        <div class="centro"><span class="suave" id="descanso-etiqueta">Descanso</span><b id="descanso-tiempo">0:00</b></div>
+        <button class="boton chico" id="descanso-mas" aria-label="Sumar 15 segundos">+15</button>
+        <button class="boton chico primario" id="descanso-saltar">Saltar</button></div>`;
     document.body.appendChild(b);
-    b.querySelector('#descanso-mas').addEventListener('click', () => {
-      const restante = Math.max(0, (activa.finDescanso - Date.now()) / 1000);
+    const ajustar = (seg) => {
+      const restante = Math.max(0, (activa.finDescanso - Date.now()) / 1000) + seg;
+      if (restante <= 0) { fijarDescanso(window.__uid, 0); ocultarBarraDescanso(); return; }
       avisado = false;
-      fijarDescanso(window.__uid, restante + 30).then(iniciarBarraDescanso);
-    });
+      fijarDescanso(window.__uid, restante).then(iniciarBarraDescanso);
+    };
+    b.querySelector('#descanso-mas').addEventListener('click', () => ajustar(15));
+    b.querySelector('#descanso-menos').addEventListener('click', () => ajustar(-15));
     b.querySelector('#descanso-saltar').addEventListener('click', () => { fijarDescanso(window.__uid, 0); ocultarBarraDescanso(); });
   }
   return b;

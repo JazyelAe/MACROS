@@ -1,7 +1,7 @@
 // Estado del entrenamiento activo: borrador local primero, Firestore después.
 import { leerBorrador, guardarBorrador, borrarBorrador } from './borrador.js';
 import { crearEntreno, actualizarEntreno, entrenoActivo, borrarEntreno, guardarEjercicio, sumarAlDia, catalogo as leerCatalogo } from './datos-entreno.js';
-import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes } from './entreno.js';
+import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes, compactarRutas } from './entreno.js';
 import { actualizarRecords } from './fuerza.js';
 import { fechaLocal } from './fechas.js';
 import { nuevoId } from './ids.js';
@@ -61,7 +61,7 @@ export async function cambiar(uid, rutas, { inmediato = false } = {}) {
 export function enviar(uid) {
   clearTimeout(temporizadorFlush);
   if (!activa.id || !Object.keys(pendientes).length) return;
-  const r = pendientes;
+  const r = compactarRutas(pendientes, activa.sesion);
   pendientes = {};
   actualizarEntreno(uid, activa.id, r);
 }
@@ -83,6 +83,28 @@ export function agregarEjercicio(perfil, ejercicioId) {
     series: seriesIniciales({ plantilla: 'libre', series: 3 }, ej, ajustes(perfil), false, () => nuevoId(8))
   };
   return eid;
+}
+
+/** Cambia el ejercicio de una tarjeta por otro (mismo lugar y superserie); las series empiezan de nuevo. */
+export function reemplazarEjercicio(perfil, eid, ejercicioId) {
+  const ej = activa.catalogo[ejercicioId];
+  const previo = activa.sesion.ejercicios[eid];
+  const item = { plantilla: previo.plantilla, series: Object.keys(previo.series).length || 3 };
+  activa.sesion.ejercicios[eid] = {
+    ...previo, ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento, notas: '',
+    series: seriesIniciales(item, ej, ajustes(perfil), previo.segundo, () => nuevoId(8))
+  };
+}
+
+/** Sube (-1) o baja (1) un ejercicio. Devuelve las rutas cambiadas, o null si ya está en la orilla. */
+export function moverEjercicio(eid, paso) {
+  const lista = ordenados(activa.sesion.ejercicios);
+  const i = lista.findIndex(([id]) => id === eid);
+  const otro = lista[i + paso];
+  if (i < 0 || !otro) return null;
+  const [a, b] = [lista[i][1], otro[1]];
+  [a.orden, b.orden] = [b.orden, a.orden];
+  return { [`ejercicios.${eid}.orden`]: a.orden, [`ejercicios.${otro[0]}.orden`]: b.orden };
 }
 
 function limpiar(uid) {

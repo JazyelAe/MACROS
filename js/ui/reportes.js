@@ -51,7 +51,7 @@ async function detalle(main, ctx, id) {
   const serie = todos.filter((x) => x.periodo[0] === id[0] && x.periodo <= id).sort((a, b) => a.periodo.localeCompare(b.periodo)).slice(-8);
   main.innerHTML = `
     <section class="tarjeta vidrio">
-      <h2 style="font-size:1.3rem">${esc(nombrePeriodo(id))}</h2>
+      <h2 >${esc(nombrePeriodo(id))}</h2>
       <p class="suave chico">${esc(r.rango.inicio)} a ${esc(r.rango.fin)} · ${previo ? `comparado con ${esc(nombrePeriodo(previo.periodo))}` : 'sin periodo anterior para comparar'}</p>
       <button class="boton chico no-imprimir" id="imprimir">Exportar PDF</button>
     </section>

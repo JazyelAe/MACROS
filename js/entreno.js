@@ -4,6 +4,14 @@ import { aKg } from './unidades.js';
 
 export const TIPOS = ['calentamiento', 'normal', 'fallo', 'drop', 'backoff'];
 export const NOMBRE_TIPO = { calentamiento: 'Aprox', normal: 'Normal', fallo: 'Fallo', drop: 'Drop', backoff: 'Back-off' };
+export const LETRA_TIPO = { calentamiento: 'A', fallo: 'F', drop: 'D', backoff: 'B' };
+export const AYUDA_TIPO = {
+  calentamiento: 'Aproximación ligera; no suma al volumen',
+  normal: 'Serie de trabajo, se numera 1, 2, 3…',
+  fallo: 'Hasta no poder otra repetición',
+  drop: 'Bajas el peso y sigues sin descansar',
+  backoff: 'Serie final con menos peso'
+};
 
 /**
  * Configuración de entrenamiento por omisión: valores GENÉRICOS de ejemplo.
@@ -154,4 +162,36 @@ export function memoriaEjercicio(ej, fecha, previo = {}) {
     ? [{ fecha, valor: tope.valor, unidad: tope.unidad, reps: tope.reps }, ...(previo.historialTope || [])].slice(0, 6)
     : (previo.historialTope || []);
   return { ultima: { fecha, series }, historialTope };
+}
+
+/** Marca de cada serie en la tabla: letra del tipo, o su número entre las series normales. */
+export function marcasDeSeries(ej) {
+  let n = 0;
+  return Object.fromEntries(ordenados(ej.series).map(([sid, s]) => [sid, LETRA_TIPO[s.tipo] || String(++n)]));
+}
+
+/**
+ * Deja una serie lista para marcarse: lo que falte se toma de la vez anterior (misma unidad).
+ * Con peso corporal, un peso vacío vale 0. Devuelve null si aún faltan datos.
+ */
+export function completarSerie(serie, anterior, { corporal = false } = {}) {
+  const ant = anterior && anterior.unidad === serie.unidad ? anterior : null;
+  const valor = serie.valor ?? ant?.valor ?? (corporal ? 0 : null);
+  const reps = serie.reps > 0 ? serie.reps : (ant?.reps ?? null);
+  return valor === null || !(reps > 0) ? null : conKg({ ...serie, valor, reps });
+}
+
+/**
+ * Une los cambios pendientes de una sesión antes de enviarlos: si se va a mandar una ruta y también algo dentro de ella,
+ * se manda solo la de arriba con su valor actual (Firestore no admite rutas que se traslapan en una misma escritura).
+ */
+export function compactarRutas(rutas, sesion) {
+  const claves = Object.keys(rutas);
+  const r = {};
+  for (const k of claves) {
+    if (claves.some((c) => c !== k && k.startsWith(c + '.'))) continue;
+    const conHijas = claves.some((c) => c.startsWith(k + '.'));
+    r[k] = conHijas ? k.split('.').reduce((o, p) => o?.[p], sesion) ?? rutas[k] : rutas[k];
+  }
+  return r;
 }
