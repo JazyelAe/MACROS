@@ -1,34 +1,45 @@
 /* Colores y tamaños de Macros. Todo color de la app sale de aquí.
-   - Oscuro: valores de :root.
-   - Claro: :root[data-modo="claro"] con lo común y data-paleta con lo que cambia en cada paleta.
-   js/apariencia.js pone data-modo, data-paleta y el tamaño de letra (font-size de <html>; todo va en rem).
-   Paletas provisionales: se agrega la del proyecto del INAOE cuando esté disponible. */
+   - Oscuro (:root): negro total con tarjetas gris muy oscuro.
+   - Claro (:root[data-modo="claro"]): papel, fondo blanco y líneas finas en lugar de tarjetas.
+   Todo es blanco, negro y gris. El verde (--ok) solo dice "hecho"; ámbar y rojo, solo avisos y errores.
+   js/apariencia.js pone data-modo y el tamaño de letra (font-size de <html>; todo va en rem). */
 :root {
-  --fondo-1: #060b16;
-  --fondo-2: #081021;
-  --superficie: #14213a;
-  --superficie-2: #20314f;       /* botones y controles sobre una tarjeta */
-  --hundido: #0a1222;            /* campos donde se escribe */
-  --vidrio: rgba(20, 33, 58, 0.78);
-  --vidrio-fuerte: #20314f;
-  --vidrio-solido: #14213a;
-  --borde: #2d4166;
-  --borde-control: #5f78a6;      /* contorno de campos y controles: al menos 3:1 */
-  --borde-brillo: rgba(255, 255, 255, 0.2);
-  --texto: #f5f8ff;
-  --texto-suave: #b4c3df;
-  --acento: #4da3ff;
-  --acento-2: #8cc8ff;
-  --acento-texto: #03101f;
-  --ok: #3ddc97;
-  --ok-fondo: #0f4a37;
+  --fondo: #000;
+  --barra: #000;
+  --tira: #000;
+  --superficie: #111;
+  --superficie-2: #1f1f1f;       /* botones y controles sobre una tarjeta */
+  --hundido: #000;               /* campos donde se escribe */
+  --elegido: #1c1c1c;            /* fila o tarjeta seleccionada */
+  --flotante: #1f1f1f;           /* descanso, avisos y mensajes */
+  --borde: #262626;
+  --borde-control: #7a7a7a;      /* contorno de campos y controles: al menos 3:1 */
+  --borde-boton: transparent;
+  --texto: #fff;
+  --texto-suave: #a8a8a8;
+  --guia: #8f8f8f;               /* texto de ejemplo dentro de un campo */
+  --acento: #fff;
+  --acento-texto: #000;
+  --foco: rgba(255, 255, 255, 0.25);
+  --velo: rgba(0, 0, 0, 0.75);
+  --pista: #2e2e2e;
+  --rejilla: rgba(255, 255, 255, 0.1);
+  /* Barras y gráficas: se distinguen por tono y siempre llevan su nombre al lado */
+  --proteina: #fff;
+  --carbos: #c4c4c4;
+  --grasa: #8f8f8f;
+  --ok: #3ccf8e;
+  --ok-sobre: #00210f;
+  --ok-fondo: #0d2a1c;
+  --ok-fuerte: #17492f;
+  --ok-borde: #2b7a55;
   --aviso: #ffc155;
   --error: #ff8585;
-  /* Macros: tres tonos que se distinguen también con daltonismo (validados sobre --superficie) */
-  --proteina: #338ced;
-  --carbos: #e76624;
-  --grasa: #00a888;
-  --agua: #35b6e6;
+  --error-fondo: #2e1215;
+  --error-borde: #a24c5a;
+  --dibujo-linea: #fff;
+  --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  --sombra: 0 10px 40px rgba(0, 0, 0, 0.6);
   /* Escala de texto */
   --t-xs: max(11px, 0.75rem);
   --t-s: max(12px, 0.8125rem);
@@ -36,126 +47,78 @@
   --t-l: 1.125rem;
   --t-xl: 1.75rem;
   --t-campo: max(16px, 1rem);   /* con menos de 16px iOS hace zoom al escribir */
-  --radio: 18px;
+  --radio: 16px;
   --radio-chico: 12px;
   --toque: 48px;
-  --sombra: 0 10px 40px rgba(0, 0, 0, 0.45);
   --seg-arriba: env(safe-area-inset-top, 0px);
   --seg-abajo: env(safe-area-inset-bottom, 0px);
   --seg-izq: env(safe-area-inset-left, 0px);
   --seg-der: env(safe-area-inset-right, 0px);
-  --alto-barra: calc(var(--seg-arriba) + 53px);
-  --fondo-alto: #0d1a33;         /* arranque del degradado de fondo */
-  --barra: rgba(20, 33, 58, 0.78);
-  --tira: #0d182c;
-  --elegido: #1a2b4a;            /* fila o tarjeta seleccionada */
-  --pista: #33476c;
-  --rejilla: rgba(255, 255, 255, 0.07);
-  --guia: #8c9dbd;               /* texto de ejemplo dentro de un campo */
-  --foco: rgba(77, 163, 255, 0.25);
-  --descanso: #1d3358;
-  --velo: rgba(3, 7, 15, 0.72);
-  --aviso-global: #1c2a47;
-  --error-fondo: #3a1620;
-  --error-borde: #a24c5a;
-  --aviso-fondo: rgba(255, 181, 71, 0.08);
-  --aviso-borde: rgba(255, 181, 71, 0.45);
-  --ok-borde: #2a9a6e;
-  --ok-fuerte: #1c7a5a;
-  --ok-texto: #7df0bf;
-  --ok-suave: #c5ead9;
-  --ok-sobre: #03251a;
-  --dibujo-fondo: #24406e;
-  --dibujo-linea: #e2ecff;
-  --aprox-f: #4a3608; --aprox-t: #ffd27d;
-  --fallo-f: #5b1c2a; --fallo-t: #ffb3b3;
-  --drop-f: #43296b;  --drop-t: #dcc2ff;
-  --back-f: #0c4650;  --back-t: #8be6f2;
-  --super: #d3b0ff;
+  --alto-barra: calc(var(--seg-arriba) + 52px);
   color-scheme: dark;
 }
+html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido */
 
-/* ---------- Modo claro: lo común a todas las paletas ---------- */
+/* ---------- Modo claro: papel ---------- */
 :root[data-modo="claro"] {
-  --superficie: #ffffff;
-  --hundido: #ffffff;
-  --vidrio: rgba(255, 255, 255, 0.86);
-  --vidrio-fuerte: var(--superficie-2);
-  --vidrio-solido: #ffffff;
-  --borde-control: #7485a1;
-  --borde-brillo: rgba(16, 24, 42, 0.14);
-  --texto: #10182a;
-  --texto-suave: #4a5872;
-  --acento-texto: #ffffff;
+  --fondo: #fff;
+  --tira: #fff;
+  --superficie: #fff;
+  --superficie-2: #fff;
+  --hundido: #fff;
+  --elegido: #f2f2f2;
+  --flotante: #fff;
+  --borde: #e4e4e4;
+  --borde-control: #808080;
+  --borde-boton: #808080;
+  --texto: #000;
+  --texto-suave: #555;
+  --guia: #6b6b6b;
+  --acento: #000;
+  --acento-texto: #fff;
+  --foco: rgba(0, 0, 0, 0.16);
+  --velo: rgba(0, 0, 0, 0.55);
+  --pista: #e6e6e6;
+  --rejilla: rgba(0, 0, 0, 0.1);
+  --proteina: #000;
+  --carbos: #5e5e5e;
+  --grasa: #8f8f8f;
   --ok: #0b7a4b;
-  --ok-fondo: #d2f1e0;
-  --ok-borde: #3f9f75;
-  --ok-fuerte: #9fe0c1;
-  --ok-texto: #075c38;
-  --ok-suave: #235c43;
-  --ok-sobre: #ffffff;
+  --ok-sobre: #fff;
+  --ok-fondo: #e6f5ec;
+  --ok-fuerte: #bfe6d0;
+  --ok-borde: #7fbf9f;
   --aviso: #8a4b00;
-  --aviso-fondo: #fff3dc;
-  --aviso-borde: #d79a3c;
-  --aviso-global: #ffffff;
   --error: #b42335;
-  --error-fondo: #ffe3e6;
+  --error-fondo: #ffe9eb;
   --error-borde: #cf6673;
-  --proteina: #257de0;
-  --carbos: #e05a14;
-  --grasa: #009a80;
-  --agua: #0b86bd;
-  --tira: #ffffff;
-  --pista: #dbe1ea;
-  --rejilla: rgba(16, 24, 42, 0.1);
-  --guia: #66748d;
-  --foco: rgba(16, 24, 42, 0.16);
-  --descanso: #ffffff;
-  --velo: rgba(16, 24, 42, 0.5);
-  --aprox-f: #ffe5ae; --aprox-t: #6b4300;
-  --fallo-f: #ffd6da; --fallo-t: #8c1526;
-  --drop-f: #e8dbff;  --drop-t: #54288f;
-  --back-f: #c8eef3;  --back-t: #0b5561;
-  --super: #6b35ad;
-  --sombra: 0 8px 28px rgba(16, 24, 42, 0.18);
+  --dibujo-linea: #000;
+  --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  --sombra: 0 8px 28px rgba(0, 0, 0, 0.16);
   color-scheme: light;
 }
-/* La barra superior va oscura también en claro: iOS pinta la hora y la batería en blanco sobre ella. */
+/* La barra superior es negra también en claro: iOS pinta la hora y la batería en blanco sobre ella. */
 :root[data-modo="claro"] .barra-superior {
-  --texto: #ffffff;
-  --texto-suave: #dbe3f0;
-  --hundido: rgba(255, 255, 255, 0.12);
-  --borde: rgba(255, 255, 255, 0.28);
-  --ok: #4fe0a4;
-  --aviso: #ffc155;
-  --error: #ffb0b0;
+  --texto: #fff; --texto-suave: #d0d0d0; --ok: #3ccf8e; --aviso: #ffc155; --error: #ffb0b0;
   color: var(--texto);
 }
 /* Pantallas sin barra (entrar, invitación, asistente): franja detrás de la hora. */
 :root[data-modo="claro"] body::before {
   content: ''; position: fixed; z-index: 9; top: 0; left: 0; right: 0; height: var(--seg-arriba); background: var(--barra);
 }
+/* Papel: las secciones se separan con una línea y los números se escriben sobre un renglón. */
+:root[data-modo="claro"] main .tarjeta { border-width: 0 0 1px; border-radius: 0; padding: 4px 0 20px; margin-bottom: 18px; }
+:root[data-modo="claro"] main .tarjeta.menu { padding: 0; }
+:root[data-modo="claro"] .serie.actual { background: none; }
+:root[data-modo="claro"] .celda { border-width: 0 0 1.5px; border-radius: 0; }
 
-/* ---------- Paletas claras ---------- */
-:root[data-modo="claro"][data-paleta="cielo"] {
-  --fondo-1: #edf2fa; --fondo-alto: #edf2fa; --barra: #0f2a52;
-  --acento: #0a5fcb; --acento-2: #0a5fcb;
-  --superficie-2: #e3ecf9; --elegido: #e0ecfd; --borde: #cdd9ea;
-  --dibujo-fondo: #dbe7f9; --dibujo-linea: #17365f;
+/* Los reportes se imprimen siempre en claro, con cualquier tema. */
+@media print {
+  :root, :root[data-modo] {
+    --fondo: #fff; --superficie: #fff; --superficie-2: #fff; --hundido: #fff; --elegido: #f2f2f2; --flotante: #fff;
+    --borde: #ccc; --borde-control: #808080; --texto: #000; --texto-suave: #333; --acento: #000; --acento-texto: #fff;
+    --pista: #e6e6e6; --rejilla: rgba(0, 0, 0, 0.1); --proteina: #000; --carbos: #5e5e5e; --grasa: #8f8f8f;
+    --ok: #0b7a4b; --ok-fondo: #e6f5ec; --aviso: #8a4b00; --error: #b42335; --dibujo-linea: #000;
+    color-scheme: light;
+  }
 }
-:root[data-modo="claro"][data-paleta="grafito"] {
-  --fondo-1: #f1f2f4; --fondo-alto: #f1f2f4; --barra: #1c1f26;
-  --acento: #22262f; --acento-2: #22262f;
-  --superficie-2: #e7e9ed; --elegido: #e4e7ec; --borde: #d3d7de;
-  --dibujo-fondo: #e4e7ec; --dibujo-linea: #22262f;
-}
-:root[data-modo="claro"][data-paleta="uva"] {
-  --fondo-1: #f3f0fa; --fondo-alto: #f3f0fa; --barra: #2e1f57;
-  --acento: #6239c4; --acento-2: #6239c4;
-  --superficie-2: #ece6fa; --elegido: #e9e1fc; --borde: #d9d0ec;
-  --dibujo-fondo: #e6dff7; --dibujo-linea: #34245f;
-}
-/* En Grafito el acento es casi negro: los enlaces se subrayan para distinguirlos del texto. */
-:root[data-modo="claro"][data-paleta="grafito"] .enlace-chico { text-decoration: underline; text-underline-offset: 3px; }
-
-html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido */

@@ -1,10 +1,10 @@
-// Apariencia: tema automático, claro y oscuro, paletas, tamaño de letra, sin parpadeo, sin desbordes y sin conexión.
+// Apariencia: tema automático, claro y oscuro, tamaño de letra, sin parpadeo, sin desbordes y sin conexión.
 // Requisitos: emuladores y `npm run servir`. Uso: node pruebas/e2e/apariencia.mjs <carpeta-capturas>
 import { ok, abrirNavegador, limpiarEmuladores, cuentaLista, terminar, capturar } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 await limpiarEmuladores();
 const { navegador, contexto, p, errores } = await abrirNavegador();
-const raiz = () => p.evaluate(() => ({ modo: document.documentElement.dataset.modo, paleta: document.documentElement.dataset.paleta, letra: getComputedStyle(document.documentElement).fontSize, fondo: getComputedStyle(document.body).backgroundColor, barra: document.querySelector('meta[name=theme-color]').content }));
+const raiz = () => p.evaluate(() => ({ modo: document.documentElement.dataset.modo, letra: getComputedStyle(document.documentElement).fontSize, fondo: getComputedStyle(document.body).backgroundColor }));
 try {
   await cuentaLista(p, 'apariencia@ejemplo.com');
   let r = await raiz();
@@ -12,14 +12,28 @@ try {
   await p.emulateMedia({ colorScheme: 'light' });
   await p.waitForFunction(() => document.documentElement.dataset.modo === 'claro', null, { timeout: 3000 }).catch(() => {});
   r = await raiz();
-  ok('Si el teléfono cambia a claro, la app cambia sola', r.modo === 'claro' && r.fondo === 'rgb(237, 242, 250)' && r.barra === '#0f2a52', JSON.stringify(r));
+  ok('Si el teléfono cambia a claro, la app cambia sola', r.modo === 'claro' && r.fondo === 'rgb(255, 255, 255)', JSON.stringify(r));
   await p.click('a[data-ruta=perfil]');
   await p.getByRole('link', { name: 'Apariencia y tamaño de letra' }).click();
   await p.locator('[data-tema=oscuro]').click();
   ok('Oscuro fijo aunque el teléfono esté en claro', (await raiz()).modo === 'oscuro');
-  await p.locator('[data-paleta-elegir=grafito]').click();
-  r = await raiz();
-  ok('Elegir paleta desde oscuro pasa a claro con esa paleta', r.modo === 'claro' && r.paleta === 'grafito' && r.fondo === 'rgb(241, 242, 244)', JSON.stringify(r));
+  ok('Oscuro: fondo negro puro', (await raiz()).fondo === 'rgb(0, 0, 0)');
+  await p.locator('[data-tema=claro]').click();
+  // Imprimir desde oscuro sale en claro y al terminar regresa
+  await p.locator('[data-tema=oscuro]').click();
+  await p.emulateMedia({ media: 'print' });
+  const papel = await p.evaluate(() => { const c = getComputedStyle(document.querySelector('.tarjeta')); return `${c.backgroundColor} ${c.color}`; });
+  await p.pdf();
+  await p.emulateMedia({ media: 'screen' });
+  ok('Los reportes se imprimen en claro y la app sigue en oscuro', papel === 'rgb(255, 255, 255) rgb(0, 0, 0)' && (await raiz()).fondo === 'rgb(0, 0, 0)', papel);
+  // Los botones secundarios se distinguen del fondo de las ventanas
+  await p.evaluate(() => { location.hash = '#/entreno'; });
+  await p.locator('#libre').waitFor();
+  await p.evaluate(async () => { const { abrirModal } = await import('./js/ui/modal.js'); abrirModal('<button class="boton">Cerrar</button>'); });
+  const boton = await p.evaluate(() => { const d = document.querySelector('dialog[open]'); const r = [getComputedStyle(d).backgroundColor, getComputedStyle(d.querySelector('.boton')).backgroundColor]; d.close(); return r; });
+  ok('En oscuro, el botón secundario se distingue en una ventana', boton[0] !== boton[1], boton.join(' / '));
+  await p.evaluate(() => { location.hash = '#/apariencia'; });
+  await p.locator('[data-tema=claro]').click();
   await capturar(p, carpeta, '80-apariencia');
 
   // Con la letra más grande y la más chica: ninguna pantalla se desborda y los campos no bajan de 16 px
@@ -49,6 +63,11 @@ try {
     await p.locator('.check').first().click();
     await p.waitForTimeout(200);
     await revisar('sesión');
+    for (const modo of ['oscuro', 'claro']) {   // verde solo en la serie hecha; las letras, sin color
+      const v = await p.evaluate((tema) => { window.macrosApariencia.cambiar({ tema }); const g = (q, x) => getComputedStyle(document.querySelector(q))[x]; return { hecha: g('.serie.hecha', 'backgroundColor'), otra: g('.serie:not(.hecha):not(.actual)', 'backgroundColor'), letra: g('.marca-serie', 'color') }; }, modo);
+      const [r1, g1, b1] = v.hecha.match(/\d+/g).map(Number);
+      ok(`Tamaño ${t}, ${modo}: fila hecha en verde y número sin color`, g1 > r1 && g1 > b1 && v.otra === 'rgba(0, 0, 0, 0)' && v.letra === (modo === 'claro' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)'), JSON.stringify(v));
+    }
     const cortado = await p.locator('.serie [data-campo=valor]').first().evaluate((i) => i.scrollWidth > i.clientWidth);
     if (cortado) malas.push('peso cortado');
     await capturar(p, carpeta, `81-serie-letra-${t}`);
@@ -65,7 +84,7 @@ try {
   await p.reload();
   const inicio = await p.evaluate(() => window.__alPintar);
   r = await raiz();
-  ok('Al reabrir sin conexión conserva todo y no parpadea en oscuro', inicio === 'claro14px' && r.paleta === 'grafito', `${inicio} ${r.paleta}`);
+  ok('Al reabrir sin conexión conserva todo y no parpadea en oscuro', inicio === 'claro14px', inicio);
   await contexto.setOffline(false);
 } catch (e) {
   await p.screenshot({ path: `${carpeta}/error-apariencia.png` }).catch(() => {});

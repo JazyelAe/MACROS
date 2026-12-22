@@ -89,7 +89,7 @@ export async function pantallaProgreso(main, ctx) {
           <span class="suave chico">${m.tipo === 'habilidad' ? `Nivel ${Math.min(m.nivel + 1, m.niveles.length)} de ${m.niveles.length}` : `${kg(a)} → ${kg(m.objetivo)} ${UNIDAD_META[m.tipo]}${['frecuencia', 'volumen', 'cardio'].includes(m.tipo) ? ' esta semana' : ''}`}</span></a>
           <span class="estado-meta" data-estado="${esc(e.estado)}">${esc(e.estado)}</span></li>`;
       }).join('') || '<li class="suave">Sin metas activas.</li>'}</ul>
-      ${metas.length > activas.length ? '<a class="chico" href="#/metas" style="color:var(--acento-2)">Ver todas (incluye pendientes y cumplidas)</a>' : ''}
+      ${metas.length > activas.length ? '<a class="chico" href="#/metas" style="color:var(--texto)">Ver todas (incluye pendientes y cumplidas)</a>' : ''}
     </section>
     <nav class="tarjeta vidrio menu">
       <a href="#/reportes">Reportes semanales, mensuales y anuales <span>›</span></a>

@@ -124,3 +124,19 @@ también con daltonismo. Se mide como distancia de color; por debajo de 8 dos co
   (Safari haría zoom al escribir) y el texto mínimo es de 11 px.
 - Tema, paleta y tamaño se guardan en el dispositivo, no en la cuenta.
 - axe-core: sin fallas WCAG A/AA en 23 vistas por 4 temas (92 revisiones).
+
+## Diseño final: papel y negro total
+
+Tras ver los renders se eligió un solo diseño en blanco, negro y gris, que sustituye a las paletas anteriores
+(la comparación de arriba queda como registro) y al azul noche.
+
+- **Claro, papel:** fondo blanco, líneas finas en lugar de tarjetas y números sobre un renglón.
+- **Oscuro, negro total:** fondo #000, tarjetas #111 y botones blancos.
+- **Macros:** tres tonos (negro, #5e5e5e y #8f8f8f en claro; blanco, #c4c4c4 y #8f8f8f en oscuro), de 3:1 o más
+  contra el fondo y siempre con nombre y valor escritos, porque el tono solo no basta para identificarlos.
+- **Verde solo para "hecho":** serie marcada, ejercicio completo, descanso terminado, meta de agua cumplida,
+  metas en regla y datos al día. Ámbar y rojo quedan solo para avisos y errores.
+- Los reportes se imprimen en claro con cualquier tema.
+- axe-core: sin fallas WCAG A/AA en 23 vistas por 2 temas (46 revisiones).
+
+![Diseño final](ux/papel-negro.png)

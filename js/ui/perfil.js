@@ -27,7 +27,7 @@ export function pantallaPerfil(main, ctx) {
     </section>
     <section class="tarjeta vidrio pila">
       <h2>Eliminar cuenta</h2>
-      <p class="suave chico">Borra tu cuenta y <b>todos</b> tus datos. No se puede deshacer. Descarga antes un <a href="#/respaldo" style="color:var(--acento-2)">respaldo</a> si lo quieres conservar.</p>
+      <p class="suave chico">Borra tu cuenta y <b>todos</b> tus datos. No se puede deshacer. Descarga antes un <a href="#/respaldo" style="color:var(--texto)">respaldo</a> si lo quieres conservar.</p>
       <div class="campo"><label for="clave-borrar">Escribe tu contraseña para confirmar</label>
         <input id="clave-borrar" type="password" autocomplete="current-password"></div>
       <button class="boton peligro bloque" id="borrar" type="button">Eliminar mi cuenta y mis datos</button>

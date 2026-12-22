@@ -19,7 +19,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 6 | Reportes semanales/mensuales/anuales con comparación y gráfica, PDF, respaldo JSON/CSV y restauración | ✅ |
 | 7 | Pulido, documentación y pruebas de extremo a extremo de todas las fases | ✅ |
 
-Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), avisos push, paleta INAOE definitiva, comparación agrupada y exportar imagen.
+Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), avisos push, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
 ## Uso: entrenamiento
 1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
@@ -150,7 +150,7 @@ node pruebas/e2e/fase5.mjs docs/capturas   # metas y ajuste adaptativo
 node pruebas/e2e/fase6.mjs docs/capturas   # reportes y respaldo
 node pruebas/e2e/ux.mjs docs/capturas      # selector con dibujos, tabla de series y atajos del escáner
 node pruebas/e2e/escaner.mjs docs/capturas # lector con cámara simulada (video con un EAN-13)
-node pruebas/e2e/apariencia.mjs docs/capturas # tema, paletas y tamaño de letra
+node pruebas/e2e/apariencia.mjs docs/capturas # tema y tamaño de letra
 node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.

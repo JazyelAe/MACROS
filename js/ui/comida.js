@@ -47,7 +47,7 @@ export async function pantallaComida(main, ctx) {
     <div class="navegar-dia tarjeta vidrio" style="padding:8px 10px">
       <a class="boton chico" href="#/comida/${sumarDias(fecha, -1)}" aria-label="Día anterior">‹</a>
       <div class="centro"><b>${esc(fecha === hoy ? 'Hoy' : fechaLarga(fecha))}</b>
-        ${fecha !== hoy ? `<br><a class="chico" href="#/comida/${hoy}" style="color:var(--acento-2)">Ir a hoy</a>` : ''}</div>
+        ${fecha !== hoy ? `<br><a class="chico" href="#/comida/${hoy}" style="color:var(--texto)">Ir a hoy</a>` : ''}</div>
       <a class="boton chico" href="#/comida/${sumarDias(fecha, 1)}" aria-label="Día siguiente" ${fecha >= hoy ? 'aria-disabled="true" style="visibility:hidden"' : ''}>›</a>
     </div>
     <section class="tarjeta vidrio" id="resumen">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}</section>
