@@ -92,7 +92,7 @@ main.sin-barra { padding-top: calc(var(--seg-arriba) + 24px); }
 .fila.entre { justify-content: space-between; }
 .pila > * + * { margin-top: 12px; }
 .marca { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 18px 0 26px; }
-.marca img { width: 84px; height: 84px; border-radius: 22px; box-shadow: var(--sombra); }
+.marca img { width: 84px; height: 84px; border-radius: 22px; border: 1px solid var(--borde-control); }
 .marca h1 { margin: 0; font-size: 2rem; letter-spacing: -0.03em; }
 ol.pasos { padding-left: 1.3em; }
 ol.pasos li { margin: 10px 0; }
