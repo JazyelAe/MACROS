@@ -6,6 +6,7 @@ import {
 import { db } from './servicios.js';
 import { escribir } from './datos.js';
 import { ajustes } from './entreno.js';
+import { escribirDia } from './datos-dias.js';
 
 const col = (uid, nombre) => collection(db, 'users', uid, nombre);
 const ref = (uid, nombre, id) => doc(db, 'users', uid, nombre, id);
@@ -94,13 +95,10 @@ export async function historial(uid, despuesDe = null) {
 
 /** Suma la sesión al resumen del día (varias sesiones en un día se acumulan). */
 export function sumarAlDia(uid, fecha, id, r) {
-  return escribir(setDoc(ref(uid, 'dias', fecha), {
-    fecha,
-    entreno: { [id]: { volumenKg: r.volumenKg, series: r.series, minutos: r.minutos } },
-    modificado: serverTimestamp()
-  }, { merge: true }));
+  return escribirDia(uid, fecha, {
+    entreno: { [id]: { volumenKg: r.volumenKg, series: r.series, minutos: r.minutos, porGrupo: r.porGrupo || {}, records: r.records || 0 } }
+  });
 }
 export function quitarDelDia(uid, fecha, id) {
-  return escribir(setDoc(ref(uid, 'dias', fecha), { fecha, entreno: { [id]: deleteField() }, modificado: serverTimestamp() }, { merge: true }));
+  return escribirDia(uid, fecha, { entreno: { [id]: deleteField() } });
 }
-

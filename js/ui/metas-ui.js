@@ -1,0 +1,273 @@
+// Metas: crear/editar, detalle con hitos y estado, fases encadenadas, habilidades y propuestas semanales.
+import { esc, toast, conCarga } from '../util.js';
+import { fechaLocal, sumarDias, idSemana, fechaCorta } from '../fechas.js';
+import { listarMetas, guardarMeta, cambiarMeta, borrarMeta } from '../datos-progreso.js';
+import { actualizarPerfil } from '../datos.js';
+import { catalogo } from '../datos-entreno.js';
+import { TIPOS_META, UNIDAD_META, PROGRESIVAS, SEMANALES, hitos, estadoMeta, riesgoRitmo, propuestas, avanzarHabilidad, pasoSemanal, tocaRevision } from '../metas.js';
+import { contextoMetas } from './progreso.js';
+import { nuevoId } from '../ids.js';
+
+const n2 = (x) => (x === null || x === undefined ? '–' : (Math.round(x * 100) / 100).toLocaleString('es-MX'));
+const recargar = () => dispatchEvent(new HashChangeEvent('hashchange'));
+
+export async function pantallaMetas(main, ctx) {
+  const metas = await listarMetas(ctx.usuario.uid);
+  const grupos = { activa: 'Activas', pendiente: 'Fases siguientes (pendientes)', cumplida: 'Cumplidas', archivada: 'Archivadas' };
+  main.innerHTML = Object.entries(grupos).map(([estado, titulo]) => {
+    const lista = metas.filter((m) => m.estado === estado);
+    return lista.length ? `<section class="tarjeta vidrio"><h2>${titulo}</h2><ul class="lista">${lista.map((m) => `<li><a class="elegir" href="#/meta/${esc(m.id)}">
+      <span>${esc(m.nombre || TIPOS_META[m.tipo])}</span><span class="suave chico">${esc(TIPOS_META[m.tipo])}</span></a></li>`).join('')}</ul></section>` : '';
+  }).join('') + '<a class="boton primario bloque" href="#/meta/nueva">+ Nueva meta</a>';
+}
+
+export async function pantallaMeta(main, ctx) {
+  const id = ctx.params[0];
+  if (!id || id === 'nueva') return editar(main, ctx, null, ctx.params[1] || null);
+  const metas = await listarMetas(ctx.usuario.uid);
+  const m = metas.find((x) => x.id === id);
+  if (!m) { main.innerHTML = '<section class="tarjeta vidrio"><p>Esa meta ya no existe.</p></section>'; return; }
+  if (ctx.params[1] === 'editar') return editar(main, ctx, m);
+  return detalle(main, ctx, m, metas);
+}
+
+async function detalle(main, ctx, m, metas) {
+  const uid = ctx.usuario.uid;
+  const cm = await contextoMetas(ctx, [m]);
+  const actual = cm.actual(m);
+  const e = estadoMeta(m, actual, cm.hoy);
+  const u = UNIDAD_META[m.tipo] || '';
+  const siguiente = m.siguienteId ? metas.find((x) => x.id === m.siguienteId) : null;
+  const riesgo = riesgoRitmo(m, ctx.perfil.ultimoPeso?.kg ?? actual);
+  const props = m.estado === 'activa' ? propuestas(m, actual, cm.hoy) : [];
+  const terminoPlazo = m.fechaFin && cm.hoy > m.fechaFin;
+  main.innerHTML = `
+    <section class="tarjeta vidrio">
+      <div class="fila entre"><h2 style="margin:0">${esc(m.nombre || TIPOS_META[m.tipo])}</h2><span class="estado-meta" data-estado="${esc(e.estado)}">${esc(m.estado === 'activa' ? e.estado : m.estado)}</span></div>
+      <p class="suave chico">${esc(TIPOS_META[m.tipo])}${m.tipo === 'fuerza' ? ` · ${esc(cm.nombreEjercicio(m.ejercicioId))} (${m.medida === 'pesoKg' ? 'mejor peso' : '1RM estimado'})` : ''}
+        ${m.fechaIni ? ` · ${esc(fechaCorta(m.fechaIni))} → ${esc(fechaCorta(m.fechaFin))}` : ''}</p>
+      ${m.tipo === 'habilidad' ? htmlHabilidad(m) : `
+      <div class="datos">
+        <div class="dato"><span class="suave chico">${SEMANALES.includes(m.tipo) ? 'Esta semana' : 'Actual'}</span><b>${n2(actual)} ${u}</b></div>
+        <div class="dato"><span class="suave chico">${SEMANALES.includes(m.tipo) ? 'Objetivo semanal' : 'Objetivo'}</span><b>${n2(m.objetivo)} ${u}</b></div>
+        ${e.esperado !== null ? `<div class="dato"><span class="suave chico">Esperado hoy</span><b>${n2(e.esperado)} ${u}</b></div>` : ''}
+      </div>
+      ${PROGRESIVAS.includes(m.tipo) ? `<p class="suave chico">Ritmo planeado: ${pasoSemanal(m) > 0 ? '+' : ''}${n2(pasoSemanal(m))} ${u} por semana.${m.tipo === 'peso' ? ' Se compara con tu tendencia de peso, no con un pesaje suelto.' : ''}</p>` : ''}`}
+      ${riesgo ? `<p class="aviso-caja chico">${esc(riesgo)}</p>` : ''}
+    </section>
+    ${props.length ? `<section class="tarjeta vidrio destacada"><h2>Ajustes posibles</h2><p class="suave chico">Vas ${esc(e.estado)}. Elige uno o ninguno.</p>
+      ${htmlPropuestas(props, ctx)}</section>` : ''}
+    ${(e.estado === 'cumplida' || terminoPlazo) && m.estado === 'activa' ? `<section class="tarjeta vidrio destacada">
+      <h2>${e.estado === 'cumplida' ? '¡Meta cumplida!' : 'Terminó el plazo'}</h2>
+      ${siguiente ? `<p class="suave">Sigue: <b>${esc(siguiente.nombre || TIPOS_META[siguiente.tipo])}</b>.</p><button class="boton primario bloque" id="siguiente">Empezar la siguiente fase</button>` : ''}
+      <button class="boton bloque" id="cerrar-meta" style="margin-top:10px">Marcar como ${e.estado === 'cumplida' ? 'cumplida' : 'terminada'}</button></section>` : ''}
+    ${PROGRESIVAS.includes(m.tipo) && m.fechaIni ? `<section class="tarjeta vidrio"><h2>Hitos semanales</h2>
+      <table class="tabla"><thead><tr><th>Semana</th><th>Fecha</th><th class="num">Hito</th></tr></thead><tbody>
+      ${hitos(m).map((h) => `<tr${h.fecha <= cm.hoy ? ' class="suave"' : ''}><td>${h.semana}</td><td>${esc(fechaCorta(h.fecha))}</td><td class="num">${n2(h.valor)} ${u}</td></tr>`).join('')}
+      </tbody></table></section>` : ''}
+    <section class="tarjeta vidrio pila">
+      <a class="boton bloque" href="#/meta/${esc(m.id)}/editar">Editar</a>
+      ${!siguiente && PROGRESIVAS.includes(m.tipo) ? `<a class="boton bloque" href="#/meta/nueva/${esc(m.id)}">+ Fase siguiente (se encadena al terminar)</a>` : ''}
+      ${m.estado !== 'archivada' ? '<button class="boton bloque" id="archivar">Archivar</button>' : ''}
+      <button class="boton peligro bloque" id="borrar">Borrar</button>
+    </section>`;
+
+  activarPropuestas(main, ctx, m, props);
+  main.querySelector('#avance')?.addEventListener('click', () => {
+    const r = avanzarHabilidad(m);
+    cambiarMeta(uid, m.id, { nivel: r.nivel, cuenta: r.cuenta, ...(r.terminada ? { estado: 'cumplida' } : {}) });
+    toast(r.terminada ? '¡Completaste la habilidad!' : r.subio ? `¡Subiste a: ${m.niveles[r.nivel].nombre}!` : 'Sesión registrada');
+    recargar();
+  });
+  main.querySelector('#siguiente')?.addEventListener('click', () => {
+    cambiarMeta(uid, m.id, { estado: 'cumplida' });
+    const hoy = fechaLocal();
+    const dur = siguiente.fechaFin && siguiente.fechaIni ? Math.max(7, Math.round((Date.parse(siguiente.fechaFin) - Date.parse(siguiente.fechaIni)) / 86400000)) : 84;
+    cambiarMeta(uid, siguiente.id, { estado: 'activa', fechaIni: hoy, fechaFin: sumarDias(hoy, dur), ...(actual !== null && PROGRESIVAS.includes(siguiente.tipo) ? { inicio: actual } : {}) });
+    toast('Siguiente fase activa');
+    location.hash = `#/meta/${siguiente.id}`;
+  });
+  main.querySelector('#cerrar-meta')?.addEventListener('click', () => { cambiarMeta(uid, m.id, { estado: 'cumplida' }); recargar(); });
+  main.querySelector('#archivar')?.addEventListener('click', () => { cambiarMeta(uid, m.id, { estado: 'archivada' }); location.hash = '#/progreso'; });
+  main.querySelector('#borrar').addEventListener('click', () => {
+    if (!confirm('¿Borrar esta meta?')) return;
+    borrarMeta(uid, m.id);
+    location.hash = '#/progreso';
+  });
+}
+
+function htmlHabilidad(m) {
+  const n = m.niveles || [];
+  const actual = n[m.nivel];
+  return `${actual ? `<p>Nivel ${m.nivel + 1} de ${n.length}: <b>${esc(actual.nombre)}</b></p>
+    <p class="suave">Criterio: ${esc(actual.criterio)}. Llevas ${m.cuenta || 0} de ${actual.sesiones} sesiones.</p>
+    <button class="boton primario bloque" id="avance">Cumplí el criterio hoy</button>` : '<p>Completaste todos los niveles.</p>'}
+    <ol class="pasos">${n.map((x, i) => `<li class="${i < m.nivel ? 'suave' : ''}">${i < m.nivel ? '✓ ' : ''}<b>${esc(x.nombre)}</b> — ${esc(x.criterio)} (${x.sesiones} sesiones)</li>`).join('')}</ol>`;
+}
+
+/* ---------- Propuestas: aquí y en Hoy ---------- */
+export function htmlPropuestas(props, ctx) {
+  return props.map((p, i) => {
+    const sinMacros = p.tipo === 'kcal' && !ctx.perfil.metasMacro;
+    return `<div class="aviso-caja"><p style="margin:0 0 8px">${esc(p.texto)}</p>${p.aviso ? `<p class="chico error-texto">${esc(p.aviso)}</p>` : ''}
+      ${sinMacros ? '<p class="suave chico">Configura tus metas de macros para poder aplicarlo.</p>' : `<button class="boton chico" data-propuesta="${i}">Aplicar</button>`}</div>`;
+  }).join('') + '<button class="enlace" data-propuesta="ninguna">Ninguna por ahora</button>';
+}
+
+export function activarPropuestas(cont, ctx, m, props, alTerminar = recargar) {
+  const uid = ctx.usuario.uid;
+  const semana = idSemana(fechaLocal());
+  cont.querySelectorAll(`[data-propuesta]`).forEach((b) => b.addEventListener('click', () => {
+    const p = props[b.dataset.propuesta];
+    const cambios = { revisada: semana };
+    if (p?.tipo === 'fecha') cambios.fechaFin = p.fechaFin;
+    if (p?.tipo === 'replanear') { cambios.inicio = p.inicio; cambios.fechaIni = p.fechaIni; }
+    if (p?.tipo === 'kcal') aplicarKcal(ctx, p.delta);
+    cambiarMeta(uid, m.id, cambios);
+    toast(p ? 'Ajuste aplicado' : 'Listo, lo revisamos la próxima semana');
+    alTerminar();
+  }));
+}
+
+/** Ajusta la meta de calorías: con kcal = suma de macros, mueve carbohidratos (delta/4 g); con kcal fija, la cambia. */
+export function aplicarKcal(ctx, delta) {
+  const mm = ctx.perfil.metasMacro;
+  if (!mm) return;
+  const nuevo = mm.kcalModo === 'fija' ? { ...mm, kcalFija: Math.max(1500, mm.kcalFija + delta) } : { ...mm, c: Math.max(0, mm.c + Math.round(delta / 4)) };
+  ctx.perfil.metasMacro = nuevo;
+  actualizarPerfil(ctx.usuario.uid, { metasMacro: nuevo });
+}
+
+/** Metas activas con revisión semanal pendiente y propuestas (para la tarjeta de Hoy). */
+export async function revisionesPendientes(ctx) {
+  const metas = (await listarMetas(ctx.usuario.uid)).filter((m) => tocaRevision(m, idSemana(fechaLocal())) && PROGRESIVAS.includes(m.tipo));
+  if (!metas.length) return [];
+  const cm = await contextoMetas(ctx, metas);
+  return metas.map((m) => ({ m, props: propuestas(m, cm.actual(m), cm.hoy), estado: estadoMeta(m, cm.actual(m), cm.hoy) })).filter((x) => x.props.length);
+}
+
+/* ---------- Editor ---------- */
+let plantillas = null;
+async function plantillasHabilidad() {
+  if (!plantillas) plantillas = (await (await fetch('datos/habilidades.json')).json()).plantillas;
+  return plantillas;
+}
+
+async function editar(main, ctx, previa, anteriorId = null) {
+  const uid = ctx.usuario.uid;
+  const hoy = fechaLocal();
+  const cat = await catalogo(uid, ctx.perfil);
+  const ejercicios = Object.values(cat).filter((e) => !e.oculto).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const pl = await plantillasHabilidad();
+  const anterior = anteriorId ? (await listarMetas(uid)).find((x) => x.id === anteriorId) : null;
+  const m = previa ? structuredClone(previa) : {
+    tipo: anterior?.tipo || 'peso', nombre: '', estado: anterior ? 'pendiente' : 'activa',
+    fechaIni: anterior ? anterior.fechaFin : hoy, fechaFin: sumarDias(anterior ? anterior.fechaFin : hoy, 84),
+    inicio: anterior ? anterior.objetivo : (ctx.perfil.ultimoPeso?.kg ?? null), objetivo: null, niveles: [], nivel: 0, cuenta: 0
+  };
+  const pintar = () => {
+    const prog = PROGRESIVAS.includes(m.tipo), sem = SEMANALES.includes(m.tipo), hab = m.tipo === 'habilidad';
+    main.innerHTML = `<form id="form">
+      <section class="tarjeta vidrio">
+        ${anterior ? `<p class="suave chico">Fase siguiente de <b>${esc(anterior.nombre || TIPOS_META[anterior.tipo])}</b>: empieza cuando termine esa.</p>` : ''}
+        <div class="campo"><label for="tipo">Tipo</label><select id="tipo" ${previa ? 'disabled' : ''}>${Object.entries(TIPOS_META).map(([k, v]) => `<option value="${k}" ${k === m.tipo ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="campo"><label for="nombre">Nombre</label><input id="nombre" maxlength="60" placeholder="${esc(TIPOS_META[m.tipo])}" value="${esc(m.nombre || '')}"></div>
+        ${m.tipo === 'fuerza' ? `<div class="campo"><label for="ejercicio">Ejercicio</label><select id="ejercicio">${ejercicios.map((e) => `<option value="${esc(e.id)}" ${e.id === m.ejercicioId ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>
+          <div class="campo"><label for="medida">Medida</label><select id="medida"><option value="unoRMKg" ${m.medida !== 'pesoKg' ? 'selected' : ''}>1RM estimado (kg)</option><option value="pesoKg" ${m.medida === 'pesoKg' ? 'selected' : ''}>Mejor peso (kg)</option></select></div>` : ''}
+        ${prog ? `<div class="fila"><div class="campo" style="flex:1"><label for="inicio">Inicio (${UNIDAD_META[m.tipo]})</label><input id="inicio" type="number" inputmode="decimal" step="0.1" value="${m.inicio ?? ''}"></div>
+          <div class="campo" style="flex:1"><label for="objetivo">Objetivo (${UNIDAD_META[m.tipo]})</label><input id="objetivo" type="number" inputmode="decimal" step="0.1" value="${m.objetivo ?? ''}"></div></div>
+          <div class="fila"><div class="campo" style="flex:1"><label for="fecha-ini">Desde</label><input id="fecha-ini" type="date" value="${m.fechaIni}"></div>
+          <div class="campo" style="flex:1"><label for="fecha-fin">Hasta</label><input id="fecha-fin" type="date" value="${m.fechaFin}"></div></div>
+          <p class="suave chico" id="ritmo"></p><p class="aviso-caja chico" id="riesgo" hidden></p>` : ''}
+        ${sem ? `<div class="campo"><label for="objetivo">Objetivo por semana (${UNIDAD_META[m.tipo]})</label><input id="objetivo" type="number" inputmode="numeric" min="1" value="${m.objetivo ?? ''}"></div>` : ''}
+      </section>
+      ${hab ? `<section class="tarjeta vidrio"><h2>Niveles</h2>
+        ${!previa ? `<div class="campo"><label for="plantilla">Plantilla</label><select id="plantilla"><option value="">Elige una (se puede editar)</option>${pl.map((p) => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select></div>` : ''}
+        ${m.niveles.map((n, i) => `<div class="tarjeta" style="border:1px solid var(--borde);padding:10px">
+          <div class="fila"><input data-nivel="${i}" data-campo="nombre" maxlength="40" aria-label="Nombre del nivel ${i + 1}" value="${esc(n.nombre)}">
+            <button type="button" class="boton chico peligro" data-quitar="${i}" aria-label="Quitar nivel ${i + 1}">✕</button></div>
+          <input data-nivel="${i}" data-campo="criterio" maxlength="120" aria-label="Criterio del nivel ${i + 1}" style="margin-top:6px" value="${esc(n.criterio)}">
+          <label class="fila chico" style="margin-top:6px">Sesiones para subir <input class="mini" data-nivel="${i}" data-campo="sesiones" type="number" min="1" max="20" value="${n.sesiones}"></label></div>`).join('')}
+        <button type="button" class="boton chico" id="agregar-nivel">+ Nivel</button></section>` : ''}
+      <button class="boton primario bloque" type="submit">Guardar meta</button>
+    </form>`;
+    const form = main.querySelector('#form');
+    form.querySelector('#tipo').addEventListener('change', (ev) => {
+      leer(); m.tipo = ev.target.value;
+      m.inicio = m.tipo === 'peso' ? ctx.perfil.ultimoPeso?.kg ?? null : m.tipo === 'grasa' ? ctx.perfil.ultimoPeso?.grasaPct ?? null : null;
+      if (m.tipo === 'fuerza') { m.ejercicioId = m.ejercicioId || ejercicios[0]?.id; m.medida = m.medida || 'unoRMKg'; prefijarFuerza(); }
+      pintar();
+    });
+    form.querySelector('#plantilla')?.addEventListener('change', (ev) => {
+      const p = pl.find((x) => x.id === ev.target.value);
+      if (p) { leer(); m.niveles = structuredClone(p.niveles); m.nombre = m.nombre || p.nombre; pintar(); }
+    });
+    form.querySelector('#agregar-nivel')?.addEventListener('click', () => { leer(); m.niveles.push({ nombre: `Nivel ${m.niveles.length + 1}`, criterio: '', sesiones: 2 }); pintar(); });
+    form.querySelectorAll('[data-quitar]').forEach((b) => b.addEventListener('click', () => { leer(); m.niveles.splice(Number(b.dataset.quitar), 1); pintar(); }));
+    form.querySelector('#ejercicio')?.addEventListener('change', () => { leer(); prefijarFuerza(); pintar(); });
+    form.querySelector('#medida')?.addEventListener('change', () => { leer(); prefijarFuerza(); pintar(); });
+    const ritmo = () => {
+      if (!prog) return;
+      leer();
+      const el = form.querySelector('#ritmo'), r = form.querySelector('#riesgo');
+      if (m.inicio !== null && m.objetivo !== null && m.fechaFin > m.fechaIni) {
+        el.textContent = `${hitos(m).length} semanas · ${pasoSemanal(m) > 0 ? '+' : ''}${n2(pasoSemanal(m))} ${UNIDAD_META[m.tipo]} por semana.`;
+        const aviso = riesgoRitmo(m, m.inicio);
+        r.hidden = !aviso; r.textContent = aviso || '';
+      } else el.textContent = '';
+    };
+    form.querySelectorAll('#inicio, #objetivo, #fecha-ini, #fecha-fin').forEach((x) => x.addEventListener('input', ritmo));
+    ritmo();
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      conCarga(form.querySelector('button[type=submit]'), async () => {
+        leer();
+        const datos = { ...m, nombre: (m.nombre || '').trim().slice(0, 60) || TIPOS_META[m.tipo] };
+        if (prog) {
+          if (!(typeof m.inicio === 'number' && typeof m.objetivo === 'number')) throw new Error('Escribe el valor de inicio y el objetivo.');
+          if (m.inicio === m.objetivo) throw new Error('El objetivo debe ser distinto del inicio.');
+          if (!(m.fechaFin > m.fechaIni)) throw new Error('La fecha final debe ser después de la inicial.');
+        } else if (sem) {
+          if (!(m.objetivo > 0)) throw new Error('Escribe el objetivo semanal.');
+          delete datos.fechaIni; delete datos.fechaFin; delete datos.inicio;
+        } else {
+          if (!m.niveles.length) throw new Error('Agrega al menos un nivel (o elige una plantilla).');
+          if (m.niveles.some((n) => !n.nombre.trim() || !n.criterio.trim())) throw new Error('Cada nivel necesita nombre y criterio.');
+          delete datos.fechaIni; delete datos.fechaFin; delete datos.inicio; delete datos.objetivo;
+          datos.nivel = Math.min(m.nivel || 0, m.niveles.length);
+        }
+        if (m.tipo !== 'fuerza') { delete datos.ejercicioId; delete datos.medida; }
+        const id = previa?.id || nuevoId(12);
+        delete datos.id;
+        datos.creada = previa?.creada || Date.now();
+        guardarMeta(uid, id, datos);
+        if (anterior) cambiarMeta(uid, anterior.id, { siguienteId: id });
+        toast('Meta guardada');
+        location.hash = `#/meta/${id}`;
+      });
+    });
+  };
+  const leer = () => {
+    const f = main.querySelector('#form');
+    if (!f) return;
+    const v = (s) => f.querySelector(s)?.value;
+    const n = (s) => { const x = v(s); return x === undefined || x === '' ? null : Number(x); };
+    m.nombre = v('#nombre') ?? m.nombre;
+    if (f.querySelector('#inicio')) m.inicio = n('#inicio');
+    if (f.querySelector('#objetivo')) m.objetivo = n('#objetivo');
+    if (f.querySelector('#fecha-ini')) m.fechaIni = v('#fecha-ini');
+    if (f.querySelector('#fecha-fin')) m.fechaFin = v('#fecha-fin');
+    if (f.querySelector('#ejercicio')) m.ejercicioId = v('#ejercicio');
+    if (f.querySelector('#medida')) m.medida = v('#medida');
+    f.querySelectorAll('[data-nivel]').forEach((x) => {
+      const nivel = m.niveles[x.dataset.nivel];
+      if (nivel) nivel[x.dataset.campo] = x.dataset.campo === 'sesiones' ? Math.max(1, Math.min(20, Number(x.value) || 1)) : x.value;
+    });
+  };
+  const prefijarFuerza = () => {
+    const r = cat[m.ejercicioId]?.records;
+    if (r) m.inicio = m.medida === 'pesoKg' ? r.pesoKg ?? null : r.unoRMKg ?? null;
+  };
+  if (m.tipo === 'fuerza' && !m.ejercicioId) { m.ejercicioId = ejercicios[0]?.id; m.medida = 'unoRMKg'; prefijarFuerza(); }
+  pintar();
+}

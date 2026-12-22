@@ -13,14 +13,16 @@ import { pantallaEntreno, pantallaHistorial } from './ui/entreno.js';
 import { pantallaSesion, iniciarBarraDescanso, ocultarBarraDescanso } from './ui/sesion.js';
 import { pantallaRutina, pantallaEjercicios } from './ui/rutinas.js';
 import { pantallaAjustes } from './ui/ajustes-entreno.js';
-import { pantallaComida } from './ui/comida.js';
-import { pantallaAlimentos } from './ui/alimentos.js';
-import { pantallaRecetas, pantallaReceta } from './ui/recetas.js';
-import { pantallaMetasMacro, pantallaPeso } from './ui/metas-macro.js';
-import { pantallaAgua } from './ui/agua.js';
-import { pantallaSueno } from './ui/sueno.js';
-import { pantallaAjustesDescanso } from './ui/ajustes-descanso.js';
 import { cargarActiva, activa, enviar } from './sesion-estado.js';
+import { pantallaComida, pantallaAgregar, pantallaAlimentos, pantallaReceta } from './ui/comida.js';
+import { pantallaObjetivos } from './ui/objetivos.js';
+import { pantallaAgua, pantallaSueno } from './ui/agua-sueno.js';
+import { pantallaProgreso } from './ui/progreso.js';
+import { pantallaMetas, pantallaMeta } from './ui/metas-ui.js';
+import { pantallaReportes } from './ui/reportes.js';
+import { pantallaRespaldo } from './ui/respaldo.js';
+import { usarPerfil } from './datos-dias.js';
+import { generarReportes } from './datos-progreso.js';
 
 const main = $('#app');
 const barra = $('#barra-superior');
@@ -31,21 +33,24 @@ const RUTAS = {
   hoy: { titulo: 'Hoy', icono: ICONOS.hoy, pantalla: pantallaHoy, pestana: true },
   entreno: { titulo: 'Entreno', icono: ICONOS.entreno, pantalla: pantallaEntreno, pestana: true },
   comida: { titulo: 'Comida', icono: ICONOS.comida, pantalla: pantallaComida, pestana: true },
+  progreso: { titulo: 'Progreso', icono: ICONOS.progreso, pantalla: pantallaProgreso, pestana: true },
   perfil: { titulo: 'Perfil', icono: ICONOS.perfil, pantalla: pantallaPerfil, pestana: true },
+  agregar: { titulo: 'Agregar', pantalla: pantallaAgregar, pestanaDe: 'comida' },
+  alimentos: { titulo: 'Alimentos y recetas', pantalla: pantallaAlimentos, pestanaDe: 'comida' },
+  receta: { titulo: 'Receta', pantalla: pantallaReceta, pestanaDe: 'comida' },
+  objetivos: { titulo: 'Objetivos diarios', pantalla: pantallaObjetivos, pestanaDe: 'perfil' },
+  agua: { titulo: 'Agua', pantalla: pantallaAgua, pestanaDe: 'hoy' },
+  sueno: { titulo: 'Sueño', pantalla: pantallaSueno, pestanaDe: 'hoy' },
+  metas: { titulo: 'Metas', pantalla: pantallaMetas, pestanaDe: 'progreso' },
+  meta: { titulo: 'Meta', pantalla: pantallaMeta, pestanaDe: 'progreso' },
+  reportes: { titulo: 'Reportes', pantalla: pantallaReportes, pestanaDe: 'progreso' },
+  respaldo: { titulo: 'Respaldo', pantalla: pantallaRespaldo, pestanaDe: 'perfil' },
   sesion: { titulo: 'Entrenando', pantalla: pantallaSesion, pestanaDe: 'entreno' },
   rutina: { titulo: 'Rutina', pantalla: pantallaRutina, pestanaDe: 'entreno' },
   ejercicios: { titulo: 'Ejercicios', pantalla: pantallaEjercicios, pestanaDe: 'entreno' },
   ajustes: { titulo: 'Ajustes', pantalla: pantallaAjustes, pestanaDe: 'entreno' },
   historial: { titulo: 'Historial', pantalla: pantallaHistorial, pestanaDe: 'entreno' },
-  admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' },
-  'metas-macro': { titulo: 'Metas de macros', pantalla: pantallaMetasMacro, pestanaDe: 'comida' },
-  alimentos: { titulo: 'Mis alimentos', pantalla: pantallaAlimentos, pestanaDe: 'comida' },
-  recetas: { titulo: 'Recetas', pantalla: pantallaRecetas, pestanaDe: 'comida' },
-  receta: { titulo: 'Receta', pantalla: pantallaReceta, pestanaDe: 'comida' },
-  peso: { titulo: 'Peso', pantalla: pantallaPeso, pestanaDe: 'comida' },
-  agua: { titulo: 'Agua', pantalla: pantallaAgua, pestanaDe: 'hoy' },
-  sueno: { titulo: 'Sueño', pantalla: pantallaSueno, pestanaDe: 'hoy' },
-  'ajustes-descanso': { titulo: 'Agua y sueño', pantalla: pantallaAjustesDescanso, pestanaDe: 'hoy' }
+  admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
 };
 
 const ctx = { usuario: null, claims: {}, perfil: null, params: [] };
@@ -77,9 +82,14 @@ function irA() {
     if (a.dataset.ruta === pestana) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   if (activa.finDescanso) iniciarBarraDescanso(); else ocultarBarraDescanso();
-  Promise.resolve(RUTAS[ruta].pantalla(main, ctx)).catch((e) => {
+  // Cada pantalla pinta en un contenedor nuevo: si una pantalla anterior termina de cargar tarde,
+  // escribe en un nodo ya retirado y no tapa la pantalla actual.
+  const cont = document.createElement('div');
+  cont.className = 'pantalla';
+  main.replaceChildren(cont);
+  Promise.resolve(RUTAS[ruta].pantalla(cont, ctx)).catch((e) => {
     console.error(e);
-    main.innerHTML = `<section class="tarjeta vidrio"><h2>Algo falló</h2><p class="suave">${esc(e.message)}</p></section>`;
+    cont.innerHTML = `<section class="tarjeta vidrio"><h2>Algo falló</h2><p class="suave">${esc(e.message)}</p></section>`;
   });
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
@@ -128,10 +138,13 @@ async function alEntrar(usuario) {
     vigilarPendientesAlAbrir();
     ctx.perfil = await leerPerfil(usuario.uid);
     if (!ctx.perfil) {
-      pantallaAsistente(main, usuario.uid, (datos) => { ctx.perfil = datos; modoApp(); });
+      pantallaAsistente(main, usuario.uid, (datos) => { ctx.perfil = datos; usarPerfil(ctx.perfil); modoApp(); });
       return;
     }
+    usarPerfil(ctx.perfil);
     await cargarActiva(usuario.uid).catch((e) => console.warn('Sin sesión activa recuperable', e));
+    // Reportes de periodos cerrados: en segundo plano, sin bloquear la apertura.
+    generarReportes(usuario.uid, ctx.perfil).catch((e) => console.warn('Reportes no generados:', e));
     if (activa.sesion && !location.hash.startsWith('#/sesion')) location.hash = '#/sesion';   // reanuda el entrenamiento
     modoApp();
   } catch (e) {

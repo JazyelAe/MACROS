@@ -1,230 +1,120 @@
 // Verificación de la fase 4 (agua y sueño) en Chromium tamaño iPhone, contra los emuladores.
 // Requisitos: emuladores (auth + firestore) y `npm run servir`. Uso: node pruebas/e2e/fase4.mjs <carpeta-capturas>
-import { createRequire } from 'node:module';
-import { instanteLocal } from '../../js/fechas.js';
-const require = createRequire(import.meta.url);
-const { chromium, devices } = require('playwright');
+import { capturar, ok, leerFS, val, escribirFS, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar } from './comun.mjs';
 
-const BASE = 'http://localhost:3000/';
-const AUTH = 'http://127.0.0.1:9099';
-const FS = 'http://127.0.0.1:8080/v1/projects/demo-macros/databases/(default)/documents';
-const owner = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 const capturas = process.argv[2] || '.';
-const resultados = [];
-const ok = (n, c, x = '') => { resultados.push(`${c ? '✔' : '✘'} ${n}${x ? ' — ' + x : ''}`); if (!c) process.exitCode = 1; };
-const leerFS = async (ruta) => (await fetch(`${FS}/${ruta}`, { headers: { Authorization: 'Bearer owner' } })).json();
-const numFS = (v) => (v === undefined ? undefined : Number(v?.integerValue ?? v?.doubleValue));
-const aFS = (v) => {
-  if (v === null) return { nullValue: null };
-  if (typeof v === 'string') return { stringValue: v };
-  if (typeof v === 'boolean') return { booleanValue: v };
-  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
-  if (Array.isArray(v)) return { arrayValue: { values: v.map(aFS) } };
-  return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, aFS(x)])) } };
-};
-const escribirFS = (ruta, obj) => fetch(`${FS}/${ruta}`, { method: 'PATCH', headers: owner, body: JSON.stringify({ fields: aFS(obj).mapValue.fields }) });
-const sumarDias = (f, n) => new Date(Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)) + n * 86400000).toISOString().slice(0, 10);
-
-await fetch(`${AUTH}/emulator/v1/projects/demo-macros/accounts`, { method: 'DELETE' });
-await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-macros/databases/(default)/documents', { method: 'DELETE' });
-
-const navegador = await chromium.launch();
-const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1 });
-const p = await contexto.newPage();
-const errores = [];
-p.on('pageerror', (e) => errores.push(e.message));
-p.on('dialog', (d) => d.accept());
-const foto = (n) => p.screenshot({ path: `${capturas}/${n}.png` });
-const totalAgua = async () => Number((await p.locator('#agua-total').innerText()).replace(/,/g, ''));
-const esperarAgua = (n) => p.waitForFunction((v) => Number(document.querySelector('#agua-total')?.textContent.replace(/,/g, '')) === v, n, { timeout: 8000 });
-const alDia = () => p.locator('#estado-sync', { hasText: 'Al día' }).waitFor({ timeout: 30000 });
-const irHoy = async () => { await p.click('a[data-ruta=hoy]'); await p.locator('#tarjeta-agua').waitFor(); };
+await limpiarEmuladores();
+const { navegador, contexto, p, errores } = await abrirNavegador();
+const foto = (n) => capturar(p, capturas, n);
+const modal = () => p.locator('dialog[open]');
+const totalAgua = () => p.locator('#agua-total').innerText();
+const ms = (fecha, hora) => Date.parse(`${fecha}T${hora}:00-06:00`);
 
 try {
-  // --- Cuenta lista ---
-  await p.goto(BASE + '?emu=1');
-  await p.getByText('Continuar en el navegador de todos modos').click();
-  await p.getByRole('button', { name: 'Crear cuenta' }).click();
-  await p.fill('#correo', 'descanso@ejemplo.com');
-  await p.fill('#clave', 'clave-segura-123');
-  await p.locator('form button[type=submit]').click();
-  await p.getByText('Código de invitación').first().waitFor();
-  const { userInfo } = await (await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-macros/accounts:query`, { method: 'POST', headers: owner, body: '{}' })).json();
-  const uid = userInfo[0].localId;
-  await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-macros/accounts:update`, { method: 'POST', headers: owner, body: JSON.stringify({ localId: uid, customAttributes: '{"miembro":true}' }) });
-  await p.getByText('Ya me dieron acceso: comprobar').click();
-  await p.fill('#nombre', 'Ejemplo');
-  await p.getByRole('button', { name: 'Guardar y empezar' }).click();
+  const uid = await cuentaLista(p, 'agua@ejemplo.com');
+  const hoy = await fechaPagina(p);
+  const d = await Promise.all([1, 2, 3, 4, 5].map((n) => fechaPagina(p, -n)));
+
+  // Datos previos (sembrados con permisos de administrador del emulador):
+  // ayer y anteayer con la meta de agua cumplida; cinco noches de 6 h (23:00–05:00) para la deuda y la regularidad.
+  for (const [i, f] of d.entries()) {
+    const dia = { fecha: f, sueno: { inicio: ms(d[i + 1] || '2000-01-01', '23:00'), fin: ms(f, '05:00'), min: 360 } };
+    if (i < 2) dia.agua = { tomas: { s1: { ml: 2500, ts: ms(f, '12:00') } }, metaMl: 2450 };
+    await escribirFS(`users/${uid}/dias/${f}`, dia);
+  }
+
+  // --- Agua: sin peso no hay meta ---
+  await p.reload();
+  await p.getByText('Continuar en el navegador de todos modos').click({ timeout: 5000 }).catch(() => {});
   await p.locator('#tarjeta-agua').waitFor();
-  const HOY = await p.evaluate(async () => (await import('./js/fechas.js')).fechaLocal());
-  const dia = (f) => leerFS(`users/${uid}/dias/${f}`);
+  ok('Sin peso pide registrarlo para calcular la meta de agua', (await p.locator('#tarjeta-agua').innerText()).includes('Registra tu peso'));
+  await p.locator('#pesar').click();
+  await modal().locator('#m-kg').fill('70');
+  await modal().getByRole('button', { name: 'Guardar' }).click();
+  await p.locator('#tarjeta-agua', { hasText: 'de 2,450 ml' }).waitFor();
+  ok('Meta de agua = 35 ml × 70 kg = 2,450 ml (sin rutina hoy)', true);
 
-  // --- Agua: meta según el peso ---
-  ok('Sin peso ni meta fija, la tarjeta de agua lo explica (no inventa una meta)', await p.getByText('Pon una meta fija').count() === 1);
-  await p.click('a[data-ruta=comida]');
-  await p.fill('#kg', '70');
-  await p.locator('#form-peso button[type=submit]').click();
-  await p.getByText('Peso guardado').waitFor();
-  await irHoy();
-  await p.getByText('de 2,450 ml').waitFor();
-  ok('Con 70 kg la meta es 35 ml/kg = 2,450 ml', true);
-
-  // --- Un toque y deshacer ---
-  await p.getByRole('button', { name: /Registrar Vaso, 250 ml/ }).click();
-  await esperarAgua(250);
-  ok('Un toque en "Vaso" suma 250 ml al instante', true);
-  await p.locator('#toast').getByRole('button', { name: 'Deshacer' }).click();
-  await esperarAgua(0);
-  await alDia();
-  const d0 = await dia(HOY);
-  ok('Deshacer lo quita también de Firestore', numFS(d0.fields.agua.mapValue.fields.totalMl) === 0 && !Object.keys(d0.fields.agua.mapValue.fields.tomas?.mapValue?.fields || {}).length);
-  await p.getByRole('button', { name: /Registrar Botella, 500 ml/ }).click();
-  await p.getByRole('button', { name: /Registrar Botella, 500 ml/ }).click();
-  await esperarAgua(1000);
-  ok('Dos botellas: 1,000 ml', true);
-  await foto('30-hoy-agua');
-  await alDia();
-  const d1 = await dia(HOY);
-  ok('Firestore guarda total, meta y cada toma', numFS(d1.fields.agua.mapValue.fields.totalMl) === 1000 && numFS(d1.fields.agua.mapValue.fields.metaMl) === 2450
-    && Object.keys(d1.fields.agua.mapValue.fields.tomas.mapValue.fields).length === 2);
-
-  // --- Ajustes: vaso propio y meta fija ---
-  await p.locator('#tarjeta-agua a[href="#/agua"]').click();
-  await p.getByRole('link', { name: /Ajustes de agua y sueño/ }).click();
-  await p.getByText('Con tu último peso: 2,450 ml al día.').waitFor();
-  ok('Ajustes muestra la meta calculada con el último peso', true);
-  await p.fill('#vn0', 'Taza');
-  await p.fill('#vm0', '300');
-  await p.getByRole('button', { name: 'Cantidad fija' }).click();
-  await p.fill('#mlfija', '2000');
-  await p.fill('#ini', '23:00');
-  await p.fill('#fin', '07:00');
-  await p.getByRole('button', { name: 'Guardar' }).click();
-  ok('Rechaza un horario que termina antes de empezar', await p.getByText('La hora final del horario debe ser después').count() === 1);
-  await p.fill('#ini', '07:00');
-  await p.fill('#fin', '23:00');
-  await p.fill('#nec', '7.5');
-  await foto('31-ajustes-descanso');
-  await p.getByRole('button', { name: 'Guardar' }).click();
-  await p.getByText('Ajustes guardados').waitFor();
-  await irHoy();
-  await p.getByText('de 2,000 ml').waitFor();
-  ok('La meta fija y el vaso propio aparecen en Hoy', await p.getByRole('button', { name: /Registrar Taza, 300 ml/ }).count() === 1);
-
-  // --- Pantalla de agua: otra cantidad, racha e historial ---
-  for (const k of [1, 2]) await escribirFS(`users/${uid}/dias/${sumarDias(HOY, -k)}`, { fecha: sumarDias(HOY, -k), agua: { tomas: {}, totalMl: 2100, metaMl: 2000 } });
-  await escribirFS(`users/${uid}/dias/${sumarDias(HOY, -3)}`, { fecha: sumarDias(HOY, -3), agua: { tomas: {}, totalMl: 900, metaMl: 2000 } });
-  await p.locator('#tarjeta-agua a[href="#/agua"]').click();
-  await p.getByText('Racha:').waitFor();
-  ok('Racha: 2 días cumplidos; hoy sin cumplir no la rompe', (await p.getByText('Racha:').innerText()).includes('2 días'));
-  await p.fill('#cantidad', '1000');
-  await p.getByRole('button', { name: 'Agregar' }).click();
-  await p.getByText('✓ Meta cumplida').waitFor();
-  ok('Al cumplir la meta la racha sube a 3', (await p.getByText('Racha:').innerText()).includes('3 días'));
-  ok('Las tomas de hoy se listan con hora', await p.locator('[data-quitar]').count() === 3);
-  await foto('32-agua');
+  // --- Un toque por vaso y deshacer ---
+  await p.locator('[data-vaso="500"]').click();
+  ok('Botella suma 500 ml', (await totalAgua()) === '500 ml', await totalAgua());
+  await p.locator('[data-vaso="250"]').click();
+  ok('Vaso suma 250 ml', (await totalAgua()) === '750 ml');
+  await p.locator('#boton-deshacer').click();
+  ok('Deshacer quita la última toma', (await totalAgua()) === '500 ml', await totalAgua());
+  await p.locator('[data-vaso="250"]').click();
+  await p.waitForTimeout(5500);
+  ok('El botón Deshacer desaparece a los 5 s', await p.locator('#deshacer-agua').isHidden());
+  for (let i = 0; i < 3; i++) await p.locator('[data-vaso="750"]').click();
+  ok('Meta cumplida con 3,000 ml', (await p.locator('#tarjeta-agua').innerText()).includes('¡Meta cumplida!') && (await totalAgua()) === '3,000 ml');
+  await foto('40-agua-hoy');
 
   // --- Sin conexión ---
-  await irHoy();
   await contexto.setOffline(true);
-  await p.getByRole('button', { name: /Registrar Taza, 300 ml/ }).click();
-  await esperarAgua(2300);
-  await p.reload();
-  await p.locator('#tarjeta-agua').waitFor({ timeout: 15000 });
-  ok('Sin conexión: registrar agua y recargar conserva el total', await totalAgua() === 2300);
+  await p.evaluate(() => dispatchEvent(new Event('offline')));
+  await p.locator('[data-vaso="250"]').click();
+  ok('Sin conexión se registra agua', (await totalAgua()) === '3,250 ml');
   await contexto.setOffline(false);
-  await alDia();
-  ok('Al reconectar se sincroniza', numFS((await dia(HOY)).fields.agua.mapValue.fields.totalMl) === 2300);
+  await p.evaluate(() => dispatchEvent(new Event('online')));
+  await p.getByText('Al día').waitFor({ timeout: 20000 });
+  const diaHoy = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${hoy}`)).fields } });
+  const tomas = Object.values(diaHoy.agua.tomas);
+  ok('Firestore: 6 tomas (la deshecha no está) y la meta del día', tomas.length === 6 && tomas.reduce((s, t) => s + t.ml, 0) === 3250 && diaHoy.agua.metaMl === 2450,
+    `${tomas.length} tomas, ${tomas.reduce((s, t) => s + t.ml, 0)} ml`);
 
-  // --- Sueño: Me voy a dormir / Desperté ---
-  await p.getByRole('button', { name: /Me voy a dormir/ }).click();
-  await p.getByRole('button', { name: /Desperté/ }).waitFor();
-  await alDia();
-  const perf = await leerFS(`users/${uid}`);
-  ok('La noche abierta se guarda en el perfil (respaldo si iOS borra lo local)', perf.fields.sueno.mapValue.fields.abierto?.mapValue?.fields?.tipo?.stringValue === 'noche');
-  // Simula que pasaron 7 h 30 min y que iOS cerró la app.
-  await p.evaluate(async (u) => (await import('./js/borrador.js')).guardarBorrador('sueno-abierto-' + u, { inicio: Date.now() - 450 * 60000, tipo: 'noche' }), uid);
+  // --- Historial de agua ---
+  await p.goto(p.url().split('#')[0] + '#/agua');
+  await p.locator('.dato', { hasText: 'Racha' }).waitFor();
+  ok('Racha de 3 días (hoy + 2 sembrados)', (await p.locator('.dato', { hasText: 'Racha' }).innerText()).includes('3 días'));
+  ok('Días sin registro dicen "Sin registro", no 0', (await p.locator('table').innerText()).includes('Sin registro'));
+  await foto('41-agua-historial');
+
+  // --- Sueño: dormir / desperté ---
+  await p.click('a[data-ruta=hoy]');
+  await p.getByRole('button', { name: 'Me voy a dormir' }).click();
+  await p.getByText('Durmiendo desde las').waitFor();
+  await p.getByRole('button', { name: 'Desperté' }).click();
+  await p.getByText('Menos de 5 minutos').waitFor();
+  ok('Desperté al instante: no guarda y explica', true);
+  await p.getByRole('button', { name: 'Cancelar (lo toqué por error)' }).click();
+  await p.getByRole('button', { name: 'Me voy a dormir' }).waitFor();
+  ok('Cancelar regresa a "Me voy a dormir"', true);
+
+  await p.getByText('Al día').waitFor({ timeout: 20000 });   // que la cancelación no llegue después de lo sembrado
+  // Noche real: el perfil dice que se durmió hace 7 h 30 min (como si la app se hubiera cerrado toda la noche).
+  await escribirFS(`users/${uid}?updateMask.fieldPaths=suenoAbierto`, { suenoAbierto: Date.now() - 450 * 60000 });
   await p.reload();
-  await p.getByText('7 h 30 min').waitFor({ timeout: 15000 });
-  ok('Tras cerrar y abrir la app sigue "Durmiendo" con el tiempo correcto', true);
-  await foto('33-durmiendo');
-  await p.getByRole('button', { name: /Desperté/ }).click();
-  await p.getByText('¿Cómo dormiste?').waitFor();
-  await p.getByRole('button', { name: 'Calidad 4 de 5' }).click();
-  await p.locator('#tarjeta-sueno', { hasText: 'calidad 4/5' }).waitFor();
-  ok('Al despertar: duración y calidad en Hoy', (await p.locator('#tarjeta-sueno').innerText()).includes('7 h 30 min · calidad 4/5'));
-  await alDia();
-  const s1 = (await dia(HOY)).fields.sueno.mapValue.fields;
-  const perf2 = await leerFS(`users/${uid}`);
-  ok('Firestore: 450 min y calidad 4 en el día en que despertaste; sesión cerrada', numFS(s1.min) === 450 && numFS(s1.calidad) === 4
-    && !perf2.fields.sueno.mapValue.fields.abierto);
+  await p.getByText('Continuar en el navegador de todos modos').click({ timeout: 5000 }).catch(() => {});
+  await p.getByRole('button', { name: 'Desperté' }).click();
+  await modal().locator('[data-q="4"]').click();
+  await p.locator('#tarjeta-sueno', { hasText: '7 h 30 min' }).waitFor();
+  ok('Tras cerrar y abrir la app, Desperté guarda 7 h 30 min con calidad 4', (await p.locator('#tarjeta-sueno').innerText()).includes('calidad 4/5'));
+  await foto('42-sueno-hoy');
 
-  // --- Siesta ---
-  await p.getByRole('button', { name: 'Siesta' }).click();
-  await p.evaluate(async (u) => (await import('./js/borrador.js')).guardarBorrador('sueno-abierto-' + u, { inicio: Date.now() - 20 * 60000, tipo: 'siesta' }), uid);
-  await p.reload();
-  await p.getByRole('button', { name: 'Terminar siesta' }).click();
-  await p.getByText('Anoche:').waitFor();
-  ok('La siesta suma al día: 7 h 50 min', (await p.locator('#tarjeta-sueno').innerText()).includes('7 h 50 min'));
-
-  // --- Sin conexión: empezar a dormir y recargar ---
-  await alDia();
-  await contexto.setOffline(true);
-  await p.getByRole('button', { name: /Me voy a dormir/ }).click();
-  await p.reload();
-  await p.getByRole('button', { name: /Desperté/ }).waitFor({ timeout: 15000 });
-  ok('Sin conexión: "Me voy a dormir" sobrevive a recargar', true);
-  await p.getByRole('button', { name: /Desperté/ }).click();   // tocado por error al instante
-  await p.getByText('Duró menos de un minuto: no se guardó.').waitFor();
-  ok('Un "Desperté" tocado por error (menos de 1 min) no guarda nada', (await p.locator('#tarjeta-sueno').innerText()).includes('7 h 50 min'));
-  await contexto.setOffline(false);
-  await alDia();
-
-  // --- Pantalla de sueño con historial sembrado ---
-  // 13 días anteriores: 11 noches de 23:00 a 07:00 (8 h); faltan 2 días (no cuentan como 0).
-  for (let k = 1; k <= 13; k++) {
-    if (k === 4 || k === 9) continue;
-    const f = sumarDias(HOY, -k);
-    await escribirFS(`users/${uid}/dias/${f}`, { fecha: f, sueno: { inicio: instanteLocal(sumarDias(f, -1), '23:00'), fin: instanteLocal(f, '07:00'), min: 480 } });
-  }
-  await p.locator('#tarjeta-sueno a[href="#/sueno"]').click();
-  await p.locator('#promedio').waitFor();
-  const cifras = await p.locator('.cifras').innerText();
-  ok('Promedio y deuda indican cuántos días tienen registro', cifras.includes('6/7 días con registro') && cifras.includes('12/14 días'), cifras.replace(/\n/g, ' · '));
-  ok('Regularidad calculada con las noches registradas', (await p.locator('#regularidad').innerText()).startsWith('Dormir ±'));
-  await foto('34-sueno');
-
-  // --- HU-7: editar una noche a mano ---
-  const AYER = sumarDias(HOY, -1);
-  await p.locator(`[data-fecha="${AYER}"]`).click();
-  await p.fill('#hdormir', '07:00');
-  await p.fill('#hdesp', '07:00');
-  await p.getByRole('button', { name: 'Guardar' }).click();
-  ok('Rechaza despertar a la misma hora de dormir', await p.getByText('La hora de despertar debe ser después').count() === 1);
-  await p.fill('#hdormir', '23:30');
-  await p.fill('#hdesp', '07:00');
-  await foto('35-editar-noche');
-  await p.getByRole('button', { name: 'Guardar' }).click();
-  await p.locator(`[data-fecha="${AYER}"]`).getByText('7 h 30 min').waitFor();
-  await alDia();
-  const sa = (await dia(AYER)).fields.sueno.mapValue.fields;
-  ok('HU-7: 23:30 → 07:00 cuenta para el día en que despiertas, 7 h 30 min',
-    numFS(sa.min) === 450 && numFS(sa.inicio) === instanteLocal(sumarDias(AYER, -1), '23:30') && numFS(sa.fin) === instanteLocal(AYER, '07:00'));
-
-  // Corregir la noche de hoy.
-  await p.locator(`[data-fecha="${HOY}"]`).click();
-  await p.getByRole('button', { name: /Editar la noche/ }).click();
-  await p.fill('#hdormir', '00:30');
-  await p.fill('#hdesp', '06:30');
-  await p.fill('#despierto', '30');
-  await p.getByRole('button', { name: 'Guardar' }).click();
-  await p.locator(`[data-fecha="${HOY}"]`).getByText('5 h 50 min').waitFor();
-  ok('Editar resta el rato despierto y conserva la siesta (5 h 30 min + 20 min)', true);
-} catch (err) {
-  await foto('error-fase4').catch(() => {});
-  ok('Sin excepciones en la prueba', false, err.message.split('\n')[0]);
+  // --- Historial de sueño: deuda, regularidad, siesta y edición ---
+  await p.goto(p.url().split('#')[0] + '#/sueno');
+  await p.locator('.dato', { hasText: 'Deuda' }).waitFor();
+  const datos = await p.locator('.tarjeta').first().innerText();
+  // 5 noches de 6 h (−2 h c/u) + hoy 7.5 h (−0.5 h), con pesos de 1.0 a 0.5 en 14 días → deuda > 0.
+  ok('Deuda de sueño calculada (6 días con registro)', /6\/14 días con registro/.test(datos) && !/Deuda \(14 días\)\s*0 min/.test(datos), datos.replace(/\n/g, ' '));
+  ok('Regularidad con las horas de dormir y despertar', datos.includes('Regularidad'));
+  await p.getByRole('button', { name: '+ Siesta' }).click();
+  await modal().locator('#m-fecha').fill(d[0]);
+  await modal().getByRole('button', { name: 'Guardar' }).click();
+  await p.locator('td', { hasText: '(con siesta)' }).waitFor();
+  ok('Siesta de 30 min suma al día (6 h 30 min)', (await p.locator('tr', { hasText: '(con siesta)' }).innerText()).includes('6 h 30 min'));
+  await p.locator(`[data-editar="${d[1]}"]`).click();
+  await modal().locator('#m-ini').fill('22:30');
+  await modal().locator('#m-fin').fill('06:30');
+  await modal().locator('#m-cal').fill('5');
+  await modal().getByRole('button', { name: 'Guardar' }).click();
+  await p.locator('tr', { hasText: '8 h' }).first().waitFor();
+  ok('Editar una noche (22:30–06:30 = 8 h, calidad 5)', (await p.locator('tr', { hasText: '5/5' }).count()) === 1);
+  await foto('43-sueno-historial');
+  await p.getByText('Al día').waitFor({ timeout: 20000 });
+  const diaAyer = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${d[0]}`)).fields } });
+  ok('Firestore: siesta guardada en el día', Object.values(diaAyer.sueno.siestas || {}).length === 1 && diaAyer.sueno.min === 360);
+} catch (e) {
+  ok('Sin excepciones en la prueba', false, e.message.split('\n')[0]);
+  await p.screenshot({ path: `${capturas}/4x-error.png` }).catch(() => {});
 }
-
-ok('Sin errores de JavaScript', errores.length === 0, errores.join(' | '));
-await navegador.close();
-console.log(resultados.join('\n'));
+await terminar(navegador, errores);

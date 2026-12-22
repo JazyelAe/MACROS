@@ -55,6 +55,16 @@ function pintar(main, ctx) {
   conectar(main, ctx);
 }
 
+const htmlValores = (x) => `<b>${fmtNum(x.valor)}</b> ${esc(x.unidad)} × <b>${fmtNum(x.reps)}</b>${x.rir !== null && x.rir !== undefined ? ` <span class="suave">RIR ${x.rir}</span>` : ''}`;
+
+/** Actualiza solo los valores de las series, sin redibujar: conserva el foco y el teclado abiertos. */
+function refrescarValores(main) {
+  main.querySelectorAll('.serie').forEach((fila) => {
+    const x = activa.sesion?.ejercicios[fila.dataset.eid]?.series[fila.dataset.sid];
+    if (x) fila.querySelector('.valores').innerHTML = htmlValores(x);
+  });
+}
+
 function tarjetaEjercicio(eid, ej, ctx) {
   const cat = activa.catalogo[ej.ejercicioId] || {};
   const sug = ej.plantilla === 'hd' ? sugerencia(cat.historialTope?.filter((h) => h.unidad === ej.unidad), cat.rango || ajustes(ctx.perfil).rango, ej.incremento) : null;
@@ -67,7 +77,7 @@ function tarjetaEjercicio(eid, ej, ctx) {
       <div class="serie ${x.hecha ? 'hecha' : ''} ${abierta ? 'abierta' : ''}" data-eid="${eid}" data-sid="${sid}">
         <button class="serie-info" data-accion="abrir" aria-expanded="${abierta}">
           <span class="chip tipo-${x.tipo}">${NOMBRE_TIPO[x.tipo]}</span>
-          <span class="valores"><b>${fmtNum(x.valor)}</b> ${esc(x.unidad)} × <b>${fmtNum(x.reps)}</b>${x.rir !== null && x.rir !== undefined ? ` <span class="suave">RIR ${x.rir}</span>` : ''}</span>
+          <span class="valores">${htmlValores(x)}</span>
           <span class="anterior suave">${ant ? `Antes ${fmtNum(ant.valor)}×${fmtNum(ant.reps)}` : ''}</span>
         </button>
         <button class="check" data-accion="check" aria-label="${x.hecha ? 'Desmarcar' : 'Marcar'} serie" aria-pressed="${x.hecha}">✓</button>
@@ -241,8 +251,9 @@ function conectar(main, ctx) {
     const x = s.ejercicios[eid].series[sid];
     const v = inp.value === '' ? null : Number(inp.value);
     x[campo] = v === null || !Number.isFinite(v) || v < 0 ? null : (campo === 'reps' ? Math.round(v) : v);
+    inp.value = x[campo] ?? '';
     await aplicarEdicion(eid, sid, campo, ctx);
-    pintar(main, ctx);
+    refrescarValores(main);   // no se redibuja: al pasar de peso a repeticiones se perdería lo que se escribe
   }));
   main.querySelector('.editor-serie select')?.addEventListener('change', async (ev) => {
     const { eid, sid } = seleccion;

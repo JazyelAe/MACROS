@@ -13,7 +13,12 @@ export function pantallaPerfil(main, ctx) {
       ${htmlPerfil(ctx.perfil || {})}
       <button class="boton primario bloque" type="submit">Guardar cambios</button>
     </form>
-    ${ctx.claims.admin ? '<a class="boton bloque" href="#/admin" style="margin-bottom:14px">Invitaciones (admin)</a>' : ''}
+    <nav class="tarjeta vidrio menu">
+      <a href="#/objetivos">Objetivos diarios (macros, agua, sueño) <span>›</span></a>
+      <a href="#/ajustes">Ajustes de entrenamiento <span>›</span></a>
+      <a href="#/respaldo">Respaldo y restauración <span>›</span></a>
+      ${ctx.claims.admin ? '<a href="#/admin">Invitaciones (admin) <span>›</span></a>' : ''}
+    </nav>
     <section class="tarjeta vidrio pila">
       <h2>Cuenta</h2>
       <p class="suave chico">${esc(ctx.usuario.email)}</p>
@@ -21,7 +26,7 @@ export function pantallaPerfil(main, ctx) {
     </section>
     <section class="tarjeta vidrio pila">
       <h2>Eliminar cuenta</h2>
-      <p class="suave chico">Borra tu cuenta y <b>todos</b> tus datos. No se puede deshacer. Descarga antes un respaldo si lo quieres conservar.</p>
+      <p class="suave chico">Borra tu cuenta y <b>todos</b> tus datos. No se puede deshacer. Descarga antes un <a href="#/respaldo" style="color:var(--acento-2)">respaldo</a> si lo quieres conservar.</p>
       <div class="campo"><label for="clave-borrar">Escribe tu contraseña para confirmar</label>
         <input id="clave-borrar" type="password" autocomplete="current-password"></div>
       <button class="boton peligro bloque" id="borrar" type="button">Eliminar mi cuenta y mis datos</button>

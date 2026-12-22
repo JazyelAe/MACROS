@@ -148,10 +148,13 @@ try {
   // Superserie: curl sin descanso, tríceps con descanso
   const curl = p.locator('.ejercicio', { hasText: 'Curl martillo' });
   await abrir(curl.locator('.serie').first());
-  await curl.locator('.stepper[data-campo=valor] input').fill('14');
-  await curl.locator('.stepper[data-campo=valor] input').dispatchEvent('change');
-  await curl.locator('.stepper[data-campo=reps] input').fill('12');
-  await curl.locator('.stepper[data-campo=reps] input').dispatchEvent('change');
+  // Como en el teléfono: escribir el peso, tocar repeticiones y seguir escribiendo sin perder el teclado.
+  await curl.locator('.stepper[data-campo=valor] input').click();
+  await p.keyboard.type('14');
+  await curl.locator('.stepper[data-campo=reps] input').click();
+  await p.waitForTimeout(400);
+  await p.keyboard.type('12');
+  ok('Al pasar de peso a repeticiones no se pierde el foco', (await curl.locator('.stepper[data-campo=reps] input').inputValue()) === '12');
   await curl.locator('.check').first().click();
   await p.waitForTimeout(300);
   ok('Superserie: sin descanso entre ejercicios del grupo', await p.locator('#descanso').isHidden());

@@ -41,62 +41,40 @@ service cloud.firestore {
           && (!('discosLb' in e) || (e.discosLb is list && e.discosLb.size() <= 15));
     }
 
-    function gramosMeta(v) { return v is number && v >= 0 && v <= 1000; }
+    function num(v, min, max) { return v is number && v >= min && v <= max; }
+
     function metasMacroValidas(m) {
-      return m is map
-          && m.keys().hasOnly(['p', 'c', 'g', 'kcalModo', 'kcalFija'])
-          && m.keys().hasAll(['p', 'c', 'g', 'kcalModo'])
-          && gramosMeta(m.p) && gramosMeta(m.c) && gramosMeta(m.g)
-          && m.kcalModo in ['suma', 'fija']
-          && (!('kcalFija' in m) || (m.kcalFija is number && m.kcalFija >= 800 && m.kcalFija <= 8000))
-          && (m.kcalModo == 'suma' || 'kcalFija' in m);
+      return m is map && m.keys().hasOnly(['p', 'c', 'g', 'kcalModo', 'kcalFija'])
+          && num(m.p, 0, 600) && num(m.c, 0, 1500) && num(m.g, 0, 400)
+          && (!('kcalModo' in m) || m.kcalModo in ['suma', 'fija'])
+          && (!('kcalFija' in m) || num(m.kcalFija, 0, 8000));
     }
-    function adaptativoValido(a) {
-      return a is map
-          && a.keys().hasOnly(['ritmoKgSemana', 'ultimaRevision', 'gastoEstimado', 'ultimaDecision'])
-          && (!('ritmoKgSemana' in a) || (a.ritmoKgSemana is number && a.ritmoKgSemana >= -2 && a.ritmoKgSemana <= 2))
-          && (!('ultimaRevision' in a) || (a.ultimaRevision is string && a.ultimaRevision.matches('^S-[0-9]{4}-W[0-9]{2}$')))
-          && (!('gastoEstimado' in a) || (a.gastoEstimado is number && a.gastoEstimado >= 0 && a.gastoEstimado <= 10000))
-          && (!('ultimaDecision' in a) || a.ultimaDecision in ['aceptada', 'rechazada']);
-    }
-
-    function horaValida(h) { return h is string && h.matches('^[0-2][0-9]:[0-5][0-9]$'); }
     function aguaAjustesValidos(a) {
-      return a is map
-          && a.keys().hasOnly(['mlPorKg', 'extraEntrenoMl', 'metaFijaMl', 'vasos', 'horario'])
-          && (!('mlPorKg' in a) || (a.mlPorKg is number && a.mlPorKg >= 10 && a.mlPorKg <= 80))
-          && (!('extraEntrenoMl' in a) || (a.extraEntrenoMl is number && a.extraEntrenoMl >= 0 && a.extraEntrenoMl <= 3000))
-          && (!('metaFijaMl' in a) || a.metaFijaMl == null || (a.metaFijaMl is number && a.metaFijaMl >= 500 && a.metaFijaMl <= 10000))
-          && (!('vasos' in a) || (a.vasos is list && a.vasos.size() >= 1 && a.vasos.size() <= 3))
-          && (!('horario' in a) || (a.horario is map && a.horario.keys().hasOnly(['ini', 'fin'])
-                                    && horaValida(a.horario.ini) && horaValida(a.horario.fin)));
+      return a is map && a.keys().hasOnly(['modo', 'mlPorKg', 'extraEntrenoMl', 'fijaMl', 'ini', 'fin', 'vasos'])
+          && (!('modo' in a) || a.modo in ['peso', 'fija'])
+          && (!('mlPorKg' in a) || num(a.mlPorKg, 10, 80))
+          && (!('extraEntrenoMl' in a) || num(a.extraEntrenoMl, 0, 3000))
+          && (!('fijaMl' in a) || num(a.fijaMl, 500, 8000))
+          && (!('vasos' in a) || (a.vasos is list && a.vasos.size() <= 3));
     }
-    function suenoAjustesValidos(z) {
-      return z is map
-          && z.keys().hasOnly(['necesidadMin', 'abierto'])
-          && (!('necesidadMin' in z) || (z.necesidadMin is number && z.necesidadMin >= 240 && z.necesidadMin <= 720))
-          && (!('abierto' in z) || z.abierto == null
-              || (z.abierto is map && z.abierto.keys().hasOnly(['inicio', 'tipo']) && z.abierto.inicio is number
-                  && z.abierto.tipo in ['noche', 'siesta']));
-    }
-    function ultimoPesoValido(u) {
-      return u is map && u.keys().hasOnly(['kg', 'fecha']) && u.kg is number && u.kg >= 20 && u.kg <= 400 && fechaValida(u.fecha);
-    }
-
     function perfilValido(p) {
-      return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'entreno', 'metasMacro', 'adaptativo', 'agua', 'sueno', 'ultimoPeso',
-                               'zona', 'creado', 'modificado'])
+      return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'entreno', 'zona', 'creado', 'modificado',
+                               'metasMacro', 'agua', 'sueno', 'suenoAbierto', 'ultimoPeso', 'reportes', 'adaptativo', 'ultimoRespaldo'])
+          && (!('metasMacro' in p) || metasMacroValidas(p.metasMacro))
+          && (!('agua' in p) || aguaAjustesValidos(p.agua))
+          && (!('sueno' in p) || (p.sueno is map && p.sueno.keys().hasOnly(['necesidadMin']) && num(p.sueno.necesidadMin, 240, 720)))
+          && (!('suenoAbierto' in p) || p.suenoAbierto == null || p.suenoAbierto is number)
+          && (!('ultimoPeso' in p) || (p.ultimoPeso is map && num(p.ultimoPeso.kg, 20, 400)))
+          && (!('reportes' in p) || (p.reportes is map && p.reportes.keys().hasOnly(['desde', 'ultimaS', 'ultimaM', 'ultimaA', 'sucios'])
+                                     && (!('sucios' in p.reportes) || (p.reportes.sucios is list && p.reportes.sucios.size() <= 300))))
+          && (!('adaptativo' in p) || p.adaptativo is map)
+          && (!('ultimoRespaldo' in p) || p.ultimoRespaldo is number)
           && p.keys().hasAll(['nombre', 'zona', 'creado', 'modificado'])
           && textoCorto(p.nombre, 40) && p.nombre.size() > 0
           && p.zona == 'America/Mexico_City'
           && (!('estaturaCm' in p) || (p.estaturaCm is number && p.estaturaCm >= 100 && p.estaturaCm <= 250))
           && (!('unidades' in p) || unidadesValidas(p.unidades))
           && (!('entreno' in p) || entrenoAjustesValidos(p.entreno))
-          && (!('metasMacro' in p) || metasMacroValidas(p.metasMacro))
-          && (!('adaptativo' in p) || adaptativoValido(p.adaptativo))
-          && (!('agua' in p) || aguaAjustesValidos(p.agua))
-          && (!('sueno' in p) || suenoAjustesValidos(p.sueno))
-          && (!('ultimoPeso' in p) || ultimoPesoValido(p.ultimoPeso))
           && p.creado is timestamp
           && p.modificado == request.time;
     }
@@ -171,42 +149,27 @@ service cloud.firestore {
       allow create, update: if dueno(uid) && entrenoValido(request.resource.data);
     }
 
-    // Un documento por día local (AAAA-MM-DD). Cada módulo agrega su campo en su fase.
-    function totalesValidos(t) {
-      return t is map && t.keys().hasOnly(['kcal', 'p', 'c', 'g'])
-          && t.kcal is number && t.p is number && t.c is number && t.g is number
-          && t.kcal >= 0 && t.kcal <= 30000;
-    }
-    function pesoValido(p) {
-      return p is map && p.keys().hasOnly(['kg', 'grasaPct', 'ts']) && p.keys().hasAll(['kg', 'ts'])
-          && p.kg is number && p.kg >= 20 && p.kg <= 400
-          && (!('grasaPct' in p) || (p.grasaPct is number && p.grasaPct >= 2 && p.grasaPct <= 70))
-          && p.ts is number;
-    }
-    function aguaDiaValida(a) {
-      return a is map && a.keys().hasOnly(['tomas', 'totalMl', 'metaMl'])
-          && (!('tomas' in a) || (a.tomas is map && a.tomas.size() <= 100))
-          && (!('totalMl' in a) || (a.totalMl is number && a.totalMl >= 0 && a.totalMl <= 20000))
-          && (!('metaMl' in a) || a.metaMl == null || (a.metaMl is number && a.metaMl >= 0 && a.metaMl <= 20000));
-    }
-    function suenoDiaValido(z) {
-      return z is map && z.keys().hasOnly(['inicio', 'fin', 'min', 'calidad', 'tramos', 'siestas'])
-          && (!('inicio' in z) || z.inicio is number)
-          && (!('fin' in z) || z.fin is number)
-          && (!('min' in z) || (z.min is number && z.min >= 0 && z.min <= 1440))
-          && (!('calidad' in z) || z.calidad == null || (z.calidad is int && z.calidad >= 1 && z.calidad <= 5))
-          && (!('tramos' in z) || z.tramos is int)
-          && (!('siestas' in z) || (z.siestas is map && z.siestas.size() <= 10));
+    // Un documento por día local (AAAA-MM-DD): comidas, agua, sueño, peso, cardio y resumen de entrenos.
+    function suenoDiaValido(s) {
+      return s is map && s.keys().hasOnly(['inicio', 'fin', 'min', 'calidad', 'siestas'])
+          && (!('min' in s) || num(s.min, 0, 1200))
+          && (!('inicio' in s) || s.inicio is number)
+          && (!('fin' in s) || s.fin is number)
+          && (!('calidad' in s) || s.calidad == null || num(s.calidad, 1, 5))
+          && (!('siestas' in s) || (s.siestas is map && s.siestas.size() <= 10));
     }
     function diaValido(d, fecha) {
-      return d.keys().hasOnly(['fecha', 'entreno', 'comidas', 'totales', 'peso', 'agua', 'sueno', 'modificado'])
+      return d.keys().hasOnly(['fecha', 'entreno', 'comidas', 'agua', 'sueno', 'peso', 'cardio', 'modificado'])
           && d.fecha == fecha
-          && (!('entreno' in d) || d.entreno is map)
-          && (!('comidas' in d) || (d.comidas is map && d.comidas.size() <= 20))
-          && (!('totales' in d) || totalesValidos(d.totales))
-          && (!('peso' in d) || pesoValido(d.peso))
-          && (!('agua' in d) || aguaDiaValida(d.agua))
+          && (!('entreno' in d) || (d.entreno is map && d.entreno.size() <= 10))
+          && (!('comidas' in d) || (d.comidas is map && d.comidas.size() <= 30))
+          && (!('agua' in d) || (d.agua is map && d.agua.keys().hasOnly(['tomas', 'metaMl'])
+                                 && (!('tomas' in d.agua) || (d.agua.tomas is map && d.agua.tomas.size() <= 100))
+                                 && (!('metaMl' in d.agua) || d.agua.metaMl == null || num(d.agua.metaMl, 0, 10000))))
           && (!('sueno' in d) || suenoDiaValido(d.sueno))
+          && (!('peso' in d) || (d.peso is map && d.peso.keys().hasOnly(['kg', 'grasaPct', 'ts']) && num(d.peso.kg, 20, 400)
+                                 && (!('grasaPct' in d.peso) || num(d.peso.grasaPct, 2, 70))))
+          && (!('cardio' in d) || (d.cardio is map && d.cardio.size() <= 20))
           && d.modificado == request.time;
     }
     match /users/{uid}/dias/{fecha} {
@@ -215,67 +178,78 @@ service cloud.firestore {
     }
 
     // ---------- Alimentación ----------
-    function por100gValido(v) {
-      return v is map && v.keys().hasOnly(['kcal', 'p', 'c', 'g']) && v.keys().hasAll(['kcal', 'p', 'c', 'g'])
-          && v.kcal is number && v.kcal >= 0 && v.kcal <= 950
-          && v.p is number && v.p >= 0 && v.p <= 100
-          && v.c is number && v.c >= 0 && v.c <= 100
-          && v.g is number && v.g >= 0 && v.g <= 100;
+    function macros100Validos(m) {
+      return m is map && m.keys().hasOnly(['kcal', 'p', 'c', 'g'])
+          && num(m.kcal, 0, 900) && num(m.p, 0, 100) && num(m.c, 0, 100) && num(m.g, 0, 100);
     }
-    function porcionesValidas(l) { return l is list && l.size() <= 10; }
-    function idCorto(id) { return id.size() <= 64; }
-
-    // Alimentos propios (capturados a mano o tomados de Open Food Facts por código de barras).
     function alimentoValido(a) {
-      return a.keys().hasOnly(['nombre', 'marca', 'codigo', 'por100g', 'porciones', 'fuente', 'modificado'])
-          && a.keys().hasAll(['nombre', 'por100g', 'fuente', 'modificado'])
-          && textoCorto(a.nombre, 80) && a.nombre.size() > 0
-          && (!('marca' in a) || textoCorto(a.marca, 60))
-          && (!('codigo' in a) || (a.codigo is string && a.codigo.matches('^[0-9]{6,14}$')))
-          && por100gValido(a.por100g)
-          && (!('porciones' in a) || porcionesValidas(a.porciones))
+      return a.keys().hasOnly(['nombre', 'marca', 'codigo', 'por100g', 'porcionG', 'porcionNombre', 'fuente', 'modificado'])
+          && textoCorto(a.nombre, 60) && a.nombre.size() > 0
+          && (!('marca' in a) || textoCorto(a.marca, 40))
+          && (!('codigo' in a) || (a.codigo is string && a.codigo.matches('^[0-9]{8,14}$')))
+          && macros100Validos(a.por100g)
+          && (!('porcionG' in a) || num(a.porcionG, 0, 2000))
+          && (!('porcionNombre' in a) || textoCorto(a.porcionNombre, 30))
           && a.fuente in ['propio', 'off']
           && a.modificado == request.time;
     }
     match /users/{uid}/alimentos/{id} {
       allow read, delete: if dueno(uid);
-      allow create, update: if dueno(uid) && idCorto(id) && alimentoValido(request.resource.data);
+      allow create, update: if dueno(uid) && id.size() <= 64 && alimentoValido(request.resource.data);
     }
-
     function recetaValida(r) {
-      return r.keys().hasOnly(['nombre', 'ingredientes', 'porciones', 'pesoFinalG', 'por100g', 'porcionG', 'modificado'])
-          && r.keys().hasAll(['nombre', 'ingredientes', 'porciones', 'por100g', 'modificado'])
-          && textoCorto(r.nombre, 80) && r.nombre.size() > 0
+      return r.keys().hasOnly(['nombre', 'ingredientes', 'porciones', 'pesoG', 'por100g', 'porcionG', 'modificado'])
+          && textoCorto(r.nombre, 60) && r.nombre.size() > 0
           && r.ingredientes is list && r.ingredientes.size() >= 1 && r.ingredientes.size() <= 40
-          && r.porciones is number && r.porciones >= 1 && r.porciones <= 100
-          && (!('pesoFinalG' in r) || (r.pesoFinalG is number && r.pesoFinalG > 0 && r.pesoFinalG <= 50000))
-          && (!('porcionG' in r) || (r.porcionG is number && r.porcionG > 0))
-          && por100gValido(r.por100g)
+          && num(r.porciones, 1, 50) && num(r.pesoG, 1, 20000)
+          && macros100Validos(r.por100g) && num(r.porcionG, 0, 20000)
           && r.modificado == request.time;
     }
     match /users/{uid}/recetas/{id} {
       allow read, delete: if dueno(uid);
-      allow create, update: if dueno(uid) && idCorto(id) && recetaValida(request.resource.data);
+      allow create, update: if dueno(uid) && id.size() <= 64 && recetaValida(request.resource.data);
     }
-
-    // Recientes y favoritos: una copia de lo necesario para volver a agregar sin buscar.
-    function favoritoValido(f) {
-      return f.keys().hasOnly(['ref', 'tipo', 'nombre', 'por100g', 'porciones', 'gramos', 'usos', 'ultimoUso', 'fav', 'modificado'])
-          && f.keys().hasAll(['ref', 'tipo', 'nombre', 'por100g', 'ultimoUso', 'modificado'])
-          && textoCorto(f.ref, 64)
-          && f.tipo in ['usda', 'alimento', 'receta']
-          && textoCorto(f.nombre, 80)
-          && por100gValido(f.por100g)
-          && (!('porciones' in f) || porcionesValidas(f.porciones))
-          && (!('gramos' in f) || (f.gramos is number && f.gramos > 0 && f.gramos <= 5000))
-          && (!('usos' in f) || f.usos is number)
-          && f.ultimoUso is number
+    function usoValido(f) {
+      return f.keys().hasOnly(['ref', 'tipo', 'nombre', 'por100g', 'porcionG', 'porcionNombre', 'fav', 'usos', 'ultimoUso', 'ultimaG', 'modificado'])
+          && textoCorto(f.ref, 80) && f.tipo in ['base', 'propio', 'receta'] && textoCorto(f.nombre, 60)
+          && macros100Validos(f.por100g)
           && (!('fav' in f) || f.fav is bool)
+          && (!('usos' in f) || num(f.usos, 0, 1000000))
+          && (!('ultimoUso' in f) || f.ultimoUso is number)
+          && (!('ultimaG' in f) || num(f.ultimaG, 0, 5000))
           && f.modificado == request.time;
     }
     match /users/{uid}/favoritos/{id} {
       allow read, delete: if dueno(uid);
-      allow create, update: if dueno(uid) && idCorto(id) && favoritoValido(request.resource.data);
+      allow create, update: if dueno(uid) && id.size() <= 64 && usoValido(request.resource.data);
+    }
+
+    // ---------- Metas y reportes ----------
+    function metaValida(m) {
+      return m.keys().hasOnly(['tipo', 'nombre', 'estado', 'fechaIni', 'fechaFin', 'inicio', 'objetivo', 'ejercicioId', 'medida',
+                               'niveles', 'nivel', 'cuenta', 'siguienteId', 'revisada', 'creada', 'modificado'])
+          && m.tipo in ['peso', 'grasa', 'fuerza', 'frecuencia', 'volumen', 'cardio', 'habilidad']
+          && m.estado in ['activa', 'pendiente', 'cumplida', 'archivada']
+          && textoCorto(m.nombre, 60)
+          && (!('fechaIni' in m) || fechaValida(m.fechaIni))
+          && (!('fechaFin' in m) || fechaValida(m.fechaFin))
+          && (!('inicio' in m) || m.inicio is number)
+          && (!('objetivo' in m) || m.objetivo is number)
+          && (!('niveles' in m) || (m.niveles is list && m.niveles.size() <= 20))
+          && m.modificado == request.time;
+    }
+    match /users/{uid}/metas/{id} {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid) && id.size() <= 64 && metaValida(request.resource.data);
+    }
+    match /users/{uid}/reportes/{id} {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid)
+        && id.matches('^(S-[0-9]{4}-W[0-9]{2}|M-[0-9]{4}-[0-9]{2}|A-[0-9]{4})$')
+        && request.resource.data.keys().hasOnly(['periodo', 'rango', 'datos', 'calculado', 'version', 'modificado'])
+        && request.resource.data.periodo == id
+        && request.resource.data.datos is map
+        && request.resource.data.modificado == request.time;
     }
 
     // Todo lo demás: cerrado.

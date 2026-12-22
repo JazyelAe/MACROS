@@ -52,23 +52,22 @@ Todo cuelga de `users/{uid}`. Campos de ejemplo.
 
 ```
 users/{uid}                         perfil
-  nombre, estaturaCm, unidades:{barra:'kg',...}
+  nombre, estaturaCm, sexo, necesidadSuenoMin, unidades:{barra:'kg',...}
   metasMacro:{p,c,g, kcalModo:'suma'|'fija', kcalFija}
-  agua:{mlPorKg, extraEntrenoMl, metaFijaMl|null, vasos:[{id,nombre,ml}] (1–3), horario:{ini:'07:00',fin:'23:00'}}
-  sueno:{necesidadMin, abierto:{inicio, tipo:'noche'|'siesta'}}   (abierto = sesión en curso; copia en IndexedDB)
-  ultimoPeso:{kg, fecha}               (copia del último pesaje: la meta de agua no lee días)
+  agua:{modo:'peso'|'fija', mlPorKg, extraEntrenoMl, fijaMl, ini:'07:00', fin:'22:00', vasos:[{id,nombre,ml}]×3}
+  sueno:{necesidadMin}, suenoAbierto:ms|null, ultimoPeso:{kg, fecha, grasaPct?}, ultimoRespaldo:ms
   descansoPorTipo:{calentamiento:60, normal:120, fallo:180, drop:0, backoff:150}
   plantillaHD:{aprox:[{pct:40,reps:8},{pct:70,reps:5}], backoffPct:-15, rango:[8,10],
                segunda:{aprox:[{pct:60,reps:6}], series:2}}   (valores de ejemplo)
-  reportes:{ultimaS:'2026-W50', ultimaM:'2026-11', ultimaA:'2025', sucios:['S-2026-W40',...]}
-  adaptativo:{gastoEstimado, ultimaRevision, propuesta:{...}|null}
+  reportes:{desde, ultimaS:'S-2026-W50', ultimaM:'M-2026-11', ultimaA:'A-2025', sucios:['S-2026-W40',...]}
+  adaptativo:{semana, suficiente, motivo, gasto, propuesta:{delta,kcalNueva,macros}|null, explicacion, decision}
   creado, modificado
 
 users/{uid}/dias/{AAAA-MM-DD}       un documento por día (Hoy = 1 lectura)
-  fecha, comidas:{<id>:{hora, nombre, items:{<id>:{ref, tipo, nombre, gramos, por100g, kcal,p,c,g}}}}   (g = grasa)
+  fecha, comidas:{<id>:{hora, nombre, items:{<id>:{ref, nombre, g, kcal,p,c,g_}}}}
   totales:{kcal,p,c,g}                 (se recalcula al escribir)
   agua:{tomas:{<id>:{ml, ts}}, totalMl, metaMl}
-  sueno:{inicio, fin, min, calidad 1–5, tramos, siestas:{<id>:{inicio,fin,min}}}   (día en que despiertas; ms epoch)
+  sueno:{inicio, fin, min, calidad, siestas:{<id>:{inicio,fin,min}}}
   peso:{kg, grasaPct, ts}
   entreno:{ids:[...], volumenKg, series, minutos}   (resumen)
   modificado
@@ -83,18 +82,16 @@ users/{uid}/ejercicios/{id}         propios y ajustes de los de la base
   descanso?:{...}, base?:'id-base', records:{pesoKg, unoRMKg, volumenKg, fecha}
 
 users/{uid}/rutinas/{id}            nombre, dias:[1..7], ejercicios:[{ejercicioId, plantilla, superserie?}]
-users/{uid}/alimentos/{id}          nombre, marca?, codigo?, por100g:{kcal,p,c,g}, porciones?[{n,g}], fuente:'propio'|'off'
-users/{uid}/recetas/{id}            nombre, ingredientes[{ref,nombre,gramos,por100g}], porciones, pesoFinalG?, por100g, porcionG
-users/{uid}/favoritos/{ref}         ref, tipo, nombre, por100g, porciones, gramos, usos, ultimoUso, fav
-                                    (recientes = orden por ultimoUso; favoritos = fav == true)
+users/{uid}/alimentos/{id}          nombre, codigo?, por100g:{kcal,p,c,g}, porcion?, fuente
+users/{uid}/recetas/{id}            nombre, ingredientes[{ref,g}], porciones, por100g
+users/{uid}/favoritos/{id}          ref, tipo, usos, ultimoUso     (recientes = orden por ultimoUso)
 users/{uid}/metas/{id}              tipo:'peso'|'fuerza'|'frecuencia'|'volumen'|'cardio'|'habilidad'
                                     inicio, objetivo, fechaIni, fechaFin, ritmo, hitos[], niveles?[],
                                     estado, siguienteId?
 users/{uid}/reportes/{S-2026-W51 | M-2026-12 | A-2026}
                                     periodo, rango, datos:{...}, comparacion:{...}, cobertura:{...},
                                     version, calculado
-users/{uid}/importaciones/{lote}    origen:'hevy', fecha, entrenos[], mapeo{}
-users/{uid}/conflictos/{id}         ruta, anterior, nuevo, ts         (no se pierde nada)
+users/{uid}/importaciones/{lote}    origen:'hevy', fecha, entrenos[], mapeo{}   (v2: espera un CSV real de Hevy)
 
 miembros: claim de Auth  token.miembro == true, token.admin == true (los pone Apps Script)
 invitaciones/{hash}                 solo Apps Script (cuenta de servicio) la lee y escribe
@@ -134,11 +131,12 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 - Firestore con `persistentLocalCache` (IndexedDB). Su **cola de escrituras pendientes sobrevive** si iOS cierra la app y se envía al reconectar.
 - **Borrador propio** (`macros-borrador`, IndexedDB): entreno activo (serie actual, hora de fin del descanso) y sesión de sueño abierta. Se escribe antes que Firestore; al abrir la app se compara y se reanuda. Si el sitio pierde la caché de Firestore, el borrador re-envía lo que falte.
 - **Indicador**: `hasPendingWrites` de los snapshots + `waitForPendingWrites` + `navigator.onLine` → "Al día", "3 pendientes", "Sin conexión", "Error (toca para ver)".
-- **Conflictos**: fusión por campo (mapas con ID). Si un mismo campo cambió en dos dispositivos, gana el último y el valor anterior se copia a `conflictos/` para revisarlo en Perfil.
+- **Conflictos**: fusión por campo (mapas con ID: series, comidas, tomas de agua, siestas). Si el mismo campo cambió en dos dispositivos, gana el último que llega al servidor. No hay colección `conflictos/`: con un solo usuario y mapas con ID el caso es raro, y el respaldo semanal cubre el resto.
 
 ## 7. Service worker y actualización
-- Cachés: `macros-app-vN` (app shell, `js/vendor/*.js` y JSON estáticos). `activate` borra **solo** `macros-*` distintas de las actuales.
-- Open Food Facts no se guarda en caché del SW: el producto encontrado se guarda como **alimento propio** en Firestore (con su código), así que la próxima vez se encuentra sin red y queda en el respaldo.
+- Caché: `macros-app-vN` (app shell, `js/vendor/firebase.js`, `js/vendor/zxing.js` y los JSON estáticos, incluida la base de alimentos). `activate` borra **solo** `macros-*` distintas de la actual.
+- Open Food Facts no se cachea en el service worker: cada producto consultado se **guarda como alimento propio** (`fuente:'off'`) con su código, así que el segundo escaneo no usa red y funciona sin conexión.
+- En la primera instalación no se recarga la página al tomar control (`controllerchange` solo recarga si ya había una versión anterior), para no borrar lo que el usuario está escribiendo.
 - Revisado: los SW de AlertaVecinal (`alertavecinal-*`) y MiRecetario (`recetario-*`) solo borran sus propios prefijos y tienen otro scope: no afectan a esta app.
 - Estrategias: navegación → red primero con respaldo; estáticos propios → caché primero (solo la caché de Macros) con respuesta controlada sin conexión; otros orígenes (Firestore, Auth, Apps Script, Open Food Facts) → sin intervenir.
 - **Sin `skipWaiting` automático**: la versión nueva queda en espera; la app muestra "Nueva versión disponible" solo si no hay entreno activo; al aceptar → `postMessage('activar')` → `controllerchange` → recarga.
@@ -167,7 +165,7 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 - 1RM (Epley): `peso × (1 + reps/30)`, solo con reps ≤ 12.
 - Heavy duty: tope `T`; aproximaciones `round(T×pct)`; back-off `round(T×(1+backoffPct))`.
 - Tendencia de peso: media exponencial (α = 0.1) sobre los pesajes.
-- Gasto adaptativo: `gasto ≈ kcal promedio − (Δtendencia kg × 7700) / días`; propuesta acotada a ±150 kcal/semana y a los límites de RF-G5.
+- Gasto adaptativo: `gasto ≈ kcal promedio − pendiente × 7700`, donde la pendiente (kg/día) es la **regresión lineal** de los pesajes de los últimos 14 días (la media móvil se atrasaba y subestimaba el cambio). Requiere 14 días de historial, ≥5 días con comida y ≥4 pesajes por semana y una meta de peso activa. Propuesta acotada a ±150 kcal/semana, nunca bajo 1,500 kcal, ignorada si |Δ| < 50; con kcal = suma de macros el ajuste va a carbohidratos (Δ/4 g). Se calcula una vez por semana (se recalcula mientras falten datos).
 - Deuda de sueño: Σ ponderada de `(necesidad − sueño)` en los últimos 14 días con registro (peso 1.0 el más reciente → 0.5 el más antiguo), reportando cobertura.
 
 ## 12. iOS y GitHub Pages

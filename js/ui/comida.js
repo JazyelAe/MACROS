@@ -1,452 +1,479 @@
-// Pestaña Comida: resumen del día, comidas por hora, agregar (búsqueda, recientes, favoritos, código de barras),
-// repetir una comida de otro día, peso del día y revisión adaptativa semanal.
-import { esc, toast } from '../util.js';
-import { nuevoId } from '../ids.js';
-import { fechaLocal, horaLocal, sumarDias, fechaLarga, fechaCorta, idSemana } from '../fechas.js';
+// Pestaña Comida: el día con sus comidas, buscador de alimentos, cantidades, alimentos propios, recetas y escáner.
+import { esc, conCarga, toast } from '../util.js';
+import { fechaLocal, horaLocal, sumarDias, fechaLarga } from '../fechas.js';
+import { leerDia } from '../datos-dias.js';
 import {
-  valoresDe, resumenDia, comidasOrdenadas, nombreComida, comidaCercana, buscar, sumar, revisionAdaptativa, metaKcal
-} from '../nutricion.js';
-import {
-  baseUSDA, leerDia, guardarComida, borrarComida, guardarPeso, borrarPeso, diasDesde, alimentosPropios, alimentoPorCodigo,
-  recetas, recientes, favoritos, registrarUso, marcarFavorito, guardarAlimento
+  baseAlimentos, misAlimentos, misRecetas, guardarAlimento, borrarAlimento, guardarReceta, borrarReceta,
+  alimentoPorCodigo, consultarOFF, registrarUso, marcarFavorito, recientes, favoritos,
+  agregarItem, quitarItem, editarItem, editarComida, borrarComida, copiarComida, olvidarMemoria
 } from '../datos-comida.js';
-import { actualizarPerfil } from '../datos.js';
+import { macrosDe, totalesDia, progreso, nombreComida, buscarAlimentos, kcalDeMacros, receta as calcularReceta, codigoValido } from '../nutricion.js';
 import { abrirModal } from './modal.js';
-import { escanear, buscarEnOFF } from './escaner.js';
-import { abrirFormAlimento } from './alimentos.js';
+import { abrirEscaner } from './escaner.js';
+import { nuevoId } from '../ids.js';
 
-const NOMBRES = { kcal: 'kcal', p: 'Proteína', c: 'Carbohidratos', g: 'Grasa' };
-const num = (x, d = 0) => Number(x).toLocaleString('es-MX', { maximumFractionDigits: d });
-const g1 = (x) => num(x, 1);
-const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const r0 = (x) => Math.round(x).toLocaleString('es-MX');
+const r1 = (x) => (Math.round(x * 10) / 10).toLocaleString('es-MX');
+const FUENTE = { base: 'USDA', propio: 'Propio', off: 'Open Food Facts', receta: 'Receta' };
+const etiquetaFuente = (a) => FUENTE[a.fuente === 'off' ? 'off' : a.tipo] || '';
 
-/* ---------- Piezas reutilizables ---------- */
-
-/** Barras de consumido vs. meta (también en Hoy). El texto lleva los números: no depende solo del color. */
-export function htmlResumen(totales, metas, enlace = false) {
-  const r = resumenDia(totales, metas);
-  const barra = (k) => {
-    const x = r[k];
-    const pct = x.pct === null ? 0 : Math.min(100, x.pct);
-    const texto = x.meta === null ? `${g1(x.consumido)} g` : `${g1(x.consumido)} / ${num(x.meta)} g`;
-    return `<div class="macro m-${k}"><div class="fila entre"><span>${NOMBRES[k]}</span><span class="chico">${texto}</span></div>
-      <div class="pista" role="presentation"><span style="width:${pct}%"${x.pct > 100 ? ' class="pasado"' : ''}></span></div></div>`;
+/* ---------- Resumen de macros (también lo usa Hoy) ---------- */
+export function htmlResumenMacros(totales, metas) {
+  const pr = progreso(totales, metas);
+  const barra = (k, nombre) => {
+    const x = pr[k];
+    const pct = x.meta ? Math.min(100, Math.round(100 * x.actual / x.meta)) : 0;
+    return `<div class="barra-macro ${x.meta && x.actual > x.meta * 1.05 ? 'pasado' : ''}">
+      <div class="fila entre"><span>${nombre}</span><span><b>${r0(x.actual)}</b>${x.meta ? ` / ${r0(x.meta)} g` : ' g'}</span></div>
+      ${x.meta ? `<div class="pista" role="progressbar" aria-label="${nombre}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}</div>`;
   };
-  const k = r.kcal;
+  const k = pr.kcal;
   return `
-    <div class="kcal-dia">
-      <div><span class="grande">${num(k.consumido)}</span> <span class="suave">${k.meta !== null ? `de ${num(k.meta)} kcal` : 'kcal'}</span></div>
-      ${k.meta !== null ? `<p class="chico ${k.falta < 0 ? 'aviso-texto' : 'suave'}" style="margin:2px 0 0">${k.falta >= 0 ? `Faltan ${num(k.falta)} kcal` : `${num(-k.falta)} kcal arriba de tu meta`} · ${k.pct} %</p>`
-        : `<p class="chico suave" style="margin:2px 0 0">${enlace ? '<a href="#/metas-macro">Configura tus metas</a> para ver lo que falta.' : 'Sin metas configuradas.'}</p>`}
-    </div>
-    <div class="macros">${['p', 'c', 'g'].map(barra).join('')}</div>`;
+    <div class="kcal-grande"><span class="grande">${r0(k.actual)}</span><span class="suave">${k.meta ? `de ${r0(k.meta)} kcal` : 'kcal'}</span></div>
+    <p class="suave chico" style="margin:2px 0 12px">${k.meta ? (k.falta >= 0 ? `Faltan ${r0(k.falta)} kcal` : `${r0(-k.falta)} kcal arriba de la meta`) : 'Sin meta de macros.'}</p>
+    <div class="barras-macro">${barra('p', 'Proteína')}${barra('c', 'Carbohidratos')}${barra('g', 'Grasa')}</div>
+    ${!metas ? '<a class="boton chico" href="#/objetivos" style="margin-top:12px">Configurar metas de macros</a>' : ''}`;
 }
 
-/** Une la base USDA, los alimentos propios y las recetas en una sola lista buscable. */
-async function catalogo(uid) {
-  const [b, propios, recs] = await Promise.all([baseUSDA(), alimentosPropios(uid).catch(() => []), recetas(uid).catch(() => [])]);
-  return [
-    ...propios.map((a) => ({ ref: a.id, tipo: 'alimento', nombre: a.nombre, detalle: [a.marca, a.fuente === 'off' ? 'Open Food Facts' : 'Propio'].filter(Boolean).join(' · '), por100g: a.por100g, porciones: a.porciones || [] })),
-    ...recs.map((r) => ({ ref: r.id, tipo: 'receta', nombre: r.nombre, detalle: `Receta · ${r.porciones} porc.`, por100g: r.por100g, porciones: r.porcionG ? [{ n: '1 porción', g: r.porcionG }] : [] })),
-    ...b.alimentos.map((a) => ({ ref: a.id, tipo: 'usda', nombre: a.n, detalle: b.categorias[a.cat], por100g: a.por100g, porciones: a.porciones || [] }))
-  ];
-}
-
-const aAlimento = (x) => ({ ref: x.ref, tipo: x.tipo, nombre: x.nombre, detalle: x.detalle, por100g: x.por100g, porciones: x.porciones || [], gramos: x.gramos, fav: x.fav, ultimoUso: x.ultimoUso });
-
-function filaAlimento(x, rapido) {
-  const v = valoresDe(x.por100g, x.gramos || 100);
-  return `<li data-ref="${esc(x.ref)}">
-    <button class="elegir" type="button" data-abrir><span>${x.fav ? '★ ' : ''}${esc(x.nombre)}</span>
-      <span class="suave chico">${x.gramos ? `${g1(x.gramos)} g · ${num(v.kcal)} kcal` : `${num(x.por100g.kcal)} kcal / 100 g`}${x.detalle ? ' · ' + esc(x.detalle) : ''}</span></button>
-    ${rapido && x.gramos ? `<button class="boton chico" type="button" data-rapido aria-label="Agregar ${esc(x.nombre)}, ${g1(x.gramos)} g">+ ${g1(x.gramos)} g</button>` : ''}</li>`;
-}
-
-/* ---------- Pantalla del día ---------- */
-
+/* ---------- Día ---------- */
 export async function pantallaComida(main, ctx) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(ctx.params[0] || '') ? ctx.params[0] : hoy;
-  const esHoy = fecha === hoy;
   main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
   const dia = await leerDia(uid, fecha);
-  dia.comidas ||= {};
+  const comidas = Object.entries(dia.comidas || {}).sort(([, a], [, b]) => a.hora.localeCompare(b.hora));
+  main.innerHTML = `
+    <div class="navegar-dia tarjeta vidrio" style="padding:8px 10px">
+      <a class="boton chico" href="#/comida/${sumarDias(fecha, -1)}" aria-label="Día anterior">‹</a>
+      <div class="centro"><b>${esc(fecha === hoy ? 'Hoy' : fechaLarga(fecha))}</b>
+        ${fecha !== hoy ? `<br><a class="chico" href="#/comida/${hoy}" style="color:var(--acento-2)">Ir a hoy</a>` : ''}</div>
+      <a class="boton chico" href="#/comida/${sumarDias(fecha, 1)}" aria-label="Día siguiente" ${fecha >= hoy ? 'aria-disabled="true" style="visibility:hidden"' : ''}>›</a>
+    </div>
+    <section class="tarjeta vidrio" id="resumen">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}</section>
+    <div class="fila" style="margin-bottom:14px">
+      <a class="boton primario" style="flex:1" href="#/agregar/${fecha}/nueva">+ Comida</a>
+      <button class="boton" style="flex:1" id="repetir">Repetir comida</button>
+    </div>
+    ${comidas.map(([cid, c]) => {
+      const items = Object.entries(c.items || {});
+      const t = totalesDia({ comidas: { x: c } });
+      return `<section class="tarjeta vidrio" data-comida="${esc(cid)}">
+        <div class="comida-cab"><button class="enlace" data-editar-comida="${esc(cid)}" style="padding:0;text-align:left"><h2>${esc(c.hora)} · ${esc(c.nombre)}</h2></button>
+          <span class="suave chico">${r0(t.kcal)} kcal</span></div>
+        <div class="macros-linea chico" style="margin:4px 0 6px">P <b>${r1(t.p)}</b> C <b>${r1(t.c)}</b> G <b>${r1(t.g)}</b></div>
+        ${items.map(([iid, it]) => `<div class="item-comida"><button class="resultado" style="border:0;padding:0" data-item="${esc(cid)}|${esc(iid)}">
+          <span class="nombre"><b>${esc(it.nombre)}</b><span class="suave chico">${r0(it.gramos)} g · P ${r1(it.p)} · C ${r1(it.c)} · G ${r1(it.g)}</span></span>
+          <span>${r0(it.kcal)} kcal</span></button></div>`).join('') || '<p class="suave chico">Sin alimentos.</p>'}
+        <a class="boton chico" href="#/agregar/${fecha}/${esc(cid)}" style="margin-top:8px">+ Alimento</a>
+      </section>`;
+    }).join('') || `<section class="tarjeta vidrio"><p class="suave" style="margin:0">Aún no hay comidas ${fecha === hoy ? 'hoy' : 'este día'}.</p></section>`}
+    <nav class="tarjeta vidrio menu">
+      <a href="#/alimentos">Mis alimentos y recetas <span>›</span></a>
+      <a href="#/objetivos">Metas de macros y agua <span>›</span></a>
+    </nav>`;
 
-  const pintar = () => {
-    const metas = ctx.perfil.metasMacro;
-    const lista = comidasOrdenadas(dia.comidas);
-    main.innerHTML = `
-      <nav class="tarjeta vidrio navega-dia" aria-label="Cambiar de día">
-        <a class="boton chico" href="#/comida/${sumarDias(fecha, -1)}" aria-label="Día anterior">‹</a>
-        <div class="centro"><b>${esHoy ? 'Hoy' : esc(mayuscula(fechaLarga(fecha)))}</b>
-          ${esHoy ? `<div class="suave chico">${esc(mayuscula(fechaLarga(fecha)))}</div>` : '<div><a class="chico" href="#/comida">Volver a hoy</a></div>'}</div>
-        ${fecha < hoy ? `<a class="boton chico" href="#/comida/${sumarDias(fecha, 1)}" aria-label="Día siguiente">›</a>` : '<span class="boton chico" aria-hidden="true" style="visibility:hidden">›</span>'}
-      </nav>
-      <section class="tarjeta vidrio" id="resumen">${htmlResumen(dia.totales || sumar([]), metas, true)}</section>
-      <div id="adaptativo"></div>
-      <section class="tarjeta vidrio acciones-comida">
-        <button class="boton primario bloque" id="agregar">+ Agregar alimento</button>
-        <div class="fila"><button class="boton" id="escanear" style="flex:1">Escanear código</button>
-          <button class="boton" id="repetir" style="flex:1">Repetir comida</button></div>
-      </section>
-      ${lista.length ? lista.map(([id, m]) => {
-        const t = sumar(Object.values(m.items || {}));
-        return `<section class="tarjeta vidrio comida" data-comida="${esc(id)}">
-          <div class="fila entre"><h2 style="margin:0">${esc(m.nombre)} <span class="suave chico">· ${esc(m.hora)}</span></h2>
-            <button class="boton chico" data-editar-comida aria-label="Opciones de ${esc(m.nombre)}">···</button></div>
-          <p class="suave chico" style="margin:4px 0 6px">${num(t.kcal)} kcal · P ${g1(t.p)} · C ${g1(t.c)} · G ${g1(t.g)}</p>
-          <ul class="lista">${Object.entries(m.items || {}).map(([iid, it]) => `
-            <li><button class="elegir" data-item="${esc(iid)}"><span>${esc(it.nombre)}</span>
-              <span class="suave chico">${g1(it.gramos)} g · ${num(it.kcal)} kcal · P ${g1(it.p)} · C ${g1(it.c)} · G ${g1(it.g)}</span></button></li>`).join('')
-            || '<li class="suave chico">Sin alimentos.</li>'}</ul>
-          <button class="boton chico" data-agregar-aqui style="margin-top:8px">+ Agregar aquí</button>
-        </section>`;
-      }).join('') : '<section class="tarjeta vidrio"><p class="suave" style="margin:0">Aún no registras comidas este día.</p></section>'}
-      <section class="tarjeta vidrio" id="peso">
-        <h2>Peso ${esHoy ? 'de hoy' : 'del día'}</h2>
-        <form class="fila" id="form-peso" novalidate style="align-items:flex-end">
-          <div class="campo" style="flex:1;margin:0"><label for="kg">kg</label><input id="kg" type="number" inputmode="decimal" step="0.1" min="20" max="400" value="${esc(dia.peso?.kg ?? '')}"></div>
-          <div class="campo" style="flex:1;margin:0"><label for="grasa">% grasa</label><input id="grasa" type="number" inputmode="decimal" step="0.1" min="2" max="70" value="${esc(dia.peso?.grasaPct ?? '')}"></div>
-          <button class="boton" type="submit">Guardar</button>
-        </form>
-        ${dia.peso ? '<button class="enlace chico" id="borrar-peso" type="button">Borrar el peso de este día</button>' : ''}
-      </section>
-      <nav class="tarjeta vidrio menu">
-        <a href="#/peso">Peso y tendencia <span>›</span></a>
-        <a href="#/metas-macro">Metas de macros <span>›</span></a>
-        <a href="#/alimentos">Mis alimentos <span>›</span></a>
-        <a href="#/recetas">Recetas <span>›</span></a>
-      </nav>
-      <p class="suave chico centro">Alimentos base: USDA FoodData Central (dominio público). Códigos de barras: Open Food Facts.</p>`;
-    conectar();
-  };
-
-  // Escritura: copia local primero (pantalla al instante), Firestore después (también sin conexión).
-  const guardar = (idComida) => { guardarComida(uid, fecha, dia, idComida); pintar(); };
-
-  const destinoPorDefecto = () => {
-    if (esHoy) return comidaCercana(dia.comidas, horaLocal());
-    const l = comidasOrdenadas(dia.comidas);
-    return l.length ? l[l.length - 1][0] : null;
-  };
-  const nuevaComida = (hora = esHoy ? horaLocal() : '14:00', nombre) => {
-    const id = nuevoId();
-    dia.comidas[id] = { hora, nombre: nombre || nombreComida(hora), items: {} };
-    return id;
-  };
-
-  const agregarItem = (alimento, gramos, idComida) => {
-    const destino = idComida && dia.comidas[idComida] ? idComida : nuevaComida();
-    dia.comidas[destino].items ||= {};
-    dia.comidas[destino].items[nuevoId(8)] = {
-      ref: alimento.ref, tipo: alimento.tipo, nombre: alimento.nombre.slice(0, 80), gramos, por100g: alimento.por100g, ...valoresDe(alimento.por100g, gramos)
-    };
-    registrarUso(uid, alimento, gramos);
-    guardar(destino);
-    toast(`Agregado: ${alimento.nombre}`);
-  };
-
-  const opcionesComida = (sel) => [...comidasOrdenadas(dia.comidas).map(([id, m]) =>
-    `<option value="${esc(id)}"${id === sel ? ' selected' : ''}>${esc(m.nombre)} · ${esc(m.hora)}</option>`),
-    `<option value=""${!sel ? ' selected' : ''}>Nueva comida${esHoy ? ` (${horaLocal()})` : ''}</option>`].join('');
-
-  /** Paso 2: cantidad. */
-  const abrirCantidad = (alimento, idComida, alListo) => {
-    const opcionesG = [...(alimento.gramos ? [{ n: 'Última vez', g: alimento.gramos }] : []), ...(alimento.porciones || []), { n: '100 g', g: 100, solo: true }];
-    const inicial = alimento.gramos || alimento.porciones?.[0]?.g || 100;
-    abrirModal(`
-      <h2>${esc(alimento.nombre)}</h2>
-      ${alimento.detalle ? `<p class="suave chico" style="margin-top:-8px">${esc(alimento.detalle)}</p>` : ''}
-      <div class="chips">${opcionesG.map((o) => `<button type="button" class="chip-boton ancho" data-g="${o.g}">${o.solo ? '100 g' : `${esc(o.n)} · ${g1(o.g)} g`}</button>`).join('')}</div>
-      <div class="campo"><label for="gramos">Cantidad (g)</label><input id="gramos" type="number" inputmode="decimal" min="1" max="5000" step="1" value="${g1(inicial).replace(/,/g, '')}"></div>
-      <p class="valores-vivo" id="vivo" aria-live="polite"></p>
-      ${alListo ? '' : `<div class="campo"><label for="destino">Agregar a</label><select id="destino">${opcionesComida(idComida ?? destinoPorDefecto())}</select></div>`}
-      <div class="fila">
-        ${alListo ? '' : `<button class="boton" type="button" id="fav" aria-pressed="${!!alimento.fav}" aria-label="Favorito">${alimento.fav ? '★' : '☆'}</button>`}
-        <button class="boton primario" type="button" id="ok" style="flex:1">${alListo ? 'Usar' : 'Agregar'}</button>
-      </div>
-      <button class="boton bloque" data-cerrar type="button" style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
-      const input = d.querySelector('#gramos');
-      const vivo = () => {
-        const gr = Number(input.value);
-        const v = valoresDe(alimento.por100g, gr > 0 ? gr : 0);
-        d.querySelector('#vivo').textContent = `${num(v.kcal)} kcal · P ${g1(v.p)} g · C ${g1(v.c)} g · G ${g1(v.g)} g`;
-      };
-      vivo();
-      input.addEventListener('input', vivo);
-      d.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.g; vivo(); }));
-      d.querySelector('#fav')?.addEventListener('click', (ev) => {
-        alimento.fav = !alimento.fav;
-        ev.currentTarget.textContent = alimento.fav ? '★' : '☆';
-        ev.currentTarget.setAttribute('aria-pressed', String(alimento.fav));
-        marcarFavorito(uid, alimento, alimento.fav);
-        toast(alimento.fav ? 'Agregado a favoritos' : 'Quitado de favoritos');
-      });
-      d.querySelector('#ok').addEventListener('click', () => {
-        const gr = Math.round(Number(input.value) * 10) / 10;
-        if (!(gr > 0 && gr <= 5000)) { toast('Escribe una cantidad entre 1 y 5,000 g.', 'error'); return; }
-        cerrar();
-        if (alListo) alListo(alimento, gr);
-        else agregarItem(alimento, gr, d.querySelector('#destino').value || null);
-      });
-    });
-  };
-
-  /** Paso 1: buscar / recientes / favoritos. */
-  const abrirBuscador = async (idComida) => {
-    const [cat, rec, favs] = await Promise.all([catalogo(uid), recientes(uid).catch(() => []), favoritos(uid).catch(() => [])]);
-    const porRef = new Map(cat.map((x) => [x.ref, x]));
-    const favRefs = new Set(favs.map((f) => f.ref));
-    // Recientes con los datos al día (si se editó el alimento propio) y su última cantidad.
-    const conDatos = (r) => ({ ...(porRef.get(r.ref) || aAlimento(r)), gramos: r.gramos, fav: r.fav, ultimoUso: r.ultimoUso });
-    const listaRec = rec.filter((r) => r.ultimoUso > 0).slice(0, 12).map(conDatos);
-    const listaFav = favs.map(conDatos);
-    const { d, cerrar } = abrirModal(`
-      <h2>Agregar alimento</h2>
-      <input id="buscar" type="search" placeholder="Buscar: tortilla, pollo, avena…" autocomplete="off" enterkeyhint="search" aria-label="Buscar alimento">
-      <div id="resultados" class="resultados"></div>
-      <div class="fila" style="margin-top:10px"><button class="boton" type="button" id="nuevo" style="flex:1">Alimento nuevo</button>
-        <button class="boton" type="button" id="cerrar-b" style="flex:1" data-cerrar>Cerrar</button></div>`);
-    const res = d.querySelector('#resultados');
-    const pintarRes = () => {
-      const q = d.querySelector('#buscar').value;
-      if (q.trim()) {
-        const r = buscar(cat, q, 40).map((x) => ({ ...x, fav: favRefs.has(x.ref), gramos: rec.find((y) => y.ref === x.ref)?.gramos }));
-        res.innerHTML = r.length ? `<ul class="lista">${r.map((x) => filaAlimento(x, false)).join('')}</ul>`
-          : '<p class="suave chico">Sin resultados. Prueba otra palabra, escanea el código o crea el alimento.</p>';
-      } else {
-        res.innerHTML = `
-          ${listaFav.length ? `<h3>Favoritos</h3><ul class="lista">${listaFav.map((x) => filaAlimento(x, true)).join('')}</ul>` : ''}
-          <h3>Recientes</h3>${listaRec.length ? `<ul class="lista">${listaRec.map((x) => filaAlimento(x, true)).join('')}</ul>` : '<p class="suave chico">Aquí aparecerán los alimentos que uses.</p>'}`;
-      }
-    };
-    pintarRes();
-    d.querySelector('#buscar').addEventListener('input', pintarRes);
-    const buscarRef = (ref) => {
-      const desdeLista = [...listaFav, ...listaRec].find((x) => x.ref === ref);
-      return desdeLista || { ...porRef.get(ref), fav: favRefs.has(ref), gramos: rec.find((y) => y.ref === ref)?.gramos };
-    };
-    res.addEventListener('click', (ev) => {
-      const li = ev.target.closest('li[data-ref]');
-      if (!li) return;
-      const a = buscarRef(li.dataset.ref);
-      if (!a?.por100g) return;
-      if (ev.target.closest('[data-rapido]')) { cerrar(); agregarItem(a, a.gramos, idComida ?? destinoPorDefecto()); return; }
-      if (ev.target.closest('[data-abrir]')) { cerrar(); abrirCantidad(a, idComida); }
-    });
-    d.querySelector('#nuevo').addEventListener('click', () => {
-      cerrar();
-      abrirFormAlimento(uid, { nombre: d.querySelector('#buscar').value.trim() }, (a) => abrirCantidad(a, idComida));
-    });
-    if (matchMedia('(pointer: fine)').matches) d.querySelector('#buscar').focus();
-  };
-
-  /** Código de barras: propio guardado → Open Food Facts → captura manual con el código ya escrito. */
-  const porCodigo = async () => {
-    const codigo = await escanear();
-    if (!codigo) return;
-    const propio = await alimentoPorCodigo(uid, codigo).catch(() => null);
-    if (propio) {
-      abrirCantidad({ ref: propio.id, tipo: 'alimento', nombre: propio.nombre, detalle: propio.marca, por100g: propio.por100g, porciones: propio.porciones || [] });
-      return;
-    }
-    toast('Buscando en Open Food Facts…');
-    const r = await buscarEnOFF(codigo);
-    if (r.estado === 'ok') {
-      const id = 'a' + nuevoId();
-      const a = { ...r.producto, nombre: r.producto.nombre || `Producto ${codigo}`, fuente: 'off' };
-      guardarAlimento(uid, id, a);   // queda como alimento propio: la próxima vez funciona sin red
-      abrirCantidad({ ref: id, tipo: 'alimento', nombre: a.nombre, detalle: [a.marca, 'Open Food Facts'].filter(Boolean).join(' · '), por100g: a.por100g, porciones: a.porciones });
-      return;
-    }
-    const aviso = { 'sin-red': 'Sin conexión con Open Food Facts: captúralo a mano.', 'no-existe': 'No está en Open Food Facts: captúralo a mano.', incompleto: 'Open Food Facts no tiene todos sus valores: complétalos.' }[r.estado];
-    toast(aviso, 'info', 4500);
-    abrirFormAlimento(uid, { codigo, nombre: r.producto?.nombre || '', marca: r.producto?.marca || '', porciones: r.producto?.porciones || [] }, (a) => abrirCantidad(a));
-  };
-
-  /** Repetir una comida de otro día: elegir día → Copiar. */
-  const abrirRepetir = () => {
-    let otra = sumarDias(fecha, -1);
-    const { d } = abrirModal('<div id="rep"></div><button class="boton bloque" data-cerrar type="button" style="margin-top:10px">Cerrar</button>');
-    const pintarRep = async () => {
-      const cont = d.querySelector('#rep');
-      cont.innerHTML = '<p class="suave">Cargando…</p>';
-      const otroDia = await leerDia(uid, otra).catch(() => ({}));
-      const l = comidasOrdenadas(otroDia.comidas || {});
-      cont.innerHTML = `<h2>Repetir comida</h2>
-        <div class="navega-dia"><button class="boton chico" id="ant" aria-label="Día anterior">‹</button>
-          <b>${esc(mayuscula(fechaCorta(otra)))}</b>
-          <button class="boton chico" id="sig" aria-label="Día siguiente" ${otra >= fechaLocal() ? 'disabled' : ''}>›</button></div>
-        <ul class="lista">${l.map(([id, m]) => {
-          const t = sumar(Object.values(m.items || {}));
-          return `<li><span class="columna"><b>${esc(m.nombre)} · ${esc(m.hora)}</b><span class="suave chico">${Object.values(m.items || {}).map((i) => esc(i.nombre)).join(', ')} · ${num(t.kcal)} kcal</span></span>
-            <button class="boton chico primario" data-copiar="${esc(id)}">Copiar</button></li>`;
-        }).join('') || '<li class="suave">Ese día no tiene comidas.</li>'}</ul>`;
-      cont.querySelector('#ant').addEventListener('click', () => { otra = sumarDias(otra, -1); pintarRep(); });
-      cont.querySelector('#sig').addEventListener('click', () => { otra = sumarDias(otra, 1); pintarRep(); });
-      cont.querySelectorAll('[data-copiar]').forEach((b) => b.addEventListener('click', () => {
-        const m = otroDia.comidas[b.dataset.copiar];
-        const id = nuevaComida(esHoy ? horaLocal() : m.hora, m.nombre);
-        dia.comidas[id].items = Object.fromEntries(Object.values(m.items || {}).map((it) => [nuevoId(8), { ...it }]));
-        d.close();
-        guardar(id);
-        toast(`Copiado: ${m.nombre}`);
-      }));
-    };
-    pintarRep();
-  };
-
-  /** Editar la cantidad de un alimento ya registrado o quitarlo. */
-  const editarItem = (idComida, idItem) => {
-    const it = dia.comidas[idComida].items[idItem];
-    abrirModal(`<h2>${esc(it.nombre)}</h2>
-      <div class="campo"><label for="gramos">Cantidad (g)</label><input id="gramos" type="number" inputmode="decimal" min="1" max="5000" value="${esc(it.gramos)}"></div>
-      <p class="valores-vivo" id="vivo"></p>
-      <button class="boton primario bloque" id="ok" type="button">Guardar</button>
-      <button class="boton peligro bloque" id="quitar" type="button" style="margin-top:10px">Quitar de la comida</button>
-      <button class="boton bloque" data-cerrar type="button" style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
-      const input = d.querySelector('#gramos');
-      const base = it.por100g || { kcal: (it.kcal * 100) / it.gramos, p: (it.p * 100) / it.gramos, c: (it.c * 100) / it.gramos, g: (it.g * 100) / it.gramos };
-      const vivo = () => { const v = valoresDe(base, Number(input.value) || 0); d.querySelector('#vivo').textContent = `${num(v.kcal)} kcal · P ${g1(v.p)} · C ${g1(v.c)} · G ${g1(v.g)}`; };
-      vivo();
-      input.addEventListener('input', vivo);
-      d.querySelector('#ok').addEventListener('click', () => {
-        const gr = Math.round(Number(input.value) * 10) / 10;
-        if (!(gr > 0 && gr <= 5000)) { toast('Escribe una cantidad entre 1 y 5,000 g.', 'error'); return; }
-        Object.assign(it, { gramos: gr }, valoresDe(base, gr));
-        cerrar();
-        guardar(idComida);
-      });
-      d.querySelector('#quitar').addEventListener('click', () => {
-        delete dia.comidas[idComida].items[idItem];
-        cerrar();
-        guardar(idComida);
-      });
-    });
-  };
-
-  /** Nombre, hora, mover al día anterior o eliminar la comida. */
-  const editarComida = (idComida) => {
-    const m = dia.comidas[idComida];
-    abrirModal(`<h2>${esc(m.nombre)}</h2>
-      <div class="campo"><label for="nombre-c">Nombre</label><input id="nombre-c" maxlength="40" value="${esc(m.nombre)}"></div>
-      <div class="campo"><label for="hora-c">Hora</label><input id="hora-c" type="time" value="${esc(m.hora)}"></div>
-      <button class="boton primario bloque" id="ok" type="button">Guardar</button>
-      <button class="boton bloque" id="mover" type="button" style="margin-top:10px">Mover al día anterior</button>
-      <button class="boton peligro bloque" id="borrar" type="button" style="margin-top:10px">Eliminar comida</button>
-      <button class="boton bloque" data-cerrar type="button" style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
-      d.querySelector('#ok').addEventListener('click', () => {
-        const nombre = d.querySelector('#nombre-c').value.trim();
-        const hora = d.querySelector('#hora-c').value;
-        if (!nombre || !/^\d{2}:\d{2}$/.test(hora)) { toast('Escribe nombre y hora.', 'error'); return; }
-        Object.assign(m, { nombre, hora });
-        cerrar();
-        guardar(idComida);
-      });
-      d.querySelector('#mover').addEventListener('click', async () => {
-        const anterior = sumarDias(fecha, -1);
-        const otro = await leerDia(uid, anterior);
-        otro.comidas ||= {};
-        otro.comidas[idComida] = m;
-        guardarComida(uid, anterior, otro, idComida);
-        borrarComida(uid, fecha, dia, idComida);
-        cerrar();
-        pintar();
-        toast(`Movida al ${fechaCorta(anterior)}`);
-      });
-      d.querySelector('#borrar').addEventListener('click', () => {
-        if (!confirm(`¿Eliminar "${m.nombre}" y sus alimentos?`)) return;
-        borrarComida(uid, fecha, dia, idComida);
-        cerrar();
-        pintar();
-      });
-    });
-  };
-
-  function conectar() {
-    main.querySelector('#agregar').addEventListener('click', () => abrirBuscador(null));
-    main.querySelector('#escanear').addEventListener('click', porCodigo);
-    main.querySelector('#repetir').addEventListener('click', abrirRepetir);
-    main.querySelectorAll('[data-comida]').forEach((s) => {
-      const id = s.dataset.comida;
-      s.querySelector('[data-agregar-aqui]').addEventListener('click', () => abrirBuscador(id));
-      s.querySelector('[data-editar-comida]').addEventListener('click', () => editarComida(id));
-      s.querySelectorAll('[data-item]').forEach((b) => b.addEventListener('click', () => editarItem(id, b.dataset.item)));
-    });
-    main.querySelector('#form-peso').addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      const kg = Number(main.querySelector('#kg').value);
-      const textoGrasa = main.querySelector('#grasa').value;
-      const grasa = Number(textoGrasa);
-      if (!(kg >= 20 && kg <= 400)) { toast('Escribe un peso entre 20 y 400 kg.', 'error'); return; }
-      if (textoGrasa && !(grasa >= 2 && grasa <= 70)) { toast('El % de grasa debe estar entre 2 y 70.', 'error'); return; }
-      dia.peso = { kg: Math.round(kg * 10) / 10, ...(textoGrasa ? { grasaPct: Math.round(grasa * 10) / 10 } : {}) };
-      guardarPeso(uid, fecha, dia.peso);
-      // El último peso vive también en el perfil: la meta de agua lo usa sin leer días.
-      if (!ctx.perfil.ultimoPeso?.fecha || fecha >= ctx.perfil.ultimoPeso.fecha) {
-        ctx.perfil.ultimoPeso = { kg: dia.peso.kg, fecha };
-        actualizarPerfil(uid, { ultimoPeso: ctx.perfil.ultimoPeso });
-      }
-      sessionStorage.removeItem(claveAdapt(uid, hoy));
-      toast('Peso guardado');
-      pintar();
-    });
-    main.querySelector('#borrar-peso')?.addEventListener('click', () => {
-      delete dia.peso;
-      borrarPeso(uid, fecha);
-      pintar();
-    });
-  }
-
-  pintar();
-  if (esHoy) tarjetaAdaptativa(main.querySelector('#adaptativo'), ctx).catch((e) => console.warn('Revisión adaptativa', e));
+  main.querySelector('#repetir').addEventListener('click', () => modalRepetir(ctx, fecha));
+  main.querySelectorAll('[data-editar-comida]').forEach((b) => b.addEventListener('click', () => {
+    const cid = b.dataset.editarComida;
+    modalComida(ctx, fecha, cid, dia.comidas[cid]);
+  }));
+  main.querySelectorAll('[data-item]').forEach((b) => b.addEventListener('click', () => {
+    const [cid, iid] = b.dataset.item.split('|');
+    modalItem(ctx, fecha, cid, iid, dia.comidas[cid].items[iid]);
+  }));
 }
 
-/* ---------- Revisión adaptativa semanal ---------- */
+const recargar = () => dispatchEvent(new HashChangeEvent('hashchange'));
 
-const claveAdapt = (uid, hoy) => `macros-adaptativo-${uid}-${hoy}`;
-
-/** Calcula (una vez al día como máximo) la revisión de esta semana, si aún no se decidió. */
-export async function calcularRevision(uid, perfil, forzar = false) {
-  const hoy = fechaLocal();
-  const clave = claveAdapt(uid, hoy);
-  const guardada = !forzar && sessionStorage.getItem(clave);
-  if (guardada) return JSON.parse(guardada);
-  const dias = await diasDesde(uid, sumarDias(hoy, -42));
-  const r = revisionAdaptativa({
-    dias: dias.map((d) => ({ fecha: d.fecha, kcal: d.comidas && Object.keys(d.comidas).length ? d.totales?.kcal ?? null : null, kg: d.peso?.kg ?? null })),
-    hoy, metas: perfil.metasMacro, ritmoKgSemana: perfil.adaptativo?.ritmoKgSemana ?? 0
+function modalComida(ctx, fecha, cid, c) {
+  abrirModal(`<h2>Comida</h2>
+    <div class="fila"><div class="campo" style="flex:1"><label for="m-hora">Hora</label><input id="m-hora" type="time" value="${esc(c.hora)}"></div>
+      <div class="campo" style="flex:2"><label for="m-nombre">Nombre</label><input id="m-nombre" maxlength="40" value="${esc(c.nombre)}"></div></div>
+    <button class="boton primario bloque" id="m-guardar">Guardar</button>
+    <button class="boton bloque" id="m-mover" style="margin-top:10px">Mover al día anterior</button>
+    <button class="boton peligro bloque" id="m-borrar" style="margin-top:10px">Borrar comida</button>
+    <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
+    const uid = ctx.usuario.uid;
+    d.querySelector('#m-guardar').addEventListener('click', () => {
+      editarComida(uid, fecha, cid, { hora: d.querySelector('#m-hora').value || c.hora, nombre: d.querySelector('#m-nombre').value.trim().slice(0, 40) || c.nombre });
+      cerrar(); recargar();
+    });
+    d.querySelector('#m-mover').addEventListener('click', () => {
+      copiarComida(uid, c, sumarDias(fecha, -1), { origen: { fecha, comidaId: cid } });
+      cerrar(); toast('Comida movida al día anterior'); recargar();
+    });
+    d.querySelector('#m-borrar').addEventListener('click', () => {
+      if (!confirm('¿Borrar esta comida y sus alimentos?')) return;
+      borrarComida(uid, fecha, cid); cerrar(); recargar();
+    });
   });
-  sessionStorage.setItem(clave, JSON.stringify(r));
-  return r;
 }
 
-async function tarjetaAdaptativa(cont, ctx) {
-  const semana = idSemana(fechaLocal());
-  if (!cont || ctx.perfil.adaptativo?.ultimaRevision === semana || !ctx.perfil.metasMacro) return;
-  const r = await calcularRevision(ctx.usuario.uid, ctx.perfil);
-  if (!r.suficiente || !r.propuesta || !cont.isConnected) return;
-  const p = r.propuesta;
-  const sube = p.delta > 0;
-  cont.innerHTML = `<section class="tarjeta vidrio destacada" id="propuesta">
-    <h2>Revisión semanal</h2>
-    <p>Propuesta: <b>${sube ? 'subir' : 'bajar'} ${num(Math.abs(p.delta))} kcal</b> (${num(p.kcalActual)} → ${num(p.kcalNueva)} kcal).</p>
-    ${p.metas.kcalModo === 'suma' ? `<p class="chico">Nuevas metas: P ${num(p.metas.p)} g · C ${num(p.metas.c)} g · G ${num(p.metas.g)} g</p>` : ''}
-    <p class="suave chico">${esc(p.explicacion)}</p>
-    <div class="fila"><button class="boton" id="rechazar" style="flex:1">Ahora no</button><button class="boton primario" id="aceptar" style="flex:1">Aplicar</button></div>
-  </section>`;
-  const decidir = (aceptada) => {
-    const adaptativo = { ...(ctx.perfil.adaptativo || {}), ultimaRevision: semana, gastoEstimado: r.gasto, ultimaDecision: aceptada ? 'aceptada' : 'rechazada' };
-    const cambios = { adaptativo };
-    if (aceptada) cambios.metasMacro = p.metas;
-    actualizarPerfil(ctx.usuario.uid, cambios);
-    Object.assign(ctx.perfil, cambios);
-    toast(aceptada ? `Meta actualizada: ${num(metaKcal(p.metas))} kcal` : 'Sin cambios esta semana');
-    location.hash = location.hash || '#/comida';
-    dispatchEvent(new HashChangeEvent('hashchange'));
+function modalItem(ctx, fecha, cid, iid, it) {
+  const por100g = it.gramos > 0 ? { kcal: it.kcal * 100 / it.gramos, p: it.p * 100 / it.gramos, c: it.c * 100 / it.gramos, g: it.g * 100 / it.gramos } : null;
+  abrirModal(`<h2>${esc(it.nombre)}</h2>
+    <div class="campo"><label for="m-g">Gramos</label><input id="m-g" type="number" inputmode="decimal" min="1" max="5000" value="${it.gramos}" ${por100g ? '' : 'disabled'}></div>
+    <p class="macros-linea" id="m-macros"></p>
+    <button class="boton primario bloque" id="m-guardar" ${por100g ? '' : 'hidden'}>Guardar</button>
+    <button class="boton peligro bloque" id="m-quitar" style="margin-top:10px">Quitar</button>
+    <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
+    const pintar = () => {
+      const m = por100g ? macrosDe(por100g, d.querySelector('#m-g').value) : it;
+      d.querySelector('#m-macros').innerHTML = `<span><b>${r0(m.kcal)}</b> kcal</span><span>P <b>${r1(m.p)}</b></span><span>C <b>${r1(m.c)}</b></span><span>G <b>${r1(m.g)}</b></span>`;
+    };
+    d.querySelector('#m-g').addEventListener('input', pintar);
+    pintar();
+    d.querySelector('#m-guardar').addEventListener('click', () => {
+      const g = Number(d.querySelector('#m-g').value);
+      if (!(g > 0)) { toast('Escribe los gramos.', 'error'); return; }
+      editarItem(ctx.usuario.uid, fecha, cid, iid, { ...it, gramos: g, ...macrosDe(por100g, g) });
+      cerrar(); recargar();
+    });
+    d.querySelector('#m-quitar').addEventListener('click', () => { quitarItem(ctx.usuario.uid, fecha, cid, iid); cerrar(); recargar(); });
+  });
+}
+
+async function modalRepetir(ctx, fecha) {
+  const uid = ctx.usuario.uid;
+  const { d, cerrar } = abrirModal(`<h2>Repetir comida</h2>
+    <div class="campo"><label for="m-dia">De qué día</label><input id="m-dia" type="date" value="${sumarDias(fecha, -1)}" max="${fechaLocal()}"></div>
+    <div id="m-lista"><p class="suave">Cargando…</p></div>
+    <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`);
+  const pintar = async () => {
+    const origen = d.querySelector('#m-dia').value;
+    const lista = d.querySelector('#m-lista');
+    if (!origen) return;
+    const dia = await leerDia(uid, origen);
+    const comidas = Object.values(dia.comidas || {}).sort((a, b) => a.hora.localeCompare(b.hora));
+    lista.innerHTML = comidas.length ? comidas.map((c, i) => {
+      const t = totalesDia({ comidas: { x: c } });
+      return `<button class="resultado" data-i="${i}"><span><b>${esc(c.hora)} · ${esc(c.nombre)}</b><br><span class="suave chico">${Object.values(c.items || {}).map((x) => esc(x.nombre)).join(', ')}</span></span><span>${r0(t.kcal)} kcal</span></button>`;
+    }).join('') : '<p class="suave">Ese día no tiene comidas.</p>';
+    lista.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
+      const hora = fecha === fechaLocal() ? horaLocal() : comidas[b.dataset.i].hora;
+      copiarComida(uid, comidas[b.dataset.i], fecha, { hora });
+      cerrar(); toast('Comida repetida'); recargar();
+    }));
   };
-  cont.querySelector('#aceptar').addEventListener('click', () => decidir(true));
-  cont.querySelector('#rechazar').addEventListener('click', () => decidir(false));
+  d.querySelector('#m-dia').addEventListener('change', pintar);
+  pintar();
+}
+
+/* ---------- Agregar alimentos a una comida ---------- */
+async function todos(uid) {
+  const [base, propios, recetas] = await Promise.all([
+    baseAlimentos().catch((e) => { console.warn(e); return []; }), misAlimentos(uid), misRecetas(uid)
+  ]);
+  return { base, propios, recetas, lista: [...propios, ...recetas, ...base] };
+}
+
+export async function pantallaAgregar(main, ctx) {
+  const uid = ctx.usuario.uid;
+  const fecha = ctx.params[0] || fechaLocal();
+  let comidaId = ctx.params[1] || 'nueva';
+  const dia = await leerDia(uid, fecha);
+  let comida = dia.comidas?.[comidaId];
+  if (!comida) {
+    const hora = fecha === fechaLocal() ? horaLocal() : '12:00';
+    comida = { hora, nombre: nombreComida(hora) };
+    comidaId = nuevoId(8);
+  }
+  let agregados = Object.keys(comida.items || {}).length;
+  main.innerHTML = `
+    <section class="tarjeta vidrio">
+      <div class="fila entre"><h2 style="margin:0">${esc(comida.hora)} · ${esc(comida.nombre)}</h2>
+        <a class="boton chico primario" href="#/comida/${fecha}" id="listo">Listo</a></div>
+      <p class="suave chico" id="contador" style="margin:6px 0 0">${agregados} alimento${agregados === 1 ? '' : 's'}</p>
+    </section>
+    <section class="tarjeta vidrio">
+      <input id="buscar" type="search" placeholder="Buscar alimento o receta" autocomplete="off" aria-label="Buscar alimento">
+      <div class="fila" style="margin-top:10px">
+        <button class="boton chico" id="escanear" style="flex:1">Escanear código</button>
+        <button class="boton chico" id="nuevo-alimento" style="flex:1">+ Alimento propio</button>
+      </div>
+      <div class="pestanas-buscar" role="group" aria-label="Listas de alimentos">
+        <button class="chip-boton" data-tab="recientes" aria-pressed="true">Recientes</button>
+        <button class="chip-boton" data-tab="favoritos" aria-pressed="false">Favoritos</button>
+        <button class="chip-boton" data-tab="propios" aria-pressed="false">Míos</button>
+        <button class="chip-boton" data-tab="recetas" aria-pressed="false">Recetas</button>
+      </div>
+      <div id="resultados"><p class="suave">Cargando…</p></div>
+      <p class="suave chico" id="aviso-base" hidden></p>
+    </section>`;
+  const res = main.querySelector('#resultados');
+  const buscar = main.querySelector('#buscar');
+  let fuentes = { base: [], propios: [], recetas: [], lista: [] };
+  let tab = 'recientes';
+  const pintarLista = (lista, vacio) => {
+    res.innerHTML = lista.length ? lista.map((a, i) => `<button class="resultado" data-i="${i}">
+      <span><b>${esc(a.nombre)}</b>${a.marca ? ` <span class="suave chico">${esc(a.marca)}</span>` : ''}<br>
+        <span class="fuente">${esc(etiquetaFuente(a))} · ${r0(a.por100g.kcal)} kcal/100 g · P ${r1(a.por100g.p)}</span></span>
+      <span aria-hidden="true">＋</span></button>`).join('') : `<p class="suave">${vacio}</p>`;
+    res.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => elegir(lista[b.dataset.i])));
+  };
+  const mostrarTab = async () => {
+    main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+    if (tab === 'recientes') pintarLista(await recientes(uid).catch(() => []), 'Aquí aparecerán los alimentos que uses.');
+    if (tab === 'favoritos') pintarLista(await favoritos(uid).catch(() => []), 'Marca alimentos con ☆ para tenerlos a mano.');
+    if (tab === 'propios') pintarLista(fuentes.propios, 'Aún no creas alimentos propios.');
+    if (tab === 'recetas') pintarLista(fuentes.recetas, 'Aún no tienes recetas. Créalas en Mis alimentos y recetas.');
+  };
+  // Lo que se escriba antes de que cargue la base se busca en cuanto llega.
+  const actualizar = () => {
+    const q = buscar.value;
+    if (!q.trim()) { mostrarTab(); return; }
+    pintarLista(buscarAlimentos(fuentes.lista, q), 'Sin resultados. Prueba otra palabra, escanea el código o crea el alimento.');
+  };
+  main.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; buscar.value = ''; mostrarTab(); }));
+  buscar.addEventListener('input', actualizar);
+
+  const alAgregar = () => {
+    agregados++;
+    main.querySelector('#contador').textContent = `${agregados} alimento${agregados === 1 ? '' : 's'}`;
+    // La comida ya existe: las siguientes adiciones van a la misma.
+    history.replaceState(null, '', `#/agregar/${fecha}/${comidaId}`);
+  };
+  const elegir = (a) => modalCantidad(ctx, a, (gramos) => {
+    const item = { ref: a.id, nombre: a.nombre.slice(0, 60), gramos, ...macrosDe(a.por100g, gramos) };
+    agregarItem(uid, fecha, comidaId, comida, item);
+    registrarUso(uid, a, gramos);
+    toast(`Agregado: ${a.nombre}`);
+    alAgregar();
+  });
+
+  main.querySelector('#nuevo-alimento').addEventListener('click', () => modalAlimento(ctx, null, async (a) => { fuentes = await todos(uid); elegir(a); }));
+  main.querySelector('#escanear').addEventListener('click', () => abrirEscaner((codigo) => porCodigo(ctx, codigo, async (a) => { fuentes = await todos(uid); elegir(a); })));
+  mostrarTab();
+  fuentes = await todos(uid);
+  if (!fuentes.base.length) {
+    const a = main.querySelector('#aviso-base');
+    a.hidden = false;
+    a.textContent = 'La base de alimentos no está disponible ahora. Puedes usar tus alimentos, el escáner o crear uno.';
+  }
+  if (buscar.value.trim() || tab === 'propios' || tab === 'recetas') actualizar();
+}
+
+/** Resuelve un código: 1) alimento propio guardado, 2) Open Food Facts (se guarda como propio), 3) captura manual. */
+export async function porCodigo(ctx, codigo, alListo) {
+  const uid = ctx.usuario.uid;
+  const guardado = await alimentoPorCodigo(uid, codigo).catch(() => null);
+  if (guardado) { alListo(guardado); return; }
+  toast('Buscando el código…');
+  let off = null, motivo = '';
+  try {
+    off = await consultarOFF(codigo);
+    if (!off) motivo = 'Este producto no está en Open Food Facts (o le faltan datos). Captúralo una vez y quedará guardado.';
+  } catch {
+    motivo = 'Sin conexión con Open Food Facts. Captúralo a mano y quedará guardado con su código.';
+  }
+  if (off) {
+    const docId = nuevoId(12);
+    guardarAlimento(uid, docId, off);
+    olvidarMemoria();
+    alListo({ ...off, tipo: 'propio', id: 'a-' + docId, docId });
+    return;
+  }
+  modalAlimento(ctx, { codigo, fuente: 'propio' }, alListo, motivo);
+}
+
+function modalCantidad(ctx, a, alAgregar) {
+  const porcion = a.porcionG > 0 ? a.porcionG : null;
+  const inicial = a.ultimaG || porcion || 100;
+  abrirModal(`<div class="fila entre"><h2 style="margin:0">${esc(a.nombre)}</h2>
+      <button class="boton chico" id="m-fav" aria-pressed="${a.fav ? 'true' : 'false'}" aria-label="Favorito">${a.fav ? '★' : '☆'}</button></div>
+    <p class="fuente">${esc(etiquetaFuente(a))}${a.fdcId ? ` · FDC ${esc(a.fdcId)}` : ''}${a.codigo ? ` · ${esc(a.codigo)}` : ''}</p>
+    <div class="campo" style="margin-top:10px"><label for="m-g">Cantidad (g)</label>
+      <input id="m-g" type="number" inputmode="decimal" min="1" max="5000" value="${inicial}"></div>
+    <div class="porciones">
+      ${[50, 100, 150, 200].map((g) => `<button class="chip-boton" data-g="${g}">${g} g</button>`).join('')}
+      ${porcion ? `<button class="chip-boton" data-g="${porcion}">${esc(a.porcionNombre || '1 porción')} (${r0(porcion)} g)</button>` : ''}
+    </div>
+    <p class="macros-linea" id="m-macros"></p>
+    <button class="boton primario bloque" id="m-agregar">Agregar</button>
+    <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
+    const input = d.querySelector('#m-g');
+    const pintar = () => {
+      const m = macrosDe(a.por100g, input.value);
+      d.querySelector('#m-macros').innerHTML = `<span><b>${r0(m.kcal)}</b> kcal</span><span>P <b>${r1(m.p)}</b></span><span>C <b>${r1(m.c)}</b></span><span>G <b>${r1(m.g)}</b></span>`;
+    };
+    input.addEventListener('input', pintar);
+    d.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.g; pintar(); }));
+    pintar();
+    d.querySelector('#m-fav').addEventListener('click', (ev) => {
+      a.fav = !a.fav;
+      ev.currentTarget.textContent = a.fav ? '★' : '☆';
+      ev.currentTarget.setAttribute('aria-pressed', String(a.fav));
+      marcarFavorito(ctx.usuario.uid, a, a.fav);
+    });
+    d.querySelector('#m-agregar').addEventListener('click', () => {
+      const g = Math.round(Number(input.value) * 10) / 10;
+      if (!(g > 0 && g <= 5000)) { toast('Escribe una cantidad entre 1 y 5000 g.', 'error'); return; }
+      cerrar();
+      alAgregar(g);
+    });
+  });
+}
+
+/* ---------- Alimento propio ---------- */
+export function modalAlimento(ctx, previo, alGuardar, aviso = '') {
+  const p = previo || {};
+  const v = (k) => (p.por100g?.[k] ?? '');
+  abrirModal(`<h2>${p.docId ? 'Editar alimento' : 'Nuevo alimento'}</h2>
+    ${aviso ? `<p class="aviso-caja chico">${esc(aviso)}</p>` : ''}
+    <form id="m-form">
+      <div class="campo"><label for="m-nombre">Nombre</label><input id="m-nombre" maxlength="60" required value="${esc(p.nombre || '')}"></div>
+      <div class="fila"><div class="campo" style="flex:1"><label for="m-marca">Marca (opcional)</label><input id="m-marca" maxlength="40" value="${esc(p.marca || '')}"></div>
+        <div class="campo" style="flex:1"><label for="m-codigo">Código (opcional)</label><input id="m-codigo" inputmode="numeric" maxlength="14" value="${esc(p.codigo || '')}"></div></div>
+      <div class="campo"><span class="suave chico">La etiqueta trae los valores</span>
+        <div class="segmentado" id="m-base" role="group" aria-label="Valores de la etiqueta">
+          <button type="button" data-v="100" aria-pressed="true">por 100 g</button><button type="button" data-v="porcion" aria-pressed="false">por porción</button></div></div>
+      <div class="campo"><label for="m-porcion">Porción (g)</label><input id="m-porcion" type="number" inputmode="decimal" min="0" max="2000" value="${p.porcionG ?? ''}"></div>
+      <div class="fila">
+        <div class="campo" style="flex:1"><label for="m-p">Proteína</label><input id="m-p" type="number" inputmode="decimal" min="0" step="0.1" value="${v('p')}"></div>
+        <div class="campo" style="flex:1"><label for="m-c">Carbs</label><input id="m-c" type="number" inputmode="decimal" min="0" step="0.1" value="${v('c')}"></div>
+        <div class="campo" style="flex:1"><label for="m-gr">Grasa</label><input id="m-gr" type="number" inputmode="decimal" min="0" step="0.1" value="${v('g')}"></div></div>
+      <div class="campo"><label for="m-kcal">Calorías (vacío = calcular con los macros)</label><input id="m-kcal" type="number" inputmode="decimal" min="0" value="${v('kcal')}"></div>
+      <button class="boton primario bloque" type="submit">Guardar</button>
+      <button class="boton bloque" type="button" data-cerrar style="margin-top:10px">Cancelar</button>
+    </form>`, (d, cerrar) => {
+    d.querySelectorAll('#m-base button').forEach((b) => b.addEventListener('click', () =>
+      d.querySelectorAll('#m-base button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))));
+    d.querySelector('#m-form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const n = (id) => { const x = d.querySelector('#' + id).value; return x === '' ? null : Number(x); };
+      const nombre = d.querySelector('#m-nombre').value.trim();
+      const codigo = d.querySelector('#m-codigo').value.replace(/\D/g, '');
+      const porcionG = n('m-porcion');
+      const pp = n('m-p'), cc = n('m-c'), gg = n('m-gr');
+      if (!nombre) { toast('Escribe el nombre.', 'error'); return; }
+      if (codigo && !codigoValido(codigo)) { toast('El código de barras no es válido.', 'error'); return; }
+      if ([pp, cc, gg].some((x) => x === null || x < 0)) { toast('Escribe proteína, carbohidratos y grasa (0 si no tiene).', 'error'); return; }
+      const porPorcion = d.querySelector('#m-base [aria-pressed=true]').dataset.v === 'porcion';
+      if (porPorcion && !(porcionG > 0)) { toast('Escribe cuántos gramos tiene la porción.', 'error'); return; }
+      const f = porPorcion ? 100 / porcionG : 1;
+      const kcal = n('m-kcal') ?? kcalDeMacros({ p: pp, c: cc, g: gg });
+      const por100g = { kcal: Math.round(kcal * f * 10) / 10, p: Math.round(pp * f * 10) / 10, c: Math.round(cc * f * 10) / 10, g: Math.round(gg * f * 10) / 10 };
+      if (por100g.p + por100g.c + por100g.g > 100.5 || por100g.kcal > 900) { toast('Los valores por 100 g no cuadran (más de 100 g de macros o 900 kcal). Revisa la porción.', 'error'); return; }
+      const docId = p.docId || nuevoId(12);
+      const a = { nombre, marca: d.querySelector('#m-marca').value.trim(), codigo: codigo || undefined, por100g,
+        ...(porcionG > 0 ? { porcionG, porcionNombre: '1 porción' } : {}), fuente: p.fuente === 'off' ? 'off' : 'propio' };
+      guardarAlimento(ctx.usuario.uid, docId, a);
+      cerrar();
+      toast('Alimento guardado');
+      alGuardar?.({ ...a, tipo: 'propio', id: 'a-' + docId, docId });
+    });
+  });
+}
+
+/* ---------- Mis alimentos y recetas ---------- */
+export async function pantallaAlimentos(main, ctx) {
+  const uid = ctx.usuario.uid;
+  const [propios, recetas] = await Promise.all([misAlimentos(uid), misRecetas(uid)]);
+  main.innerHTML = `
+    <section class="tarjeta vidrio">
+      <div class="fila entre"><h2 style="margin:0">Recetas</h2><a class="boton chico" href="#/receta/nueva">+ Receta</a></div>
+      <ul class="lista">${recetas.map((r) => `<li><a class="elegir" href="#/receta/${esc(r.docId)}"><span>${esc(r.nombre)}</span>
+        <span class="suave chico">${r.porciones} porciones · ${r0(r.por100g.kcal * r.porcionG / 100)} kcal por porción</span></a></li>`).join('') || '<li class="suave">Aún no tienes recetas.</li>'}</ul>
+    </section>
+    <section class="tarjeta vidrio">
+      <div class="fila entre"><h2 style="margin:0">Mis alimentos</h2><button class="boton chico" id="nuevo">+ Alimento</button></div>
+      <ul class="lista">${propios.map((a, i) => `<li><button class="resultado" data-i="${i}" style="border:0">
+        <span><b>${esc(a.nombre)}</b> <span class="suave chico">${esc(a.marca || '')}</span><br><span class="fuente">${esc(etiquetaFuente(a))} · ${r0(a.por100g.kcal)} kcal/100 g${a.codigo ? ' · ' + esc(a.codigo) : ''}</span></span><span>›</span></button></li>`).join('') || '<li class="suave">Aún no creas alimentos.</li>'}</ul>
+    </section>`;
+  main.querySelector('#nuevo').addEventListener('click', () => modalAlimento(ctx, null, () => { olvidarMemoria(); recargar(); }));
+  main.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
+    const a = propios[b.dataset.i];
+    const { d, cerrar } = abrirModal(`<h2>${esc(a.nombre)}</h2>
+      <button class="boton bloque" id="m-editar">Editar</button>
+      <button class="boton peligro bloque" id="m-borrar" style="margin-top:10px">Borrar</button>
+      <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`);
+    d.querySelector('#m-editar').addEventListener('click', () => { cerrar(); modalAlimento(ctx, a, () => recargar()); });
+    d.querySelector('#m-borrar').addEventListener('click', () => {
+      if (!confirm('¿Borrar este alimento? Lo que ya registraste no cambia.')) return;
+      borrarAlimento(uid, a.docId); cerrar(); recargar();
+    });
+  }));
+}
+
+/* ---------- Receta ---------- */
+export async function pantallaReceta(main, ctx) {
+  const uid = ctx.usuario.uid;
+  const id = ctx.params[0];
+  const recetas = await misRecetas(uid);
+  const previa = recetas.find((r) => r.docId === id);
+  const r = previa ? structuredClone(previa) : { nombre: '', porciones: 1, ingredientes: [], pesoFinal: null };
+  if (previa && previa.pesoG !== previa.ingredientes.reduce((s, i) => s + i.gramos, 0)) r.pesoFinal = previa.pesoG;
+  const pintar = () => {
+    const calc = calcularReceta(r.ingredientes, { porciones: r.porciones, pesoFinalG: r.pesoFinal });
+    main.innerHTML = `
+      <section class="tarjeta vidrio">
+        <div class="campo"><label for="nombre">Nombre</label><input id="nombre" maxlength="60" value="${esc(r.nombre)}"></div>
+        <div class="fila"><div class="campo" style="flex:1"><label for="porciones">Porciones</label><input id="porciones" type="number" inputmode="numeric" min="1" max="50" value="${r.porciones}"></div>
+          <div class="campo" style="flex:1"><label for="peso-final">Peso cocido (g, opcional)</label><input id="peso-final" type="number" inputmode="decimal" min="1" value="${r.pesoFinal ?? ''}"></div></div>
+      </section>
+      <section class="tarjeta vidrio">
+        <h2>Ingredientes</h2>
+        ${r.ingredientes.map((i, n) => `<div class="item-comida"><span class="nombre"><b>${esc(i.nombre)}</b><span class="suave chico">${r0(i.gramos)} g · ${r0(macrosDe(i.por100g, i.gramos).kcal)} kcal</span></span>
+          <button class="boton chico peligro" data-quitar="${n}" aria-label="Quitar ${esc(i.nombre)}">✕</button></div>`).join('') || '<p class="suave">Agrega los ingredientes crudos con sus gramos.</p>'}
+        <button class="boton bloque" id="agregar" style="margin-top:10px">+ Ingrediente</button>
+      </section>
+      <section class="tarjeta vidrio">
+        <h2>Por porción (${r0(calc.porcionG)} g)</h2>
+        <p class="macros-linea"><span><b>${r0(calc.porPorcion.kcal)}</b> kcal</span><span>P <b>${r1(calc.porPorcion.p)}</b></span><span>C <b>${r1(calc.porPorcion.c)}</b></span><span>G <b>${r1(calc.porPorcion.g)}</b></span></p>
+        <p class="suave chico">Total: ${r0(calc.total.kcal)} kcal en ${r0(calc.pesoG)} g.</p>
+      </section>
+      <button class="boton primario bloque" id="guardar">Guardar receta</button>
+      ${previa ? '<button class="boton peligro bloque" id="borrar" style="margin-top:10px">Borrar receta</button>' : ''}`;
+    const leer = () => {
+      r.nombre = main.querySelector('#nombre').value;
+      r.porciones = Math.max(1, Math.min(50, Math.round(Number(main.querySelector('#porciones').value) || 1)));
+      const pf = Number(main.querySelector('#peso-final').value);
+      r.pesoFinal = pf > 0 ? pf : null;
+    };
+    ['#porciones', '#peso-final'].forEach((s) => main.querySelector(s).addEventListener('change', () => { leer(); pintar(); }));
+    main.querySelectorAll('[data-quitar]').forEach((b) => b.addEventListener('click', () => { leer(); r.ingredientes.splice(Number(b.dataset.quitar), 1); pintar(); }));
+    main.querySelector('#agregar').addEventListener('click', () => { leer(); elegirIngrediente(ctx, (a, gramos) => {
+      r.ingredientes.push({ ref: a.id, nombre: a.nombre.slice(0, 60), gramos, por100g: a.por100g });
+      pintar();
+    }); });
+    main.querySelector('#guardar').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => {
+      leer();
+      if (!r.nombre.trim()) throw new Error('Escribe el nombre de la receta.');
+      if (!r.ingredientes.length) throw new Error('Agrega al menos un ingrediente.');
+      const c = calcularReceta(r.ingredientes, { porciones: r.porciones, pesoFinalG: r.pesoFinal });
+      guardarReceta(uid, previa?.docId || nuevoId(12), {
+        nombre: r.nombre.trim().slice(0, 60), ingredientes: r.ingredientes, porciones: r.porciones,
+        pesoG: Math.round(c.pesoG * 10) / 10, por100g: c.por100g, porcionG: c.porcionG
+      });
+      toast('Receta guardada');
+      location.hash = '#/alimentos';
+    }));
+    main.querySelector('#borrar')?.addEventListener('click', () => {
+      if (!confirm('¿Borrar la receta? Lo que ya registraste no cambia.')) return;
+      borrarReceta(uid, previa.docId);
+      location.hash = '#/alimentos';
+    });
+  };
+  pintar();
+}
+
+async function elegirIngrediente(ctx, alElegir) {
+  const { base, propios } = await todos(ctx.usuario.uid);
+  const lista = [...propios, ...base];
+  const { d, cerrar } = abrirModal(`<h2>Ingrediente</h2>
+    <input id="m-buscar" type="search" placeholder="Buscar" aria-label="Buscar ingrediente" autocomplete="off">
+    <div id="m-res" style="margin-top:8px"></div>
+    <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`);
+  const res = d.querySelector('#m-res');
+  d.querySelector('#m-buscar').addEventListener('input', (ev) => {
+    const r = buscarAlimentos(lista, ev.target.value, 25);
+    res.innerHTML = r.map((a, i) => `<button class="resultado" data-i="${i}"><span><b>${esc(a.nombre)}</b><br><span class="fuente">${esc(etiquetaFuente(a))} · ${r0(a.por100g.kcal)} kcal/100 g</span></span></button>`).join('');
+    res.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
+      cerrar();
+      modalCantidad(ctx, r[b.dataset.i], (g) => alElegir(r[b.dataset.i], g));
+    }));
+  });
+  d.querySelector('#m-buscar').focus();
 }
 

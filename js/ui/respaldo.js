@@ -1,0 +1,102 @@
+// Respaldo: descargar JSON (completo, restaurable) y CSV (para hojas de cálculo); restaurar con vista previa.
+import { esc, toast, conCarga } from '../util.js';
+import { fechaLocal } from '../fechas.js';
+import { actualizarPerfil } from '../datos.js';
+import { crearRespaldo, prepararRestauracion, restaurar } from '../datos-progreso.js';
+import { leerRespaldo, tablasCSV } from '../respaldo.js';
+import { olvidarMemoria } from '../datos-comida.js';
+import { abrirModal } from './modal.js';
+
+const NOMBRES = { entrenos: 'Entrenamientos', rutinas: 'Rutinas', ejercicios: 'Ejercicios', dias: 'Días', alimentos: 'Alimentos propios',
+  recetas: 'Recetas', favoritos: 'Favoritos y recientes', metas: 'Metas', reportes: 'Reportes' };
+
+/**
+ * Guarda archivos: en iPhone abre UNA hoja de Compartir con todos (Guardar en Archivos), porque iOS
+ * solo permite compartir una vez por toque; si no se puede compartir, los descarga.
+ */
+async function guardarArchivos(lista) {
+  const archivos = lista.map(([nombre, texto, tipo]) => new File([texto], nombre, { type: tipo }));
+  if (navigator.canShare?.({ files: archivos })) {
+    try { await navigator.share({ files: archivos }); return true; } catch (e) {
+      if (e.name === 'AbortError') return false;
+      // Preparar el archivo tardó y iOS ya no cuenta el toque original: se pide uno nuevo.
+      if (e.name === 'NotAllowedError') return compartirConToque(archivos);
+    }
+  }
+  for (const archivo of archivos) {
+    const url = URL.createObjectURL(archivo);
+    const a = Object.assign(document.createElement('a'), { href: url, download: archivo.name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  return true;
+}
+
+function compartirConToque(archivos) {
+  return new Promise((listo) => {
+    abrirModal(`<h2>Archivo listo</h2><p class="suave chico">${archivos.map((f) => esc(f.name)).join('<br>')}</p>
+      <button class="boton primario bloque" id="m-compartir">Guardar o compartir</button>
+      <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
+      d.querySelector('[data-cerrar]').addEventListener('click', () => listo(false));
+      d.querySelector('#m-compartir').addEventListener('click', async () => {
+        try { await navigator.share({ files: archivos }); cerrar(); listo(true); } catch { cerrar(); listo(false); }
+      });
+    });
+  });
+}
+
+export function pantallaRespaldo(main, ctx) {
+  const uid = ctx.usuario.uid;
+  const ultimo = ctx.perfil.ultimoRespaldo;
+  main.innerHTML = `
+    <section class="tarjeta vidrio pila">
+      <h2>Descargar respaldo</h2>
+      <p class="suave chico">${ultimo ? `Último respaldo: ${esc(new Date(ultimo).toLocaleString('es-MX'))}.` : 'Aún no has hecho un respaldo.'} Tus datos viven en Firestore y en la caché del teléfono; el respaldo es una copia tuya, por si acaso.</p>
+      <button class="boton primario bloque" id="json">Respaldo completo (JSON)</button>
+      <button class="boton bloque" id="csv">Tablas para Excel/Numbers (CSV)</button>
+      <p class="suave chico">En iPhone se abre <b>Compartir</b>: elige "Guardar en Archivos" (por ejemplo en iCloud Drive).</p>
+    </section>
+    <section class="tarjeta vidrio pila">
+      <h2>Restaurar</h2>
+      <p class="suave chico">Elige un archivo JSON de Macros. Primero verás qué se va a recuperar; nada se duplica porque cada dato conserva su identificador.</p>
+      <input id="archivo" type="file" accept="application/json,.json" aria-label="Archivo de respaldo">
+      <div id="vista"></div>
+    </section>`;
+
+  main.querySelector('#json').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => {
+    const r = await crearRespaldo(uid);
+    const ok = await guardarArchivos([[`macros-respaldo-${fechaLocal()}.json`, JSON.stringify(r), 'application/json']]);
+    if (ok) { ctx.perfil.ultimoRespaldo = Date.now(); actualizarPerfil(uid, { ultimoRespaldo: ctx.perfil.ultimoRespaldo }); toast('Respaldo listo'); }
+  }));
+  main.querySelector('#csv').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => {
+    const r = await crearRespaldo(uid);
+    const t = tablasCSV(r.colecciones);
+    // BOM: Excel abre bien los acentos.
+    await guardarArchivos(Object.entries(t).map(([nombre, texto]) => [`macros-${nombre}-${fechaLocal()}.csv`, '\ufeff' + texto, 'text/csv']));
+  }));
+  main.querySelector('#archivo').addEventListener('change', async (ev) => {
+    const vista = main.querySelector('#vista');
+    const f = ev.target.files[0];
+    if (!f) return;
+    let respaldo, plan;
+    try {
+      respaldo = leerRespaldo(await f.text());
+      plan = await prepararRestauracion(uid, respaldo);
+    } catch (e) { vista.innerHTML = `<p class="error-texto">${esc(e.message)}</p>`; return; }
+    const filas = Object.entries(plan.colecciones).filter(([, p]) => p.nuevos.length + p.cambian.length + p.iguales.length);
+    vista.innerHTML = `
+      <p>Respaldo del <b>${esc(new Date(respaldo.exportado).toLocaleString('es-MX'))}</b>.</p>
+      <table class="tabla"><thead><tr><th>Datos</th><th class="num">Se recuperan</th><th class="num">Se reemplazan</th><th class="num">Iguales</th></tr></thead><tbody>
+      ${filas.map(([n, p]) => `<tr><td>${esc(NOMBRES[n] || n)}</td><td class="num">${p.nuevos.length}</td><td class="num">${p.cambian.length}</td><td class="num">${p.iguales.length}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="suave chico">"Se reemplazan": existen con otro contenido y volverán a como estaban en el respaldo. Los datos que no estén en el respaldo no se tocan. También se restaura tu configuración (metas, unidades, objetivos).</p>
+      ${plan.ignoradas.length ? `<p class="suave chico">Se ignoran: ${esc(plan.ignoradas.join(', '))}.</p>` : ''}
+      <button class="boton primario bloque" id="restaurar" ${plan.total.nuevos + plan.total.cambian ? '' : 'disabled'}>${plan.total.nuevos + plan.total.cambian ? `Restaurar ${plan.total.nuevos + plan.total.cambian} documentos` : 'No hay nada que restaurar'}</button>`;
+    vista.querySelector('#restaurar').addEventListener('click', (e2) => conCarga(e2.currentTarget, async () => {
+      const n = await restaurar(uid, respaldo, plan, ctx.perfil);
+      olvidarMemoria();
+      vista.innerHTML = `<p class="ok-texto">Listo: ${n} documentos restaurados.</p>`;
+      toast('Respaldo restaurado');
+    }));
+  });
+}

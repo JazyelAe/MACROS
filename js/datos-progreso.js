@@ -1,0 +1,156 @@
+// Peso, metas, reportes y respaldo en Firestore.
+import {
+  doc, getDoc, getDocs, setDoc, deleteDoc, collection, writeBatch, serverTimestamp, Timestamp, updateDoc
+} from './vendor/firebase.js';
+import { db } from './servicios.js';
+import { escribir, refPerfil, actualizarPerfil, SUBCOLECCIONES } from './datos.js';
+import { escribirDia, leerDias, leerSeguro } from './datos-dias.js';
+import { fechaLocal, sumarDias } from './fechas.js';
+import { tendencia } from './nutricion.js';
+import { periodosFaltantes, rangoPeriodo, agregarDias, combinar } from './reportes.js';
+import { armarRespaldo, aJSON, revivir, planRestaurar, datosParaRestaurar } from './respaldo.js';
+
+const col = (uid, n) => collection(db, 'users', uid, n);
+const ref = (uid, n, id) => doc(db, 'users', uid, n, id);
+
+/* ---------- Peso y composición ---------- */
+export function registrarPeso(uid, perfil, fecha, kg, grasaPct) {
+  const peso = { kg, ts: Date.now(), ...(grasaPct > 0 ? { grasaPct } : {}) };
+  escribirDia(uid, fecha, { peso });
+  if (!perfil.ultimoPeso || fecha >= perfil.ultimoPeso.fecha) {
+    perfil.ultimoPeso = { kg, fecha, ...(grasaPct > 0 ? { grasaPct } : {}) };
+    actualizarPerfil(uid, { ultimoPeso: perfil.ultimoPeso });
+  }
+}
+
+/** Pesajes de los últimos `dias` días con su tendencia. */
+export async function pesajes(uid, dias = 90) {
+  const hoy = fechaLocal();
+  const lista = (await leerDias(uid, sumarDias(hoy, -dias), hoy)).filter((d) => d.peso?.kg > 0)
+    .map((d) => ({ fecha: d.fecha, kg: d.peso.kg, grasaPct: d.peso.grasaPct ?? null }));
+  return tendencia(lista);
+}
+
+/* ---------- Metas ---------- */
+export async function listarMetas(uid) {
+  const s = await getDocs(col(uid, 'metas'));
+  return s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.creada || 0) - (b.creada || 0));
+}
+const CAMPOS_META = ['tipo', 'nombre', 'estado', 'fechaIni', 'fechaFin', 'inicio', 'objetivo', 'ejercicioId', 'medida', 'niveles', 'nivel', 'cuenta', 'siguienteId', 'revisada', 'creada'];
+export function guardarMeta(uid, id, m) {
+  const datos = { modificado: serverTimestamp() };
+  for (const k of CAMPOS_META) if (m[k] !== undefined && m[k] !== null) datos[k] = m[k];
+  return escribir(setDoc(ref(uid, 'metas', id), datos));
+}
+export const cambiarMeta = (uid, id, cambios) => escribir(updateDoc(ref(uid, 'metas', id), { ...cambios, modificado: serverTimestamp() }));
+export const borrarMeta = (uid, id) => escribir(deleteDoc(ref(uid, 'metas', id)));
+
+/* ---------- Reportes ---------- */
+const fechaDeTs = (ts) => (ts?.toDate ? fechaLocal(ts.toDate()) : null);
+
+/**
+ * Al abrir la app: genera los periodos cerrados que falten y recalcula los "sucios".
+ * IDs deterministas (S-2026-W51…): repetir no duplica. Devuelve cuántos generó.
+ */
+export async function generarReportes(uid, perfil) {
+  const hoy = fechaLocal();
+  const r = perfil.reportes || {};
+  const desde = r.desde || fechaDeTs(perfil.creado) || hoy;
+  const faltan = periodosFaltantes(desde, hoy, { S: r.ultimaS, M: r.ultimaM, A: r.ultimaA });
+  const sucios = (r.sucios || []).filter((id) => !faltan[id[0]].includes(id));
+  const porTipo = { S: [...faltan.S, ...sucios.filter((x) => x[0] === 'S')], M: [...faltan.M, ...sucios.filter((x) => x[0] === 'M')], A: [...faltan.A, ...sucios.filter((x) => x[0] === 'A')] };
+  const total = porTipo.S.length + porTipo.M.length + porTipo.A.length;
+  if (!total) return 0;
+  const metas = { macros: perfil.metasMacro || null };
+  const escrituras = [];
+  // Semanas y meses: una sola consulta de días para todo el rango.
+  const sm = [...porTipo.S, ...porTipo.M];
+  const datosMes = {};
+  if (sm.length) {
+    const rangos = sm.map(rangoPeriodo);
+    const dias = await leerDias(uid, rangos.reduce((a, x) => (x.inicio < a ? x.inicio : a), '9999'), rangos.reduce((a, x) => (x.fin > a ? x.fin : a), '0000'));
+    for (const id of sm) {
+      const rango = rangoPeriodo(id);
+      const datos = agregarDias(dias, rango, metas);
+      if (id[0] === 'M') datosMes[id] = datos;
+      escrituras.push([id, rango, datos]);
+    }
+  }
+  // Años: combinan sus 12 meses (los recién calculados o los ya guardados).
+  for (const id of porTipo.A) {
+    const anio = id.slice(2);
+    const meses = [];
+    for (let m = 1; m <= 12; m++) {
+      const mid = `M-${anio}-${String(m).padStart(2, '0')}`;
+      if (datosMes[mid]) meses.push(datosMes[mid]);
+      else { const guardado = await leerSeguro(ref(uid, 'reportes', mid)); if (guardado) meses.push(guardado.datos); }
+    }
+    escrituras.push([id, rangoPeriodo(id), combinar(meses)]);
+  }
+  for (let i = 0; i < escrituras.length; i += 400) {
+    const b = writeBatch(db);
+    for (const [id, rango, datos] of escrituras.slice(i, i + 400)) {
+      b.set(ref(uid, 'reportes', id), { periodo: id, rango, datos, calculado: Date.now(), version: 1, modificado: serverTimestamp() });
+    }
+    escribir(b.commit());
+  }
+  const ult = (lista, previo) => (lista.length ? lista.reduce((a, x) => (!a || x > a ? x : a), previo || null) : previo || null);
+  perfil.reportes = {
+    desde, ultimaS: ult(faltan.S, r.ultimaS), ultimaM: ult(faltan.M, r.ultimaM), ultimaA: ult(faltan.A, r.ultimaA), sucios: []
+  };
+  for (const k of ['ultimaS', 'ultimaM', 'ultimaA']) if (!perfil.reportes[k]) delete perfil.reportes[k];
+  actualizarPerfil(uid, { reportes: perfil.reportes });
+  return total;
+}
+
+export async function leerReporte(uid, id) {
+  return leerSeguro(ref(uid, 'reportes', id));
+}
+
+/** Lista de reportes de un tipo, del más reciente al más antiguo, paginada en memoria (20). */
+export async function listarReportes(uid) {
+  const s = await getDocs(col(uid, 'reportes'));
+  return s.docs.map((d) => d.data()).sort((a, b) => b.rango.fin.localeCompare(a.rango.fin) || a.periodo.localeCompare(b.periodo));
+}
+
+/* ---------- Respaldo ---------- */
+export async function leerTodo(uid) {
+  const perfil = (await getDoc(refPerfil(uid))).data();
+  const colecciones = {};
+  for (const n of SUBCOLECCIONES) {
+    const s = await getDocs(col(uid, n));
+    colecciones[n] = Object.fromEntries(s.docs.map((d) => [d.id, d.data()]));
+  }
+  return { perfil, colecciones };
+}
+
+export async function crearRespaldo(uid) {
+  const { perfil, colecciones } = await leerTodo(uid);
+  return armarRespaldo(perfil, colecciones);
+}
+
+export async function prepararRestauracion(uid, respaldo) {
+  const { colecciones } = await leerTodo(uid);
+  return planRestaurar(respaldo, aJSON(colecciones), SUBCOLECCIONES);
+}
+
+// Campos del perfil que se restauran (la identidad, la zona y las fechas del servidor no).
+const PERFIL_RESTAURABLE = ['nombre', 'estaturaCm', 'unidades', 'entreno', 'metasMacro', 'agua', 'sueno', 'ultimoPeso', 'reportes', 'adaptativo'];
+
+/** Escribe los documentos nuevos y los que cambian (mismos IDs: nada se duplica). */
+export async function restaurar(uid, respaldo, plan, perfilActual) {
+  const aTs = (ms) => Timestamp.fromMillis(ms);
+  const pendientes = [];
+  for (const [n, p] of Object.entries(plan.colecciones)) {
+    for (const id of [...p.nuevos, ...p.cambian]) pendientes.push([n, id, revivir(datosParaRestaurar(respaldo.colecciones[n][id]), aTs)]);
+  }
+  for (let i = 0; i < pendientes.length; i += 400) {
+    const b = writeBatch(db);
+    for (const [n, id, datos] of pendientes.slice(i, i + 400)) b.set(ref(uid, n, id), { ...datos, modificado: serverTimestamp() });
+    escribir(b.commit());
+  }
+  const cambios = {};
+  for (const k of PERFIL_RESTAURABLE) if (respaldo.perfil?.[k] !== undefined) cambios[k] = revivir(respaldo.perfil[k], aTs);
+  if (Object.keys(cambios).length) { Object.assign(perfilActual, cambios); actualizarPerfil(uid, cambios); }
+  return pendientes.length;
+}

@@ -112,9 +112,9 @@ export async function terminar(uid, perfil) {
     catalogo[ej.ejercicioId] = actualizado;
     guardarEjercicio(uid, ej.ejercicioId, actualizado);
   }
-  const { porGrupo, ...resumenDia } = r;
+  r.records = recordsNuevos.reduce((n, x) => n + x.nuevos.length, 0);
   actualizarEntreno(uid, id, { estado: 'terminado', fin, resumen: r });
-  sumarAlDia(uid, sesion.fecha, id, resumenDia);
+  sumarAlDia(uid, sesion.fecha, id, r);   // el día guarda el resumen completo: los reportes solo leen días
   await limpiar(uid);
   return { id, resumen: r, recordsNuevos };
 }

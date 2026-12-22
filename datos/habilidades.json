@@ -1,0 +1,33 @@
+{
+  "nota": "Plantillas de ejemplo para metas de habilidad. Se copian a la meta y ahí se pueden editar.",
+  "plantillas": [
+    { "id": "dominadas", "nombre": "Dominadas", "niveles": [
+      { "nombre": "Colgarse", "criterio": "3 × 30 s colgado con agarre firme", "sesiones": 2 },
+      { "nombre": "Escápulas", "criterio": "3 × 10 retracciones escapulares colgado", "sesiones": 2 },
+      { "nombre": "Negativas", "criterio": "3 × 5 bajadas controladas de 5 s", "sesiones": 2 },
+      { "nombre": "Con ayuda", "criterio": "3 × 8 con banda o máquina", "sesiones": 2 },
+      { "nombre": "Primera dominada", "criterio": "1 repetición completa sin ayuda", "sesiones": 2 },
+      { "nombre": "Series", "criterio": "3 × 5 dominadas limpias", "sesiones": 2 }
+    ] },
+    { "id": "lagartijas", "nombre": "Lagartijas", "niveles": [
+      { "nombre": "Inclinadas", "criterio": "3 × 12 con manos en banca", "sesiones": 2 },
+      { "nombre": "Rodillas", "criterio": "3 × 12 apoyando rodillas", "sesiones": 2 },
+      { "nombre": "Completas", "criterio": "3 × 8 limpias", "sesiones": 2 },
+      { "nombre": "Volumen", "criterio": "3 × 20 limpias", "sesiones": 2 },
+      { "nombre": "Diamante", "criterio": "3 × 10 con manos juntas", "sesiones": 2 }
+    ] },
+    { "id": "sentadilla-una-pierna", "nombre": "Sentadilla a una pierna", "niveles": [
+      { "nombre": "Zancada", "criterio": "3 × 10 por pierna", "sesiones": 2 },
+      { "nombre": "Búlgara", "criterio": "3 × 10 por pierna con pie atrás en banca", "sesiones": 2 },
+      { "nombre": "A caja", "criterio": "3 × 6 por pierna sentándose en caja alta", "sesiones": 2 },
+      { "nombre": "Completa asistida", "criterio": "3 × 5 por pierna sosteniéndote", "sesiones": 2 },
+      { "nombre": "Completa", "criterio": "3 × 3 por pierna sin ayuda", "sesiones": 2 }
+    ] },
+    { "id": "plancha", "nombre": "Plancha", "niveles": [
+      { "nombre": "30 s", "criterio": "3 × 30 s con cuerpo recto", "sesiones": 2 },
+      { "nombre": "60 s", "criterio": "3 × 60 s", "sesiones": 2 },
+      { "nombre": "Lateral", "criterio": "3 × 45 s por lado", "sesiones": 2 },
+      { "nombre": "RKC", "criterio": "3 × 20 s apretando todo el cuerpo al máximo", "sesiones": 2 }
+    ] }
+  ]
+}

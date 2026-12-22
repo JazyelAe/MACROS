@@ -12,11 +12,13 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 |---|---|---|
 | 1 | Base, instalación, cuenta, invitaciones, perfil, sin conexión, actualización | ✅ |
 | 2 | Entrenamiento (rutinas, heavy duty, descanso, historial, récords, calculadora). Importar de Hevy: pendiente de un CSV real | ✅ |
-| 3 | Macros: búsqueda en 167 alimentos USDA, comidas por hora, recientes, favoritos, repetir comida, recetas, alimentos propios, código de barras (cámara + escrito, Open Food Facts), metas P/C/G, peso y % de grasa con tendencia, revisión adaptativa semanal | ✅ |
-| 4 | Agua (meta por peso o fija, extra al entrenar, vasos de un toque con deshacer, ritmo, racha) y sueño (me voy a dormir/desperté, siestas, calidad, edición, promedio, deuda de 14 días, regularidad) | ✅ |
-| 5 | Metas | pendiente |
-| 6 | Reportes y respaldo | pendiente |
-| 7 | Pulido | pendiente |
+| 3 | Macros: buscador (160 alimentos USDA en español), alimentos propios, recetas, escáner de código de barras, recientes/favoritos, repetir comida, ajuste adaptativo semanal | ✅ |
+| 4 | Agua (meta por peso, botones de vaso, deshacer, racha) y sueño (dormir/desperté, siestas, deuda, regularidad) | ✅ |
+| 5 | Metas (peso, % grasa, fuerza, frecuencia, volumen, cardio, habilidades), hitos, fases encadenadas, revisión semanal | ✅ |
+| 6 | Reportes semanales/mensuales/anuales con comparación y gráfica, PDF, respaldo JSON/CSV y restauración | ✅ |
+| 7 | Pulido, documentación y pruebas de extremo a extremo de todas las fases | ✅ |
+
+Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), avisos push, paleta INAOE definitiva, comparación agrupada y exportar imagen.
 
 ## Uso: entrenamiento
 1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
@@ -27,29 +29,26 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 
 Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que el aviso de fin de descanso no suena (al volver verás el tiempo real). Una PWA no lee Apple Salud.
 
-## Uso: comida
-1. **Comida → Configura tus metas**: proteína, carbohidratos y grasa en gramos. La meta de kcal es **P×4 + C×4 + G×9** (o un valor fijo, si lo eliges). Escribe también el ritmo que buscas en kg por semana (+ subir, − bajar, 0 mantener).
-2. **+ Agregar alimento**: busca (sin importar acentos), elige y escribe los gramos o toca una porción. Se agrega a la comida en curso (la que empezó hace ≤ 90 min) o crea una nueva con la hora actual.
-   - Los **recientes** tienen un botón **+ N g** que agrega la misma cantidad de la última vez en un toque. La ★ marca favoritos.
-3. **Escanear código**: apunta la cámara al código de barras o escríbelo. Si ya lo guardaste, aparece al instante; si no, se busca en Open Food Facts y queda guardado en **Mis alimentos** (la próxima vez funciona sin red). Si no existe o no hay red, se abre la captura manual con el código ya escrito (puedes capturar "por porción" y la app lo convierte a 100 g).
-4. **Repetir comida**: elige el día y toca **Copiar**. Las comidas se editan con **···** (nombre, hora, mover al día anterior o eliminar) y cada alimento tocándolo.
-5. **Recetas**: ingredientes, porciones y, si quieres, el peso ya cocinado. Se agregan por porción como cualquier alimento.
-6. **Peso**: escríbelo (y el % de grasa de tu báscula) en la pestaña Comida. **Peso y tendencia** muestra la media suavizada: úsala en lugar del dato de un día.
-7. **Revisión semanal**: con al menos 14 días de historial y, en cada una de las dos últimas semanas, ≥ 5 días con comida y ≥ 4 pesajes, la app estima tu gasto y **propone** un cambio de máximo ±150 kcal (nunca menos de 1,500 kcal; el ritmo se limita a subir ≤ 0.5 % o bajar ≤ 1 % del peso por semana). Solo se aplica si tocas **Aplicar**; mueve los carbohidratos y deja igual la proteína y la grasa.
+## Uso: comida y macros
+1. **Perfil → Objetivos diarios**: proteína, carbohidratos y grasa. Las calorías son P×4 + C×4 + G×9 (o un valor fijo). Ahí mismo: meta de agua y horas de sueño.
+2. **Comida → + Comida**: busca (“tortilla”, “pollo”…), toca el alimento, elige gramos o la porción y **Agregar**. Sigue agregando a la misma comida; **Listo** al terminar.
+3. **Recientes** recuerda la última cantidad: + Comida → alimento → Agregar (3 toques). Marca ☆ para Favoritos.
+4. **Escanear código**: apunta la cámara a la etiqueta. Si el producto no está en tus alimentos se busca en Open Food Facts y se guarda como tuyo; si no existe, lo capturas una vez (por 100 g o por porción). Sin cámara puedes escribir el código.
+5. **Mis alimentos y recetas**: crea recetas con ingredientes crudos, porciones y (opcional) el peso cocido.
+6. **Repetir comida** copia una comida de otro día. Toca una comida para cambiar hora, moverla al día anterior o borrarla; toca un alimento para cambiar gramos o quitarlo.
+7. **Ajuste adaptativo**: con 14 días de registros (comida ≥5 días/semana, peso ≥4 días/semana) y una meta de peso activa, Hoy te propone una vez por semana subir o bajar calorías (máximo ±150, nunca bajo 1,500). Tú decides.
 
-Datos: los 167 alimentos base vienen de **USDA FoodData Central** (SR Legacy, dominio público) con su ID `fdc`; se generan con `tools/alimentos-usda.py` y viven en `datos/alimentos.json` (funcionan sin conexión, no requieren API key). Las kcal de cada alimento son las de USDA o de la etiqueta, así que pueden no coincidir exactamente con P×4 + C×4 + G×9 (la fibra y el alcohol cambian la cuenta). Los productos escaneados vienen de [Open Food Facts](https://world.openfoodfacts.org) (base abierta; revisa que los valores coincidan con tu etiqueta). El lector de códigos es [ZXing](https://github.com/zxing-js/library) (Apache-2.0), incluido en `js/vendor/zxing.js`; no depende de `BarcodeDetector`.
+## Uso: agua, sueño, peso y metas
+- **Agua** (Hoy): un toque por vaso; *Deshacer* durante 5 s. La meta es ml por kg de tu último peso + extra los días con entrenamiento (o una meta fija). Historial y racha en *Historial*.
+- **Sueño** (Hoy): *Me voy a dormir* y al levantarte *Desperté* (aunque la app se haya cerrado). La noche cuenta para el día en que despiertas. En *Historial* agregas o corriges noches y siestas, y ves deuda de 14 días y regularidad. Los días sin registro no cuentan como 0.
+- **Peso** (Hoy o Progreso): opcionalmente % de grasa de tu báscula. Se usa la tendencia, no el pesaje suelto.
+- **Metas** (Progreso → Metas): elige tipo, inicio, objetivo y fechas; la app calcula hitos semanales y avisa si el ritmo es arriesgado. *+ Fase siguiente* encadena otra meta que empieza cuando termina la actual. Las habilidades usan plantillas editables por niveles. Cada semana Hoy te muestra la revisión de las metas atrasadas o adelantadas con opciones (mover fecha, replanear, ±100 kcal) o *Ninguna*.
 
-## Uso: agua y sueño
-1. **Agua** (tarjeta en Hoy): toca un vaso y se suma al instante; durante 5 s aparece **Deshacer**. La meta es **35 ml por kg** de tu último peso (o una cantidad fija) más un extra los días con entrenamiento. "Te faltan X para ir al día" compara con lo que llevarías a esa hora dentro de tu horario activo. La **racha** cuenta días seguidos con la meta cumplida (hoy no la rompe mientras el día siga abierto).
-2. **Sueño** (tarjeta en Hoy): **Me voy a dormir** al acostarte y **Desperté** al levantarte; si iOS cierra la app en la noche, al abrirla sigue contando (se guarda en el teléfono y en tu cuenta). La noche cuenta para el día en que despiertas. Después puedes calificarla del 1 al 5 (opcional). **Siesta** funciona igual y se suma al día.
-3. **Sueño → Registro**: toca un día para registrar o corregir la noche a mano (y restar el rato despierto). Si te despertaste y volviste a dormir con los botones, los tramos se suman sin contar el rato despierto.
-4. Cifras: **promedio de 7 días**, **deuda de sueño** de 14 días (los días recientes pesan más) y **regularidad** (cuánto varían tus horas de dormir y despertar). Los días sin registro no cuentan como 0: cada cifra dice cuántos días tienen datos.
-5. **Ajustes de agua y sueño**: ml por kg o meta fija, extra por entrenar, nombre y ml de los 3 vasos, horario activo y horas que necesitas dormir.
-
-La app no lee Apple Salud ni el reloj: una app web no tiene acceso a esos datos, así que el sueño se registra con los botones o a mano.
+## Uso: reportes
+Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana (lunes a domingo), un mes o un año; si corriges un día pasado, ese periodo se recalcula. Cada reporte compara contra el periodo anterior y trae una gráfica de los últimos 8. **Exportar PDF** abre la hoja de impresión de iOS: pellizca la vista previa hacia afuera y comparte/guarda el PDF.
 
 ## Instalar en el iPhone
-1. Abre `https://<tu-usuario>.github.io/macros/` en **Safari**.
+1. Abre `https://jazyelae.github.io/MACROS/` en **Safari**.
 2. Toca **Compartir** → **Agregar a inicio** → **Agregar**.
 3. Abre **Macros** desde el ícono y **entonces** crea tu cuenta o inicia sesión.
    Safari y la app instalada no comparten sesión ni datos: si inicias sesión en Safari, tendrás que hacerlo otra vez en la app.
@@ -72,16 +71,16 @@ Necesitas: cuenta de Google, cuenta de GitHub, [Git para Windows](https://git-sc
 2. Clónalo y entra a la carpeta:
    ```powershell
    cd $HOME\Documents
-   git clone https://github.com/<tu-usuario>/macros.git
-   cd macros
+   git clone https://github.com/JazyelAe/MACROS.git
+   cd MACROS
    ```
 3. Cuando el código esté en `main`: GitHub → **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
-   La URL será `https://<tu-usuario>.github.io/macros/` (tarda 1–2 minutos).
+   La URL será `https://jazyelae.github.io/MACROS/` (tarda 1–2 minutos).
 
 ### 2. Proyecto de Firebase (nuevo, separado de otras apps)
 1. Entra a <https://console.firebase.google.com> → **Agregar proyecto** → nombre `macros` (o el que quieras). Google Analytics: **no** es necesario. Queda en plan **Spark** (gratis, sin tarjeta).
 2. **Authentication → Comenzar → Método de acceso → Correo electrónico/contraseña → Habilitar → Guardar.**
-3. **Authentication → Configuración → Dominios autorizados → Agregar dominio →** `<tu-usuario>.github.io`.
+3. **Authentication → Configuración → Dominios autorizados → Agregar dominio →** `jazyelae.github.io`.
 4. **Firestore Database → Crear base de datos →** modo **producción**, ubicación `nam5 (us-central)` (no se puede cambiar después).
 5. **Configuración del proyecto (⚙) → Tus apps → Web (`</>`) →** apodo `macros` → Registrar. Copia los valores `apiKey`, `authDomain`, `projectId` y `appId` en `js/config.js`:
    ```powershell
@@ -130,7 +129,7 @@ git push
 ```powershell
 npm install
 npm test               # pruebas de lógica y del backend (simulador de Apps Script)
-npm run test:reglas    # reglas de Firestore en el emulador (requiere Java 11 o más nuevo)
+npm run test:reglas    # reglas de Firestore en el emulador (requiere Java 11+)
 ```
 Probar la app contra los emuladores (sin tocar tu proyecto real):
 ```powershell
@@ -144,13 +143,35 @@ Pruebas de extremo a extremo (Chromium tamaño iPhone, con conexión y sin conex
 npx playwright install chromium   # solo la primera vez
 node pruebas/e2e/fase1.mjs docs/capturas
 node pruebas/e2e/fase2.mjs docs/capturas
-node pruebas/e2e/fase3.mjs docs/capturas   # simula la cámara con un video y Open Food Facts
+node pruebas/e2e/fase3.mjs docs/capturas   # macros (Open Food Facts simulado solo en la prueba)
 node pruebas/e2e/fase4.mjs docs/capturas   # agua y sueño
+node pruebas/e2e/fase5.mjs docs/capturas   # metas y ajuste adaptativo
+node pruebas/e2e/fase6.mjs docs/capturas   # reportes y respaldo
 node pruebas/e2e/actualizacion.mjs
 ```
-- `js/vendor/firebase.js` (SDK de Firebase) y `js/vendor/zxing.js` (lector de códigos) están empaquetados: sin CDN, funcionan sin conexión. Para actualizarlos: `npm run vendor`.
-- `datos/alimentos.json` se regenera con `npm run alimentos -- <carpeta del CSV de SR Legacy> datos/alimentos.json` (instrucciones en `tools/alimentos-usda.py`).
+- `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
+- `js/vendor/zxing.js` es el lector de códigos de barras ZXing (Apache-2.0), se carga solo al abrir el escáner: `npm run vendor:zxing`.
+- `datos/alimentos.json` se genera desde el CSV *SR Legacy* de USDA FoodData Central (dominio público) con `node tools/alimentos-usda.mjs <carpeta-del-csv>`; la lista curada en español está en `tools/alimentos-lista.mjs`.
 - **Cada vez que cambies un archivo de la app, sube `VERSION` en `sw.js`.** La app mostrará "Nueva versión disponible" (nunca durante un entrenamiento).
 
 ## Respaldo
-La exportación JSON/CSV y la restauración llegan en la fase 6. Mientras tanto tus datos viven en Firestore y en la caché del teléfono.
+Perfil → **Respaldo** (Hoy te lo recuerda si pasa más de una semana):
+- **Respaldo completo (JSON)**: todo (perfil, entrenos, rutinas, días, alimentos, recetas, metas, reportes). En el iPhone se abre *Compartir* → **Guardar en Archivos** (por ejemplo, iCloud Drive).
+- **Tablas (CSV)**: diario, comidas y series, para Excel o Numbers (con acentos correctos).
+- **Restaurar**: elige el JSON; primero ves cuántos datos se recuperan, se reemplazan o ya son iguales. No duplica (cada dato conserva su identificador) y no borra lo que no esté en el respaldo. Sirve también para pasar tus datos a otra cuenta.
+
+## Lista de prueba en el iPhone real
+Lo que no se puede probar en un navegador de computadora:
+1. Instalar desde Safari (Compartir → Agregar a inicio) y abrir desde el ícono: sin barra de Safari, iconos y color correctos.
+2. **Escáner**: Comida → + Comida → Escanear código. Debe pedir permiso de cámara una vez; apunta a un código EAN de un producto: suena un pitido y abre la cantidad. Prueba también un producto que no exista (te pide capturarlo).
+3. **Modo avión**: abre la app, registra agua, una comida desde Recientes y una serie; quita el modo avión y verifica que el indicador pase de "pendientes" a "Al día".
+4. **Descanso con pantalla bloqueada**: no suena (limitación de iOS); al desbloquear el tiempo es el real.
+5. **Sueño**: toca *Me voy a dormir*, cierra la app (deslizar hacia arriba) y al día siguiente *Desperté*.
+6. **Respaldo**: descarga el JSON, guárdalo en Archivos y restáuralo: la vista previa debe decir "Iguales".
+7. **PDF**: abre un reporte → Exportar PDF → en la vista previa, pellizca hacia afuera → Compartir → Guardar en Archivos.
+8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento).
+
+## Créditos de datos
+- Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
+- Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
+- Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).
