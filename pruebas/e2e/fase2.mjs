@@ -20,7 +20,7 @@ const navegador = await chromium.launch();
 const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
 let p = await contexto.newPage();
 const errores = [];
-const vigilar = (pg) => { pg.on('pageerror', (e) => errores.push(e.message)); pg.on('dialog', (d) => d.accept()); };
+const vigilar = (pg) => { pg.on('pageerror', (e) => errores.push(e.message)); pg.on('dialog', (d) => { errores.push('Alerta del sistema: ' + d.message()); d.dismiss(); }); };
 vigilar(p);
 // Las celdas de peso y reps están siempre a la vista: se escribe directo en la fila.
 const celda = (fila, campo) => fila.locator(`[data-campo=${campo}]`);
@@ -162,6 +162,7 @@ try {
 
   // --- Terminar ---
   await p.getByRole('button', { name: 'Terminar', exact: true }).click();
+  await p.locator('dialog.confirma [data-si]').click();
   await p.getByText('¡Entrenamiento guardado!').waitFor({ timeout: 15000 });
   await p.getByText('Al día').waitFor({ timeout: 20000 });
   await foto('14-resumen');
@@ -191,7 +192,7 @@ try {
   await press2.locator('.sugerencia').click();
   await p.waitForTimeout(200);
   ok('Aplicar la sugerencia recalcula la plantilla', (await valores(press2)).join(',') === '40,67.5,102.5,87.5', (await valores(press2)).join(','));
-  await p.getByRole('button', { name: 'Descartar entrenamiento' }).click();
+  await p.getByRole('button', { name: 'Descartar entrenamiento' }).click(); await p.locator('dialog.confirma [data-si]').click();
   await p.getByRole('heading', { name: 'Rutinas' }).waitFor();
   ok('Descartar borra la sesión y vuelve a Entreno', true);
 

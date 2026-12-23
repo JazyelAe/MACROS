@@ -11,7 +11,7 @@ import { sugerencia } from '../fuerza.js';
 import { quitarCampo } from '../datos-entreno.js';
 import { mantenerPantalla } from '../pwa.js';
 import { desbloquearAudio, pitido } from '../sonido.js';
-import { abrirModal } from './modal.js';
+import { abrirModal, confirmar } from './modal.js';
 import { elegirEjercicio } from './rutinas.js';
 import { miniatura, verEjercicio } from './ilustracion.js';
 import { nuevoId } from '../ids.js';
@@ -289,7 +289,7 @@ function conectar(main, ctx) {
         if (rutas) await cambiar(uid, rutas, { inmediato: true });
       }
       if (op === 'reemplazar') {
-        if (Object.values(ej.series).some((x) => x.hecha) && !confirm(`Ya marcaste series de ${ej.nombre}. ¿Reemplazarlo y perderlas?`)) return;
+        if (Object.values(ej.series).some((x) => x.hecha) && !await confirmar({ titulo: '¿Reemplazar ejercicio?', texto: `Se pierden las series que ya marcaste de ${ej.nombre}.`, si: 'Reemplazar', peligro: true })) return;
         elegirEjercicio(ctx, async ([nuevo]) => {
           await asegurarCatalogo(uid, ctx.perfil, true);
           reemplazarEjercicio(ctx.perfil, eid, nuevo);
@@ -298,7 +298,7 @@ function conectar(main, ctx) {
         }, { varios: false });
       }
       if (op === 'quitar') {
-        if (!confirm(`¿Quitar ${ej.nombre} de esta sesión?`)) return;
+        if (!await confirmar({ titulo: '¿Quitar ejercicio?', texto: `${ej.nombre} sale de esta sesión.`, si: 'Quitar', peligro: true })) return;
         delete s.ejercicios[eid];
         repintarLista();
         await cambiar(uid, { [`ejercicios.${eid}`]: quitarCampo() }, { inmediato: true });
@@ -325,14 +325,14 @@ function conectar(main, ctx) {
     const todas = Object.values(s.ejercicios).flatMap((e) => Object.values(e.series));
     const pendientes = todas.filter((x) => !x.hecha).length;
     if (pendientes === todas.length) { toast('Marca al menos una serie, o usa Descartar.', 'error'); return; }
-    if (pendientes && !confirm(`Quedan ${pendientes} series sin marcar. ¿Terminar de todos modos? (No se guardan.)`)) return;
+    if (pendientes && !await confirmar({ titulo: '¿Terminar entrenamiento?', texto: pendientes === 1 ? 'Queda 1 serie sin marcar. No se guardará.' : `Quedan ${pendientes} series sin marcar. No se guardarán.`, si: 'Terminar', no: 'Seguir' })) return;
     const r = await terminar(uid, ctx.perfil);
     ocultarBarraDescanso();
     sessionStorage.setItem('macros-recien-' + r.id, JSON.stringify(r.recordsNuevos));
     location.hash = '#/historial/' + r.id;
   });
   main.querySelector('#descartar').addEventListener('click', async () => {
-    if (!confirm('¿Descartar este entrenamiento? Se borra todo lo registrado en él.')) return;
+    if (!await confirmar({ titulo: '¿Descartar entrenamiento?', texto: 'Se borra todo lo registrado en él. No se puede deshacer.', si: 'Descartar', peligro: true })) return;
     await descartar(uid);
     ocultarBarraDescanso();
     location.hash = '#/entreno';

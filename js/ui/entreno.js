@@ -1,6 +1,7 @@
 // Pestaña Entreno: rutina de hoy, rutinas, historial y detalle de una sesión.
 import { htmlCarga } from './carga.js';
 import { esc, conCarga, toast, ICONOS } from '../util.js';
+import { confirmar } from './modal.js';
 import { rutinas, historial, leerEntreno, borrarEntreno, quitarDelDia, biblioteca, catalogo } from '../datos-entreno.js';
 import { activa, iniciar } from '../sesion-estado.js';
 import { ordenados, NOMBRE_TIPO, marcasDeSeries } from '../entreno.js';
@@ -118,8 +119,8 @@ async function detalle(main, ctx, id) {
       </section>`; }).join('')}
     <button class="boton peligro bloque" id="borrar">Eliminar este entrenamiento</button>
     <p class="suave chico">Eliminarlo no cambia los récords ni la "vez anterior" ya calculados.</p>`;
-  main.querySelector('#borrar').addEventListener('click', () => {
-    if (!confirm('¿Eliminar este entrenamiento?')) return;
+  main.querySelector('#borrar').addEventListener('click', async () => {
+    if (!await confirmar({ titulo: '¿Eliminar este entrenamiento?', texto: 'Sale de tu historial. No se puede deshacer.', si: 'Eliminar', peligro: true })) return;
     borrarEntreno(ctx.usuario.uid, id);
     quitarDelDia(ctx.usuario.uid, e.fecha, id);
     toast('Eliminado');

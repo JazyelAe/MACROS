@@ -1,5 +1,6 @@
 // Perfil: tu cuerpo (con "Subir estudio"), ajustes por grupos, unidades, datos, sesión y eliminación de cuenta.
 import { esc, conCarga, toast, ICONOS } from '../util.js';
+import { confirmar } from './modal.js';
 import { actualizarPerfil } from '../datos.js';
 import { quitarCampo } from '../datos-entreno.js';
 import { registrarComposicion } from '../datos-progreso.js';
@@ -116,12 +117,13 @@ export function pantallaCuenta(main, ctx) {
       <button class="boton peligro bloque" id="borrar" type="button">Eliminar mi cuenta y mis datos</button>
     </section>`;
   main.querySelector('#salir').addEventListener('click', () => salir());
-  main.querySelector('#borrar').addEventListener('click', (ev) => {
+  main.querySelector('#borrar').addEventListener('click', async (ev) => {
+    const boton = ev.currentTarget;   // después de esperar la respuesta ya no está en el evento
     const clave = main.querySelector('#clave-borrar').value;
     if (!clave) { toast('Escribe tu contraseña.', 'error'); return; }
     if (!navigator.onLine) { toast('Necesitas conexión para eliminar la cuenta.', 'error'); return; }
-    if (!confirm('¿Eliminar tu cuenta y todos tus datos? No se puede deshacer.')) return;
-    conCarga(ev.currentTarget, async () => {
+    if (!await confirmar({ titulo: '¿Eliminar tu cuenta?', texto: 'Se borran todos tus datos. No se puede deshacer.', si: 'Eliminar', peligro: true })) return;
+    conCarga(boton, async () => {
       await eliminarCuenta(clave);
       toast('Cuenta eliminada.');
     });

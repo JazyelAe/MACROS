@@ -1,6 +1,6 @@
 // Apariencia: tema automático, claro y oscuro, tamaño de letra, sin parpadeo, sin desbordes y sin conexión.
 // Requisitos: emuladores y `npm run servir`. Uso: node pruebas/e2e/apariencia.mjs <carpeta-capturas>
-import { ok, abrirNavegador, limpiarEmuladores, cuentaLista, terminar, capturar } from './comun.mjs';
+import { ok, abrirNavegador, limpiarEmuladores, cuentaLista, terminar, capturar, aceptar } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 await limpiarEmuladores();
 const { navegador, contexto, p, errores } = await abrirNavegador();
@@ -71,7 +71,7 @@ try {
     const cortado = await p.locator('.serie [data-campo=valor]').first().evaluate((i) => i.scrollWidth > i.clientWidth);
     if (cortado) malas.push('peso cortado');
     await capturar(p, carpeta, `81-serie-letra-${t}`);
-    await p.getByRole('button', { name: 'Descartar entrenamiento' }).click();
+    await p.getByRole('button', { name: 'Descartar entrenamiento' }).click(); await aceptar(p);
     await p.locator('#libre').waitFor();
     ok(`Tamaño ${t}: 19 pantallas sin desborde`, !malas.length, malas.join(', '));
     ok(`Tamaño ${t}: campos de 16 px o más (iOS no hace zoom)`, campoMin >= 16, `${campoMin}`);

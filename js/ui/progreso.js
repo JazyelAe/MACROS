@@ -8,7 +8,7 @@ import { tendencia } from '../nutricion.js';
 import { estadoMeta, TIPOS_META, UNIDAD_META } from '../metas.js';
 import { catalogo } from '../datos-entreno.js';
 import { graficaLinea } from './grafica.js';
-import { abrirModal } from './modal.js';
+import { abrirModal, confirmar } from './modal.js';
 
 const kg = (x) => (x === null || x === undefined ? '–' : `${(Math.round(x * 10) / 10).toLocaleString('es-MX')}`);
 
@@ -78,7 +78,7 @@ export function modalPeso(ctx, alGuardar, registro = null) {
       cerrar(); toast('Guardado'); alGuardar?.();
     });
     d.querySelector('#m-borrar')?.addEventListener('click', async () => {
-      if (!confirm('¿Borrar el peso y la composición de ese día?')) return;
+      if (!await confirmar({ titulo: '¿Borrar este registro?', texto: 'Se borran el peso y la composición de ese día.', si: 'Borrar', peligro: true })) return;
       cerrar();
       await borrarComposicion(ctx.usuario.uid, ctx.perfil, registro.fecha);
       toast('Borrado'); alGuardar?.();

@@ -116,14 +116,15 @@ ok('Cerrar sesión y volver a entrar (conserva la pantalla y los datos)', (await
 
 // 10) Eliminar cuenta (contraseña incorrecta primero)
 await pagina.click('a[data-ruta=perfil]');
-pagina.on('dialog', (d) => d.accept());
 await pagina.getByRole('link', { name: /Sesión y cuenta/ }).click();
 await pagina.fill('#clave-borrar', 'equivocada');
 await pagina.getByRole('button', { name: 'Eliminar mi cuenta y mis datos' }).click();
+await pagina.locator('dialog.confirma [data-si]').click();
 await pagina.getByText(/contraseña incorrecta|Correo o contraseña incorrectos/i).waitFor();
 ok('Eliminar con contraseña incorrecta se rechaza', true);
 await pagina.fill('#clave-borrar', 'clave-segura-123');
 await pagina.getByRole('button', { name: 'Eliminar mi cuenta y mis datos' }).click();
+await pagina.locator('dialog.confirma [data-si]').click();
 await pagina.getByRole('button', { name: 'Entrar' }).waitFor();
 const tras2 = await fetch(`${FS}/users/${uid}`, { headers: { Authorization: 'Bearer owner' } });
 const cuentas = await (await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-macros/accounts:query`, { method: 'POST', headers: owner, body: '{}' })).json();

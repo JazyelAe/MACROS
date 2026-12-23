@@ -1,5 +1,6 @@
 // Administración de invitaciones (solo admin). Los códigos los crea y valida Apps Script.
 import { esc, conCarga, toast } from '../util.js';
+import { confirmar } from './modal.js';
 import { backend } from '../auth.js';
 
 const fecha = (iso) => iso ? new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
@@ -31,9 +32,9 @@ export function pantallaAdmin(main, ctx) {
       lista.innerHTML = `<li class="error-texto">${esc(e.message)}</li>`;
     }
   };
-  lista.addEventListener('click', (ev) => {
+  lista.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button[data-id]');
-    if (!b || !confirm('¿Revocar esta invitación?')) return;
+    if (!b || !await confirmar({ titulo: '¿Revocar esta invitación?', texto: 'El código dejará de servir.', si: 'Revocar', peligro: true })) return;
     conCarga(b, async () => { await backend('revocarInvitacion', { id: b.dataset.id }); toast('Revocada'); cargar(); });
   });
   main.querySelector('#recargar').addEventListener('click', cargar);

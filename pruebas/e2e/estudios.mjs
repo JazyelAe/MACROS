@@ -1,7 +1,7 @@
 // Estudios (PDF, Word y foto), Tu cuerpo, gráficas, pantalla de carga y encabezado, en Chromium tamaño iPhone contra los emuladores.
 // Los estudios se generan aquí mismo con datos inventados. Uso: node pruebas/e2e/estudios.mjs <carpeta-capturas>
 import { crc32, deflateRawSync } from 'node:zlib';
-import { capturar, ok, leerFS, val, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar } from './comun.mjs';
+import { capturar, ok, leerFS, val, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar, aceptar } from './comun.mjs';
 
 const capturas = process.argv[2] || '.';
 await limpiarEmuladores();
@@ -151,7 +151,7 @@ try {
   await p.getByRole('button', { name: 'Músculo', exact: true }).click();
   ok('Gráfica de músculo con dos estudios y un registro', (await p.locator('.punto-estudio').count()) === 2 && (await p.locator('.punto-crudo').count()) === 1);
   await p.locator('[data-estudio="2026-12-02"]').click();
-  await p.locator('#m-borrar').click();
+  await p.locator('#m-borrar').click(); await aceptar(p);
   await p.waitForFunction(() => document.querySelectorAll('[data-estudio]').length === 2);
   pf = await esperaFS(`users/${uid}`, (x) => x.ultimoPeso?.kg === 70.5);
   ok('Borrar un estudio devuelve el perfil al valor anterior', pf.ultimoPeso?.kg === 70.5 && pf.ultimoPeso?.fecha === '2026-11-15' && pf.ultimoPeso?.musculoKg === 33.1, JSON.stringify(pf.ultimoPeso));

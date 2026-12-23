@@ -35,6 +35,14 @@
   --cristal-flota: rgba(44, 44, 48, 0.3);
   --cristal-flota-solido: #1f1f1f;
   --cristal-flota-filtro: blur(12px) saturate(180%) brightness(0.48);
+  /* Barra de abajo: casi transparente. El filtro acerca lo que pasa detrás al color del fondo para que los nombres se lean. */
+  --cristal-barra: rgba(90, 90, 96, 0.12);
+  --cristal-barra-filtro: blur(2px) saturate(160%) brightness(0.6);
+  --cristal-barra-borde: rgba(255, 255, 255, 0.22);
+  --cristal-barra-canto: inset 1.5px 2px 1.5px -1px rgba(255, 255, 255, 0.75), inset -1.5px -2px 1.5px -1px rgba(255, 255, 255, 0.45), inset 0 0 14px rgba(255, 255, 255, 0.1), 0 8px 26px rgba(0, 0, 0, 0.5);
+  --cristal-alerta: rgba(38, 38, 42, 0.62);
+  --rojo: #ff8585;
+  --rojo-texto: #2a0508;
   --hecho: #8debbd;
   --hecho-sobre: #053a22;
   --ok: #3ccf8e;
@@ -97,6 +105,13 @@ html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido 
   --cristal-flota: rgba(255, 255, 255, 0.38);
   --cristal-flota-solido: #fff;
   --cristal-flota-filtro: blur(12px) saturate(180%) brightness(1.08);
+  --cristal-barra: rgba(255, 255, 255, 0.06);
+  --cristal-barra-filtro: blur(2px) saturate(160%) contrast(0.62) brightness(1.24);
+  --cristal-barra-borde: rgba(0, 0, 0, 0.14);
+  --cristal-barra-canto: inset 1.5px 2px 1.5px -1px #fff, inset -1.5px -2px 1.5px -1px #fff, inset 0 0 14px rgba(255, 255, 255, 0.55), 0 8px 26px rgba(0, 0, 0, 0.16);
+  --cristal-alerta: rgba(255, 255, 255, 0.72);
+  --rojo: #b42335;
+  --rojo-texto: #fff;
   --hecho: #97e9bf;
   --hecho-sobre: #053a22;
   --ok: #0b7a4b;

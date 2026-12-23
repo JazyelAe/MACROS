@@ -3,7 +3,7 @@ import { htmlCarga } from './carga.js';
 import { esc, conCarga, toast } from '../util.js';
 import { catalogo, rutinas, guardarRutina, borrarRutina, guardarEjercicio, biblioteca, valoresPorEquipo } from '../datos-entreno.js';
 import { nuevoId } from '../ids.js';
-import { abrirModal } from './modal.js';
+import { abrirModal, confirmar } from './modal.js';
 import { miniatura, verEjercicio, EQUIPOS } from './ilustracion.js';
 
 const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -243,8 +243,8 @@ export async function pantallaRutina(main, ctx) {
       toast('Rutina guardada');
       location.hash = '#/entreno';
     }));
-    main.querySelector('#borrar')?.addEventListener('click', () => {
-      if (!confirm(`¿Eliminar la rutina ${r.nombre}? Tu historial no se borra.`)) return;
+    main.querySelector('#borrar')?.addEventListener('click', async () => {
+      if (!await confirmar({ titulo: `¿Eliminar ${r.nombre || 'la rutina'}?`, texto: 'Tu historial no se borra.', si: 'Eliminar', peligro: true })) return;
       borrarRutina(ctx.usuario.uid, existente.id);
       location.hash = '#/entreno';
     });

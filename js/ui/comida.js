@@ -9,7 +9,7 @@ import {
   agregarItem, quitarItem, editarItem, editarComida, borrarComida, copiarComida, olvidarMemoria
 } from '../datos-comida.js';
 import { macrosDe, totalesDia, progreso, nombreComida, buscarAlimentos, kcalDeMacros, receta as calcularReceta, codigoValido } from '../nutricion.js';
-import { abrirModal } from './modal.js';
+import { abrirModal, confirmar } from './modal.js';
 import { abrirEscaner } from './escaner.js';
 import { nuevoId } from '../ids.js';
 
@@ -119,8 +119,8 @@ function modalComida(ctx, fecha, cid, c) {
       copiarComida(uid, c, sumarDias(fecha, -1), { origen: { fecha, comidaId: cid } });
       cerrar(); toast('Comida movida al día anterior'); recargar();
     });
-    d.querySelector('#m-borrar').addEventListener('click', () => {
-      if (!confirm('¿Borrar esta comida y sus alimentos?')) return;
+    d.querySelector('#m-borrar').addEventListener('click', async () => {
+      if (!await confirmar({ titulo: '¿Borrar esta comida?', texto: 'También se borran sus alimentos de este día.', si: 'Borrar', peligro: true })) return;
       borrarComida(uid, fecha, cid); cerrar(); recargar();
     });
   });
@@ -410,8 +410,8 @@ export async function pantallaAlimentos(main, ctx) {
       <button class="boton peligro bloque" id="m-borrar" style="margin-top:10px">Borrar</button>
       <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`);
     d.querySelector('#m-editar').addEventListener('click', () => { cerrar(); modalAlimento(ctx, a, () => recargar()); });
-    d.querySelector('#m-borrar').addEventListener('click', () => {
-      if (!confirm('¿Borrar este alimento? Lo que ya registraste no cambia.')) return;
+    d.querySelector('#m-borrar').addEventListener('click', async () => {
+      if (!await confirmar({ titulo: '¿Borrar este alimento?', texto: 'Lo que ya registraste no cambia.', si: 'Borrar', peligro: true })) return;
       borrarAlimento(uid, a.docId); cerrar(); recargar();
     });
   }));
@@ -470,8 +470,8 @@ export async function pantallaReceta(main, ctx) {
       toast('Receta guardada');
       location.hash = '#/alimentos';
     }));
-    main.querySelector('#borrar')?.addEventListener('click', () => {
-      if (!confirm('¿Borrar la receta? Lo que ya registraste no cambia.')) return;
+    main.querySelector('#borrar')?.addEventListener('click', async () => {
+      if (!await confirmar({ titulo: '¿Borrar la receta?', texto: 'Lo que ya registraste no cambia.', si: 'Borrar', peligro: true })) return;
       borrarReceta(uid, previa.docId);
       location.hash = '#/alimentos';
     });

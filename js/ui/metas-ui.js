@@ -1,5 +1,6 @@
 // Metas: crear/editar, detalle con hitos y estado, fases encadenadas, habilidades y propuestas semanales.
 import { esc, toast, conCarga } from '../util.js';
+import { confirmar } from './modal.js';
 import { fechaLocal, sumarDias, idSemana, fechaCorta } from '../fechas.js';
 import { listarMetas, guardarMeta, cambiarMeta, borrarMeta } from '../datos-progreso.js';
 import { actualizarPerfil } from '../datos.js';
@@ -89,8 +90,8 @@ async function detalle(main, ctx, m, metas) {
   });
   main.querySelector('#cerrar-meta')?.addEventListener('click', () => { cambiarMeta(uid, m.id, { estado: 'cumplida' }); recargar(); });
   main.querySelector('#archivar')?.addEventListener('click', () => { cambiarMeta(uid, m.id, { estado: 'archivada' }); location.hash = '#/progreso'; });
-  main.querySelector('#borrar').addEventListener('click', () => {
-    if (!confirm('¿Borrar esta meta?')) return;
+  main.querySelector('#borrar').addEventListener('click', async () => {
+    if (!await confirmar({ titulo: '¿Borrar esta meta?', texto: 'No se puede deshacer. Tus registros no cambian.', si: 'Borrar', peligro: true })) return;
     borrarMeta(uid, m.id);
     location.hash = '#/progreso';
   });

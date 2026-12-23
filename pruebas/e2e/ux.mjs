@@ -1,6 +1,6 @@
 // Verificación del rediseño: selector con dibujos, tabla de series, hojas de opciones y atajos del escáner.
 // Requisitos: emuladores y `npm run servir`. Uso: node pruebas/e2e/ux.mjs <carpeta-capturas>
-import { ok, abrirNavegador, limpiarEmuladores, cuentaLista, escribirFS, leerFS, val, terminar, capturar, fechaPagina } from './comun.mjs';
+import { ok, abrirNavegador, limpiarEmuladores, cuentaLista, escribirFS, leerFS, val, terminar, capturar, fechaPagina, aceptar } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 await limpiarEmuladores();
 const { navegador, contexto, p, errores } = await abrirNavegador();
@@ -105,7 +105,7 @@ try {
   await p.locator('[data-op=subir]').click();
   ok('Mover arriba', (await p.locator('.nombre-ej').first().innerText()) === 'Dominadas');
   await dom.locator('[data-accion=menu]').click();
-  await p.locator('[data-op=reemplazar]').click();
+  await p.locator('[data-op=reemplazar]').click(); await aceptar(p);   // ya tenía series hechas
   await p.fill('dialog #buscar', 'jalon al pecho');
   await p.locator('dialog .elegir', { hasText: 'Jalón al pecho' }).click();
   await p.locator('.ejercicio', { hasText: 'Jalón al pecho' }).waitFor();
@@ -129,7 +129,7 @@ try {
   ok('Sin conexión se ven los dibujos', off === 512, String(off));
   await p.locator('dialog [data-cerrar]').first().click();
   await contexto.setOffline(false);
-  await p.getByRole('button', { name: 'Descartar entrenamiento' }).click();
+  await p.getByRole('button', { name: 'Descartar entrenamiento' }).click(); await aceptar(p);
   await p.locator('#libre').waitFor();
 
   // --- Escáner a la vista ---

@@ -155,6 +155,7 @@ node pruebas/e2e/fase6.mjs docs/capturas   # reportes y respaldo
 node pruebas/e2e/ux.mjs docs/capturas      # selector con dibujos, tabla de series y atajos del escáner
 node pruebas/e2e/escaner.mjs docs/capturas # lector con cámara simulada (video con un EAN-13)
 node pruebas/e2e/apariencia.mjs docs/capturas # tema y tamaño de letra
+node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidrio
 node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
@@ -182,6 +183,8 @@ Lo que no se puede probar en un navegador de computadora:
 9. **Código a mano**: Escanear → Escribir el código. La cámara se oculta y el campo queda arriba, con el teclado debajo.
 10. **Estudio**: Perfil → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
 11. **Carga**: cierra la app y ábrela: la barra sube, no hay línea blanca y la barra de abajo no brinca.
+12. **Vidrio**: desliza Hoy: el contenido se ve pasar detrás de la barra de abajo. Con *Reducir transparencia* activado en iOS la barra es sólida.
+13. **Preguntas**: en un entrenamiento toca Descartar: sale una tarjeta de la app, no la alerta del sistema. Cancelar o tocar fuera no borra nada.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

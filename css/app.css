@@ -27,11 +27,19 @@ body {
   background: var(--cristal-flota); border: 1px solid var(--cristal-borde); box-shadow: var(--cristal-canto), var(--sombra);
   -webkit-backdrop-filter: var(--cristal-flota-filtro); backdrop-filter: var(--cristal-flota-filtro);
 }
+.pestanas.vidrio {
+  background: var(--cristal-barra); border-color: var(--cristal-barra-borde); box-shadow: var(--cristal-barra-canto);
+  -webkit-backdrop-filter: var(--cristal-barra-filtro); backdrop-filter: var(--cristal-barra-filtro);
+}
+.modal.confirma {
+  width: min(86vw, 340px); border-radius: 28px; border: 1px solid var(--cristal-borde); box-shadow: var(--cristal-canto), var(--sombra);
+  background: var(--cristal-alerta); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .pestanas.vidrio, .descanso.vidrio, .aviso-version.vidrio, .toast { background: var(--cristal-flota-solido); }
+  .pestanas.vidrio, .descanso.vidrio, .aviso-version.vidrio, .toast, .modal.confirma { background: var(--cristal-flota-solido); }
 }
 @media (prefers-reduced-transparency: reduce) {   /* Ajustes → Accesibilidad → Reducir transparencia */
-  .pestanas.vidrio, .descanso.vidrio, .aviso-version.vidrio, .toast { background: var(--cristal-flota-solido); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .pestanas.vidrio, .descanso.vidrio, .aviso-version.vidrio, .toast, .modal.confirma { background: var(--cristal-flota-solido); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 .boton, .chip-boton, .check, .letras button, .cab-ej .boton-icono, .segmentado button[aria-pressed="true"] {
   background: var(--cristal); border: 1px solid var(--cristal-borde); box-shadow: var(--cristal-canto);
@@ -80,12 +88,6 @@ main.sin-barra { padding-top: calc(var(--seg-arriba) + 24px); }
 .pestanas a svg { width: 24px; height: 24px; }
 .pestanas a[aria-current="page"] { font-weight: 700; background: var(--cristal); border-color: var(--cristal-borde); box-shadow: var(--cristal-canto); }
 .pestanas a[aria-current="page"] svg { stroke-width: 2.6; }
-
-/* El contenido se desvanece antes de llegar a la barra de abajo. */
-body:has(.pestanas:not([hidden]))::after {
-  content: ''; position: fixed; z-index: 15; inset: auto 0 0; height: calc(var(--pie) + 112px); pointer-events: none;
-  background: linear-gradient(to top, var(--fondo) 58%, transparent);
-}
 
 /* ---------- Tarjetas y texto ---------- */
 .tarjeta { border-radius: var(--radio); padding: 16px; margin-bottom: 14px; }
@@ -190,7 +192,7 @@ press-carga svg { display: block; width: 100%; }
 .noscript { padding: 24px; }
 
 @media print {
-  .barra-superior, .pestanas, .aviso-version, .toast, body::before, body::after { display: none !important; }
+  .barra-superior, .pestanas, .aviso-version, .toast, body::before { display: none !important; }
   body { background: #fff; color: #000; }
   .vidrio { background: #fff; box-shadow: none; border-color: #ccc; }
 }
@@ -350,10 +352,18 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
   width: min(94vw, 520px); max-height: 88vh; padding: 0; border-radius: var(--radio); color: var(--texto);
   background: var(--superficie);
 }
-.modal.vidrio { background: var(--superficie); }
+.modal.vidrio:not(.confirma) { background: var(--superficie); }
 .modal::backdrop { background: var(--velo); }
 .modal-cuerpo { padding: 18px; overflow: auto; max-height: 88vh; }
 .modal h2 { margin: 0 0 12px; font-size: var(--t-l); line-height: 1.3; }
+/* Preguntas (confirmar en js/ui/modal.js) */
+.confirma::backdrop { background: rgba(0, 0, 0, 0.42); }
+.confirma .modal-cuerpo { padding: 22px 18px 18px; text-align: center; }
+.confirma h2 { margin: 0 0 6px; font-size: 1.25rem; overflow-wrap: anywhere; }
+.confirma p { margin: 0; color: var(--texto-suave); overflow-wrap: anywhere; }
+.confirma .acciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 10px; margin-top: 18px; }
+.confirma .boton { width: 100%; padding-inline: 8px; }
+.boton.rojo { background: var(--rojo); color: var(--rojo-texto); border-color: transparent; }
 .modal h3 { margin: 18px 0 8px; font-size: var(--t-s); font-weight: 600; color: var(--texto-suave); }
 
 /* ---------- Gráficas ---------- */

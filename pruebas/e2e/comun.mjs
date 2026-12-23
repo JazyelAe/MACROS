@@ -43,9 +43,12 @@ export async function abrirNavegador() {
   const p = await contexto.newPage();
   const errores = [];
   p.on('pageerror', (e) => errores.push(e.message));
-  p.on('dialog', (d) => d.accept());
+  p.on('dialog', (d) => { errores.push('Alerta del sistema: ' + d.message()); d.dismiss(); });   // la app usa las suyas
   return { navegador, contexto, p, errores };
 }
+
+/** Toca el botón de aceptar de una pregunta de la app. */
+export const aceptar = (p) => p.locator('dialog.confirma [data-si]').click();
 
 /** Registro + acceso de miembro + asistente. Devuelve el uid. */
 export async function cuentaLista(p, correo) {
