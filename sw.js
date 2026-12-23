@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v14';
+const VERSION = 'v15';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian.

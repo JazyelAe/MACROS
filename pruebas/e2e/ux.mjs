@@ -139,7 +139,7 @@ try {
   await capturar(p, carpeta, '74-hoy');
   await p.click('#escanear-hoy');
   await p.locator('#codigo-manual').waitFor();
-  ok('Hoy → Escanear abre el lector directo', await p.getByRole('heading', { name: 'Escanear código' }).isVisible());
+  ok('Hoy → Escanear sin cámara pasa directo a escribir el código', await p.getByRole('heading', { name: 'Escribir código' }).isVisible() && await p.locator('#cambiar-modo').isHidden());
   ok('La dirección ya no reabre la cámara al recargar', !(await p.evaluate(() => location.hash)).includes('escanear'));
   await p.locator('dialog [data-cerrar]').click();
   await p.click('a[data-ruta=comida]');

@@ -179,8 +179,9 @@ Lo que no se puede probar en un navegador de computadora:
 6. **Respaldo**: descarga el JSON, guárdalo en Archivos y restáuralo: la vista previa debe decir "Iguales".
 7. **PDF**: abre un reporte → Exportar PDF → en la vista previa, pellizca hacia afuera → Compartir → Guardar en Archivos.
 8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento).
-9. **Estudio**: Perfil → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
-10. **Carga**: cierra la app y ábrela: la barra sube, no hay línea blanca y la barra de abajo no brinca.
+9. **Código a mano**: Escanear → Escribir el código. La cámara se oculta y el campo queda arriba, con el teclado debajo.
+10. **Estudio**: Perfil → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
+11. **Carga**: cierra la app y ábrela: la barra sube, no hay línea blanca y la barra de abajo no brinca.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

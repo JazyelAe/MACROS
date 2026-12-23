@@ -50,8 +50,17 @@ try {
       nutriments: { 'energy-kcal_100g': 60, proteins_100g: 4, carbohydrates_100g: 5, fat_100g: 3 } } }) });
   });
   await p.locator('#escanear-hoy').click();
+  // Escribir a mano: la cámara se oculta y todo queda arriba del teclado (unos 300 px; se deja margen hasta en un iPhone SE)
+  await p.getByRole('button', { name: 'Escribir el código' }).click();
+  await p.setViewportSize({ width: 375, height: 667 });
+  await p.waitForTimeout(2500);
+  const m = await p.evaluate(() => { const c = document.querySelector('#codigo-manual'), d = document.querySelector('dialog[open]'); return { foco: document.activeElement === c, campo: Math.round(c.getBoundingClientRect().bottom), ventana: Math.round(d.getBoundingClientRect().bottom), alto: innerHeight, camara: document.querySelector('.video-escaner').getClientRects().length }; });
+  ok('Escribir el código: campo con foco, sin cámara y la ventana completa por encima del teclado', m.foco && m.camara === 0 && m.ventana <= m.alto - 340, JSON.stringify(m));
+  ok('Mientras escribes, la cámara no lee por su cuenta', consultado === '');
+  await p.screenshot({ path: `${carpeta}/76-escribir-codigo.png` });
+  await p.setViewportSize(devices['iPhone 14'].viewport);
+  await p.getByRole('button', { name: 'Usar la cámara' }).click();
   await p.locator('.video-escaner').waitFor();
-  await p.waitForTimeout(500);
   await p.screenshot({ path: `${carpeta}/75-escaner.png` });
   await p.locator('dialog[open] #m-agregar').waitFor({ timeout: 20000 });
   ok('Hoy → Escanear: la cámara lee el EAN-13 sin escribirlo', consultado.includes(CODIGO), consultado);

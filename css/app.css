@@ -413,6 +413,10 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 .macros-linea b { color: var(--texto); }
 .video-escaner { width: 100%; border-radius: var(--radio-chico); background: #000; aspect-ratio: 4 / 3; object-fit: cover; }
 .marco-escaner { position: relative; }
+.modal.escribiendo { margin-top: calc(var(--seg-arriba) + 12px); margin-bottom: auto; }
+.escribiendo .marco-escaner { display: none; }
+#form-codigo:not([hidden]) { display: flex; margin: 4px 0 14px; }
+#form-codigo input { flex: 1; min-width: 0; }
 .marco-escaner::after { content: ''; position: absolute; left: 10%; right: 10%; top: 42%; height: 16%; border: 2px solid var(--texto); border-radius: 10px; pointer-events: none; }
 
 /* ---------- Agua y sueño ---------- */
