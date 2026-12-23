@@ -1,5 +1,6 @@
 // Poses de los dibujos propios: id → [atrás, inicio, final, delante, delante2]. Ver tools/figura.mjs.
 import { cojin, caja, tubo, disco, eje, mancuerna, mancuernaP, pesaRusa, barraLarga, cable, polea, torre, rieles, banco, piso, linea, suma } from './figura.mjs';
+import { BASE, musculos } from './poses-base.mjs';
 const U = 222;                                   // altura del tobillo con el pie en el piso
 const pie = (x, x2) => ({ p: [x, U], p2: [x2 ?? x + 8, U - 3] });
 const de = (x, extra = {}) => ({ c: [x, 136], t: 0, ...pie(x), ...extra });          // de pie, de lado
@@ -15,7 +16,7 @@ const barraAlta = (x) => tubo([x - 46, 20], [x + 58, 20], 2.6);
 const planchaP = { c: [128, 187], t: 72, cab: -8, p: [44, 216], p2: [48, 215], pg: 150, rd: 1 };
 const boca = (extra = {}) => ({ c: [128, 214], t: -90, cab: 0, ...extra });
 
-export const POSES = {
+const PROPIAS = {
   /* ----- Los que ya estaban sin dibujo ----- */
   'b-bulgara-mancuernas': e({ c: [118, 142], t: 6, m: H(2, 58), p: [142, U], p2: [62, 184], pg2: 160, rd2: 1 }, { c: [112, 176], t: 14, m: H(2, 58), p: [142, U], p2: [62, 184], pg2: 160, rd2: 1 }, () => banco(46, 194, 52) + piso(), pc),
   'b-hip-thrust': e({ c: [138, 206], t: -52, cab: 22, m: [136, 188], ...pie(186) }, { c: [142, 172], t: -88, cab: 14, m: [142, 157], ...pie(186) }, (f) => banco(76, 184, 46) + piso() + disco([f.cadera[0], f.cadera[1] - 17], 21), (f) => eje([f.cadera[0], f.cadera[1] - 17])),
@@ -90,7 +91,7 @@ export const POSES = {
   'b-press-landmine': e(de(112, { t: 8, m: H(20, 12), m2: [112, 140], ...pie(96, 128) }), de(112, { t: 12, m: H(48, -30), m2: [118, 140], ...pie(96, 128) }), () => piso(), (f) => tubo([232, 224], suma(f.mano, [-2, -8]), 2.2) + disco(suma(f.mano, [6, 8]), 15)),
   'b-frontal-disco': e(de(118, { m: H(18, 54) }), de(118, { m: H(58, -4) }), () => piso(), (f) => disco(suma(f.mano, [6, 0]), 17)),
   'b-elevacion-y': e(fr({ m: [142, 146], m2: [114, 146] }), fr({ m: [178, 34], m2: [78, 34] }), () => piso(), (f) => mancuerna(f.mano, 0) + mancuerna(f.mano2, 0)),
-  'b-rotacion-externa': e(fr({ m: [122, 116], m2: [102, 134], cd: -1 }), fr({ m: [178, 112], m2: [102, 134], cd: -1 }), () => torre(36, 40) + piso(), (f) => polea([42, 112]) + cable([48, 112], f.mano) + eje(f.mano)),
+  'b-rotacion-externa': e(fr({ solo: true, m: [122, 116], m2: [102, 134], cd: -1 }), fr({ solo: true, m: [178, 112], m2: [102, 134], cd: 1 }), () => torre(36, 40) + piso(), (f) => polea([42, 112]) + cable([48, 112], f.mano) + eje(f.mano)),
   /* ----- Tríceps ----- */
   'b-patada-polea': e(de(98, { t: 48, cab: -20, c: [98, 144], m: H(-6, 30), m2: [160, 150], ...pie(96, 120) }), de(98, { t: 48, cab: -20, c: [98, 144], m: H(-56, 14), m2: [160, 150], ...pie(96, 120) }), () => torre(222, 60) + piso(), (f) => polea([214, 160]) + cable([208, 160], f.mano) + eje(f.mano)),
   'b-triceps-polea-cabeza': e(de(126, { t: 14, m: H(-20, -16), cd: 1, ...pie(104, 146) }), de(126, { t: 14, m: H(34, -48), cd: 1, ...pie(104, 146) }), () => torre(26) + piso(), (f) => polea([32, 60]) + cable([38, 60], f.mano) + eje(f.mano)),
@@ -110,7 +111,7 @@ export const POSES = {
   'b-bandera-dragon': e({ c: [122, 136], t: [-138, -120], cab: 28, m: [50, 170], cd: -1, p: [168, 62], p2: [172, 64], pg: 30 }, { c: [138, 168], t: [-100, -94], cab: 4, m: [50, 170], cd: -1, p: [224, 158], p2: [224, 154], pg: 70 }, () => banco(108, 190, 150) + piso()),
   'b-l-sit': e({ c: [106, 162], t: 4, m: [114, 164], m2: [122, 162], p: [146, 200], p2: [152, 198], pg: 110 }, { c: [106, 162], t: 0, m: [114, 164], m2: [122, 162], p: [192, 156], p2: [193, 152], pg: 50 }, () => piso(), () => tubo([98, 168], [142, 168], 2.8) + tubo([102, 170], [102, 228], 2.2) + tubo([138, 170], [138, 228], 2.2)),
   'b-rueda-abdominal': e({ c: [84, 176], t: 44, cab: -4, m: [138, 192], p: [36, 214], p2: [38, 210], pg: 190 }, { c: [106, 190], t: 82, cab: -14, m: [212, 206], p: [36, 214], p2: [38, 210], pg: 190 }, () => piso(), (f) => disco([f.mano[0] + 4, 214], 14) + eje([f.mano[0] + 4, 214])),
-  'b-toque-talones': e(boca({ c: [126, 214], t: [-88, -76], m: [122, 212], ...pie(166) }), boca({ c: [126, 214], t: [-84, -66], m: [148, 216], ...pie(166) }), () => piso()),
+  'b-toque-talones': e(boca({ c: [126, 214], t: [-88, -76], m: [126, 222], ...pie(166) }), boca({ c: [126, 214], t: [-84, -66], m: [148, 216], ...pie(166) }), () => piso()),
   /* ----- Antebrazo y agarre ----- */
   'b-curl-muneca-espalda': e(de(122, { m: [104, 140], cd: 1, brazoAtras: false }), de(122, { m: [98, 128], cd: 1 }), (f) => piso() + barra.a(f), barra.d),
   'b-granjero': e(de(116, { m: H(0, 59), p: [142, U], p2: [88, 214], pg2: 130 }), de(124, { m: H(0, 59), p: [98, 214], p2: [150, U], pg: 130, pg2: 90 }), () => piso(), (f) => mancuerna(suma(f.mano, [0, 2]))),
@@ -133,3 +134,6 @@ export const POSES = {
   'b-azote-balon': e(de(112, { m: H(12, -56) }), { c: [96, 172], t: 46, cab: -20, m: [146, 196], ...pie(114) }, () => piso(), (f, k) => disco(k ? [152, 212] : suma(f.mano, [4, -8]), 15)),
   'b-levantamiento-turco': e(boca({ c: [122, 212], m: H(0, -60), m2: [122, 224], p: [168, U], p2: [208, 218] }), { c: [112, 176], t: 0, m: H(0, -60), m2: [134, 150], p: [152, U], p2: [66, 214], pg2: 180 }, () => piso(), (f) => pesaRusa(suma(f.mano, [0, 6]), 180))
 };
+
+export const POSES = { ...BASE, ...PROPIAS };
+export { musculos };

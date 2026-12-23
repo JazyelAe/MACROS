@@ -53,7 +53,7 @@
   --error: #ff8585;
   --error-fondo: #2e1215;
   --error-borde: #a24c5a;
-  --dibujo-linea: #fff;
+  --dibujo-linea: #fff; --dibujo-musculo: #ff5a4d;
   --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
   --sombra: 0 10px 40px rgba(0, 0, 0, 0.6);
   /* Escala de texto */
@@ -122,7 +122,7 @@ html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido 
   --error: #b42335;
   --error-fondo: #ffe9eb;
   --error-borde: #cf6673;
-  --dibujo-linea: #000;
+  --dibujo-linea: #000; --dibujo-musculo: #dc2f22;
   --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
   --sombra: 0 8px 28px rgba(0, 0, 0, 0.16);
   color-scheme: light;
@@ -144,7 +144,7 @@ body::before {
     --fondo: #fff; --superficie: #fff; --superficie-2: #fff; --hundido: #fff; --elegido: #f2f2f2; --flotante: #fff;
     --borde: #ccc; --borde-control: #808080; --texto: #000; --texto-suave: #333; --acento: #000; --acento-texto: #fff;
     --pista: #e6e6e6; --rejilla: rgba(0, 0, 0, 0.1); --proteina: #000; --carbos: #5e5e5e; --grasa: #8f8f8f;
-    --ok: #0b7a4b; --ok-fondo: #e6f5ec; --aviso: #8a4b00; --error: #b42335; --dibujo-linea: #000;
+    --ok: #0b7a4b; --ok-fondo: #e6f5ec; --aviso: #8a4b00; --error: #b42335; --dibujo-linea: #000; --dibujo-musculo: #dc2f22;
     color-scheme: light;
   }
 }

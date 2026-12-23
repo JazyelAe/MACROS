@@ -34,7 +34,7 @@ test('compactarRutas quita rutas que se traslapan y manda el valor vigente', () 
   assert.deepEqual(r, { 'ejercicios.e1.series': sesion.ejercicios.e1.series, 'ejercicios.e2.series.s1': { reps: 1 }, notas: 'x' });
 });
 
-test('el catálogo solo usa músculos y equipos que aceptan las reglas, sin repetidos y con autor del dibujo', () => {
+test('el catálogo solo usa músculos y equipos que aceptan las reglas y sin repetidos', () => {
   const { grupos, ejercicios } = JSON.parse(readFileSync('datos/ejercicios.json', 'utf8'));
   const reglas = readFileSync('firestore.rules', 'utf8');
   const lista = (r) => [...reglas.match(r)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
@@ -42,7 +42,6 @@ test('el catálogo solo usa músculos y equipos que aceptan las reglas, sin repe
   for (const e of ejercicios) {
     assert.ok(deReglas.includes(e.grupo) && grupos[e.grupo] && equipos.includes(e.equipo), e.id);
     assert.ok(/^b-[a-z0-9-]+$/.test(e.id) && e.id.length <= 60 && e.nombre.length <= 60, e.id);
-    assert.ok(!(e.propio && e.ek), e.id);
   }
   for (const k of ['id', 'nombre']) assert.equal(new Set(ejercicios.map((e) => e[k].toLowerCase())).size, ejercicios.length);
 });

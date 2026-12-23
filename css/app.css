@@ -268,18 +268,19 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 .tarjeta:has(.serie.hecha):not(:has(.serie:not(.hecha))) .nombre-ej::after { content: " ✓"; color: var(--ok); font-weight: 800; }
 .agregar-serie { margin-top: 10px; min-height: 44px; }
 
-/* Dibujos de ejercicios: el archivo trae dos cuadros, uno junto al otro */
-.mini-ej { flex-shrink: 0; width: 48px; height: 48px; display: block; }
+/* Dibujos de ejercicios: a la izquierda el inicio y a la derecha el final; arriba la línea y abajo el músculo que trabaja */
+.mini-ej { position: relative; flex-shrink: 0; width: 48px; height: 48px; display: block; }
 .mini-ej.sin-dibujo { display: grid; place-items: center; color: var(--texto-suave); }
 .mini-ej.sin-dibujo svg { width: 24px; height: 24px; }
-.dibujo { display: block; width: 100%; height: 100%; background: var(--dibujo-linea); -webkit-mask-size: 200% 100%; mask-size: 200% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.dibujo { --y: 0; position: absolute; inset: 0; background: var(--dibujo-linea); -webkit-mask-size: 200% 200%; mask-size: 200% 200%; -webkit-mask-position: 0 var(--y); mask-position: 0 var(--y); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.dibujo.musculo { --y: 100%; background: var(--dibujo-musculo); }
 .dibujo.animado { animation: movimiento 2s step-end infinite; }
-@keyframes movimiento { 50% { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+@keyframes movimiento { 50% { -webkit-mask-position: 100% var(--y); mask-position: 100% var(--y); } }
 .grande-ej { width: min(100%, 300px); height: auto; aspect-ratio: 1; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) {   /* sin movimiento: las dos posiciones lado a lado */
   .dibujo.animado { animation: none; }
   .grande-ej { width: 100%; aspect-ratio: 2; }
-  .grande-ej .dibujo { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+  .grande-ej .dibujo { -webkit-mask-size: 100% 200%; mask-size: 100% 200%; }
 }
 
 .modal.hoja { margin: auto auto 0; width: min(100vw, 560px); max-width: 100vw; border-radius: 22px 22px 0 0; }

@@ -29,7 +29,7 @@ try {
     for (let i = 0; i < 12; i++) { vistas.add(pos()); await new Promise((r) => setTimeout(r, 200)); }
     return { ancho: img.naturalWidth, alto: img.naturalHeight, vistas: [...vistas] };
   });
-  ok('El dibujo carga y alterna entre dos posiciones', anim.ancho === anim.alto * 2 && anim.vistas.length === 2, JSON.stringify(anim));
+  ok('El dibujo carga y alterna entre dos posiciones', anim.ancho === 768 && anim.alto === 768 && anim.vistas.length === 2, JSON.stringify(anim));
   const rotas = await p.evaluate(async () => {
     const { ejercicios } = await (await fetch('datos/ejercicios.json')).json();
     const r = await Promise.all(ejercicios.filter((e) => e.img).map(async (e) => ((await fetch(`img/ejercicios/${e.id}.webp`)).ok ? null : e.id)));
@@ -46,7 +46,8 @@ try {
   await elegir(p, 'Dominadas').click();
   await p.locator('dialog [data-ver=b-dominadas]').click();
   await p.locator('.hoja .grande-ej').waitFor();
-  ok('La ficha muestra el movimiento en grande y da crédito al autor', (await p.locator('.hoja').innerText()).includes('CC BY-SA 4.0'));
+  const capas = await p.$$eval('.hoja .grande-ej .dibujo', (ds) => ds.map((d) => [getComputedStyle(d).backgroundColor, getComputedStyle(d).maskPosition].join(' ')));
+  ok('La ficha muestra el movimiento en grande, con la línea y el músculo en colores distintos', capas.length === 2 && capas[0] !== capas[1] && /100%$/.test(capas[1]), capas.join(' | '));
   await p.waitForTimeout(300);
   await capturar(p, carpeta, '71-ficha');
   await p.locator('.hoja [data-cerrar]').click();
@@ -121,12 +122,12 @@ try {
     `${ejs.map((e) => e.ejercicioId)} ${sr.map((x) => x.tipo)} ${sr[1]?.rir} ${ejs[1].notas}`);
 
   // --- Sin conexión: el selector y sus dibujos ---
-  await p.waitForFunction(async () => (await (await caches.open('macros-img-v1')).keys()).length === 254, null, { timeout: 30000 });
+  await p.waitForFunction(async () => (await (await caches.open('macros-img-v2')).keys()).length === 254, null, { timeout: 30000 });
   await contexto.setOffline(true);
   await p.locator('#agregar-ej').click();
   await p.locator('dialog .fila-ej').first().waitFor();
   const off = await p.evaluate(async () => { const i = new Image(); i.src = 'img/ejercicios/b-prensa-piernas.webp?x=1'; await i.decode(); return i.naturalWidth; }).catch((e) => e.message);
-  ok('Sin conexión se ven los dibujos', off === 512, String(off));
+  ok('Sin conexión se ven los dibujos', off === 768, String(off));
   await p.locator('dialog [data-cerrar]').first().click();
   await contexto.setOffline(false);
   await p.getByRole('button', { name: 'Descartar entrenamiento' }).click(); await aceptar(p);

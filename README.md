@@ -190,5 +190,5 @@ Lo que no se puede probar en un navegador de computadora:
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
 - Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
-- Dibujos de ejercicios: 152 de [Everkinetic](https://github.com/everkinetic/data), licencia CC BY-SA 4.0, con cambios, y 102 propios (`node tools/dibujos.mjs`). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
+- Dibujos de ejercicios: los 254 son propios, con el músculo que trabaja en color (`node tools/dibujos.mjs`; con `--hoja carpeta` hace hojas para revisarlos). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
 - Lector de estudios: PDF.js y Tesseract.js (Apache-2.0). Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).

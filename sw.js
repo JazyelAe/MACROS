@@ -3,11 +3,11 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v17';
+const VERSION = 'v18';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian.
-const CACHE_IMG = `${PREFIJO}img-v1`;
+const CACHE_IMG = `${PREFIJO}img-v2`;
 // Lector de estudios (PDF y fotos, unos 8 MB): se baja solo la primera vez que se usa y se conserva entre versiones.
 const CACHE_LECTOR = `${PREFIJO}lector-v1`;
 const CACHES_VIGENTES = [CACHE_APP, CACHE_IMG, CACHE_LECTOR];
@@ -44,7 +44,7 @@ async function guardarDibujos(cacheApp) {
   const faltan = ejercicios.filter((e) => e.img).map((e) => `img/ejercicios/${e.id}.webp`);
   // De ocho en ocho para no saturar la red; si uno falla, los demás siguen y ese se guarda al verlo.
   await Promise.all(Array.from({ length: 8 }, async () => {
-    for (let u = faltan.pop(); u; u = faltan.pop()) if (!(await img.match(u))) await img.add(u).catch(() => {});
+    for (let u = faltan.pop(); u; u = faltan.pop()) if (!(await img.match(u))) await img.add(new Request(u, { cache: 'reload' })).catch(() => {});
   }));
 }
 

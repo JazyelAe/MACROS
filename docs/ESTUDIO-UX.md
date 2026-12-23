@@ -56,6 +56,8 @@ Se conserva lo propio de Macros: cálculo heavy duty al cambiar el peso tope, su
 | **Everkinetic (dibujos)** | **Elegida:** licencia CC BY-SA 4.0, posición inicial y final de cada ejercicio |
 
 Los archivos van dentro de la app (cerca de 1 MB en total), así que no dependen de ningún servicio.
+**Actualización (v18):** los 254 dibujos ya son propios, de un solo estilo y con el músculo que trabaja en color. Lo que sigue describe la primera versión.
+
 **Límite:** 46 de los 56 ejercicios tienen dibujo. Faltan sentadilla búlgara, empuje de cadera, remo en máquina, elevación lateral en polea, aperturas posteriores en máquina, jalón a la cara, elevación de piernas colgado, plancha, curl de muñeca y muscle-up. Cinco dibujos muestran una variante cercana y la ficha lo dice.
 
 ## 3. Texto y espacio
