@@ -1,10 +1,10 @@
 // Peso, metas, reportes y respaldo en Firestore.
 import {
-  doc, getDoc, getDocs, setDoc, deleteDoc, collection, writeBatch, serverTimestamp, Timestamp, updateDoc
+  doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp, Timestamp, updateDoc, deleteField
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
 import { escribir, refPerfil, actualizarPerfil, SUBCOLECCIONES } from './datos.js';
-import { escribirDia, leerDias, leerSeguro } from './datos-dias.js';
+import { escribirDia, leerDias, leerSeguro, borrar } from './datos-dias.js';
 import { fechaLocal, sumarDias } from './fechas.js';
 import { tendencia } from './nutricion.js';
 import { periodosFaltantes, rangoPeriodo, agregarDias, combinar } from './reportes.js';
@@ -14,22 +14,58 @@ const col = (uid, n) => collection(db, 'users', uid, n);
 const ref = (uid, n, id) => doc(db, 'users', uid, n, id);
 
 /* ---------- Peso y composición ---------- */
-export function registrarPeso(uid, perfil, fecha, kg, grasaPct) {
-  const peso = { kg, ts: Date.now(), ...(grasaPct > 0 ? { grasaPct } : {}) };
+const FECHA_DE = { kg: 'fecha', grasaPct: 'fechaGrasa', musculoKg: 'fechaMusculo' };
+
+/**
+ * Guarda en un día los valores que se conozcan: { kg, grasaPct, musculoKg, visceral, estudio }.
+ * El perfil conserva el último valor de cada uno con su propia fecha: un estudio viejo no pisa un pesaje reciente.
+ */
+export function registrarComposicion(uid, perfil, fecha, valores) {
+  const peso = { ts: Date.now() };
+  for (const k of ['kg', 'grasaPct', 'musculoKg', 'visceral']) if (valores[k] > 0) peso[k] = valores[k];
+  if (valores.estudio) peso.estudio = true;
   escribirDia(uid, fecha, { peso });
-  if (!perfil.ultimoPeso || fecha >= perfil.ultimoPeso.fecha) {
-    perfil.ultimoPeso = { kg, fecha, ...(grasaPct > 0 ? { grasaPct } : {}) };
-    actualizarPerfil(uid, { ultimoPeso: perfil.ultimoPeso });
+  const ultimo = { ...(perfil.ultimoPeso || {}) };
+  let cambio = false;
+  for (const [k, f] of Object.entries(FECHA_DE)) {
+    if (!peso[k] || (ultimo[k] && fecha < (ultimo[f] || ultimo.fecha || ''))) continue;
+    ultimo[k] = peso[k]; ultimo[f] = fecha; cambio = true;
   }
+  if (cambio) guardarUltimo(uid, perfil, ultimo);
 }
 
-/** Pesajes de los últimos `dias` días con su tendencia. */
-export async function pesajes(uid, dias = 90) {
-  const hoy = fechaLocal();
-  const lista = (await leerDias(uid, sumarDias(hoy, -dias), hoy)).filter((d) => d.peso?.kg > 0)
-    .map((d) => ({ fecha: d.fecha, kg: d.peso.kg, grasaPct: d.peso.grasaPct ?? null }));
-  return tendencia(lista);
+function guardarUltimo(uid, perfil, ultimo) {
+  perfil.ultimoPeso = ultimo;
+  escribir(updateDoc(refPerfil(uid), { ultimoPeso: Object.keys(ultimo).length ? ultimo : deleteField(), modificado: serverTimestamp() }));
 }
+
+/** Borra el peso y la composición de un día, y recalcula los últimos valores del perfil. */
+export async function borrarComposicion(uid, perfil, fecha) {
+  escribirDia(uid, fecha, { peso: borrar() });
+  const ultimo = {};
+  const previo = perfil.ultimoPeso || {};
+  for (const [k, f] of Object.entries(FECHA_DE)) if (previo[k] && (previo[f] || previo.fecha) !== fecha) { ultimo[k] = previo[k]; ultimo[f] = previo[f] || previo.fecha; }
+  for (const r of (await composicion(uid)).filter((x) => x.fecha !== fecha)) {
+    for (const [k, f] of Object.entries(FECHA_DE)) if (r[k] && r.fecha >= (ultimo[f] || '')) { ultimo[k] = r[k]; ultimo[f] = r.fecha; }
+  }
+  guardarUltimo(uid, perfil, ultimo);
+}
+
+/** Registros de los últimos `dias` días más todos los estudios, aunque sean anteriores. Del más viejo al más nuevo. */
+export async function composicion(uid, dias = 90) {
+  const hoy = fechaLocal();
+  const [recientes, estudios] = await Promise.all([
+    leerDias(uid, sumarDias(hoy, -dias), hoy),
+    getDocs(query(col(uid, 'dias'), where('peso.estudio', '==', true))).then((s) => s.docs.map((d) => d.data()))
+  ]);
+  const porFecha = {};
+  for (const d of [...estudios, ...recientes]) if (d.peso && (d.peso.kg || d.peso.grasaPct || d.peso.musculoKg)) porFecha[d.fecha] = { fecha: d.fecha, ...d.peso };
+  return Object.values(porFecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/** Serie de un valor ('kg', 'grasaPct' o 'musculoKg') con su tendencia: [{fecha, v, tendencia, estudio}]. */
+export const serieDe = (registros, campo) => tendencia(registros.filter((r) => r[campo] > 0)
+  .map((r) => ({ fecha: r.fecha, kg: r[campo], v: r[campo], estudio: r.estudio === true })));
 
 /* ---------- Metas ---------- */
 export async function listarMetas(uid) {

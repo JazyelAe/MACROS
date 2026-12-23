@@ -14,7 +14,7 @@ try {
   r = await raiz();
   ok('Si el teléfono cambia a claro, la app cambia sola', r.modo === 'claro' && r.fondo === 'rgb(255, 255, 255)', JSON.stringify(r));
   await p.click('a[data-ruta=perfil]');
-  await p.getByRole('link', { name: 'Apariencia y tamaño de letra' }).click();
+  await p.getByRole('link', { name: /Apariencia y letra/ }).click();
   await p.locator('[data-tema=oscuro]').click();
   ok('Oscuro fijo aunque el teléfono esté en claro', (await raiz()).modo === 'oscuro');
   ok('Oscuro: fondo negro puro', (await raiz()).fondo === 'rgb(0, 0, 0)');
@@ -48,7 +48,7 @@ try {
       if (m.d > 0) malas.push(`${n} +${m.d}`);
       campoMin = Math.min(campoMin, m.c);
     };
-    for (const h of ['hoy', 'entreno', 'comida', 'agregar/2026-01-10/nueva', 'alimentos', 'objetivos', 'progreso', 'metas', 'meta/nueva', 'reportes', 'respaldo', 'agua', 'sueno', 'perfil', 'ajustes', 'ejercicios', 'historial', 'apariencia']) {
+    for (const h of ['hoy', 'entreno', 'comida', 'agregar/2026-01-10/nueva', 'alimentos', 'objetivos', 'progreso', 'metas', 'meta/nueva', 'reportes', 'respaldo', 'agua', 'sueno', 'perfil', 'unidades', 'datos', 'cuenta', 'ajustes', 'ejercicios', 'historial', 'apariencia']) {
       await p.evaluate((x) => { location.hash = '#/' + x; }, h);
       await p.waitForTimeout(350);
       await revisar(h);

@@ -96,8 +96,8 @@ export function agregarDias(dias, { inicio, fin }, metas = {}) {
       d.peso.pesajes++;
       if (!d.peso.primero) d.peso.primero = { fecha: dia.fecha, kg: dia.peso.kg };
       d.peso.ultimo = { fecha: dia.fecha, kg: dia.peso.kg };
-      if (dia.peso.grasaPct > 0) d.peso.grasa = { fecha: dia.fecha, pct: dia.peso.grasaPct };
     }
+    if (dia.peso?.grasaPct > 0) d.peso.grasa = { fecha: dia.fecha, pct: dia.peso.grasaPct };
     for (const e of Object.values(dia.entreno || {})) {
       d.entreno.sesiones++;
       d.entreno.minutos += e.minutos || 0;

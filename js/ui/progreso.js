@@ -1,7 +1,8 @@
 // Pestaña Progreso: peso y % de grasa con tendencia, metas (con su estado) y acceso a reportes.
-import { esc, toast } from '../util.js';
+import { htmlCarga } from './carga.js';
+import { esc, toast, ICONOS } from '../util.js';
 import { fechaLocal, fechaCorta, sumarDias, rangoSemana, idSemana } from '../fechas.js';
-import { pesajes, registrarPeso, listarMetas } from '../datos-progreso.js';
+import { composicion, serieDe, registrarComposicion, borrarComposicion, listarMetas } from '../datos-progreso.js';
 import { leerDias } from '../datos-dias.js';
 import { tendencia } from '../nutricion.js';
 import { estadoMeta, TIPOS_META, UNIDAD_META } from '../metas.js';
@@ -36,69 +37,117 @@ export async function contextoMetas(ctx, metas) {
   };
 }
 
-export function modalPeso(ctx, alGuardar) {
-  const ult = ctx.perfil.ultimoPeso;
-  abrirModal(`<h2>Registrar peso</h2>
-    <div class="campo"><label for="m-fecha">Día</label><input id="m-fecha" type="date" value="${fechaLocal()}" max="${fechaLocal()}"></div>
-    <div class="fila"><div class="campo" style="flex:1"><label for="m-kg">Peso (kg)</label><input id="m-kg" type="number" inputmode="decimal" step="0.1" min="20" max="400" value="${ult?.kg ?? ''}"></div>
-      <div class="campo" style="flex:1"><label for="m-grasa">% grasa (opcional)</label><input id="m-grasa" type="number" inputmode="decimal" step="0.1" min="2" max="70"></div></div>
-    <p class="suave chico">Pésate en condiciones parecidas (por ejemplo, al despertar). El % de grasa de una báscula de bioimpedancia varía mucho de un día a otro: mira su tendencia, no un día suelto.</p>
+const recargar = () => dispatchEvent(new HashChangeEvent('hashchange'));
+const MEDIDAS = {
+  kg: { nombre: 'Peso', unidad: 'kg', min: 20, max: 400 },
+  grasaPct: { nombre: 'Grasa', unidad: '%', min: 2, max: 70 },
+  musculoKg: { nombre: 'Músculo', unidad: 'kg', min: 5, max: 150 }
+};
+
+/** Lee y valida los campos [data-medida] de `raiz`. Vacío = no se registra. Lanza un error legible. */
+export function leerMedidas(raiz) {
+  const v = {};
+  raiz.querySelectorAll('[data-medida]').forEach((i) => {
+    if (i.value === '') return;
+    const m = MEDIDAS[i.dataset.medida], n = Number(i.value);
+    if (!(n >= m.min && n <= m.max)) throw new Error(`${m.nombre}: escribe un valor entre ${m.min} y ${m.max} ${m.unidad}.`);
+    v[i.dataset.medida] = Math.round(n * 10) / 10;
+  });
+  if (v.kg && v.musculoKg && v.musculoKg >= v.kg) throw new Error('El músculo no puede pesar más que tu peso total.');
+  return v;
+}
+
+/** Registrar o corregir un día. `registro` = {fecha, kg, grasaPct, musculoKg, estudio} para editarlo. */
+export function modalPeso(ctx, alGuardar, registro = null) {
+  const ult = registro || { kg: ctx.perfil.ultimoPeso?.kg };
+  const campo = (k, id, nombre) => `<div class="campo"><label for="${id}">${nombre}</label><input id="${id}" data-medida="${k}" type="number" inputmode="decimal" step="0.1" value="${ult[k] ?? ''}"></div>`;
+  abrirModal(`<h2>${registro ? `${registro.estudio ? 'Estudio' : 'Registro'} del ${esc(fechaCorta(registro.fecha))}` : 'Registrar'}</h2>
+    ${registro ? '' : `<div class="campo"><label for="m-fecha">Día</label><input id="m-fecha" type="date" value="${fechaLocal()}" max="${fechaLocal()}"></div>`}
+    <div class="medidas">${campo('kg', 'm-kg', 'Peso (kg)')}${campo('grasaPct', 'm-grasa', 'Grasa (%)')}${campo('musculoKg', 'm-musculo', 'Músculo (kg)')}</div>
+    <p class="suave chico">Llena solo lo que tengas. Pésate en condiciones parecidas y mira la tendencia, no un día suelto: el % de grasa de una báscula varía mucho.</p>
     <button class="boton primario bloque" id="m-guardar">Guardar</button>
+    ${registro ? '<button class="boton peligro bloque" id="m-borrar" style="margin-top:10px">Borrar</button>' : ''}
     <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
     d.querySelector('#m-guardar').addEventListener('click', () => {
-      const k = Number(d.querySelector('#m-kg').value), g = Number(d.querySelector('#m-grasa').value) || null;
-      const f = d.querySelector('#m-fecha').value;
-      if (!(k >= 20 && k <= 400)) { toast('Escribe un peso entre 20 y 400 kg.', 'error'); return; }
-      if (g !== null && !(g >= 2 && g <= 70)) { toast('El % de grasa debe estar entre 2 y 70.', 'error'); return; }
-      registrarPeso(ctx.usuario.uid, ctx.perfil, f, Math.round(k * 10) / 10, g ? Math.round(g * 10) / 10 : null);
-      cerrar(); toast('Peso guardado'); alGuardar?.();
+      let v;
+      try { v = leerMedidas(d); } catch (e) { toast(e.message, 'error'); return; }
+      const f = registro?.fecha || d.querySelector('#m-fecha').value;
+      if (!f || f > fechaLocal()) { toast('Revisa el día.', 'error'); return; }
+      if (!Object.keys(v).length) { toast('Escribe al menos un valor.', 'error'); return; }
+      registrarComposicion(ctx.usuario.uid, ctx.perfil, f, { ...v, estudio: registro?.estudio });
+      cerrar(); toast('Guardado'); alGuardar?.();
+    });
+    d.querySelector('#m-borrar')?.addEventListener('click', async () => {
+      if (!confirm('¿Borrar el peso y la composición de ese día?')) return;
+      cerrar();
+      await borrarComposicion(ctx.usuario.uid, ctx.perfil, registro.fecha);
+      toast('Borrado'); alGuardar?.();
     });
   });
 }
 
+let medida = 'kg';   // la última que se vio, mientras la app está abierta
+
 export async function pantallaProgreso(main, ctx) {
   const uid = ctx.usuario.uid;
-  main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
-  const [pes, metas] = await Promise.all([pesajes(uid, 90), listarMetas(uid)]);
+  main.innerHTML = htmlCarga('Cargando');
+  const [registros, metas] = await Promise.all([composicion(uid), listarMetas(uid)]);
   const activas = metas.filter((m) => m.estado === 'activa');
   const cm = await contextoMetas(ctx, activas);
-  const ultimo = pes[pes.length - 1];
-  const grasa = tendencia(pes.filter((p) => p.grasaPct > 0).map((p) => ({ fecha: p.fecha, kg: p.grasaPct })));
-  const hace7 = pes.filter((p) => p.fecha <= sumarDias(fechaLocal(), -7)).pop();
+  const estudios = registros.filter((r) => r.estudio).reverse();
   main.innerHTML = `
-    <section class="tarjeta vidrio">
-      <div class="fila entre"><h2 style="margin:0">Peso</h2><button class="boton chico primario" id="pesar">Registrar</button></div>
-      <div class="datos" style="margin-top:10px">
-        <div class="dato"><span class="suave chico">Último</span><b>${ultimo ? kg(ultimo.kg) + ' kg' : '–'}</b></div>
-        <div class="dato"><span class="suave chico">Tendencia</span><b>${ultimo ? kg(ultimo.tendencia) + ' kg' : '–'}</b></div>
-        <div class="dato"><span class="suave chico">Cambio 7 días</span><b>${ultimo && hace7 ? `${ultimo.tendencia - hace7.tendencia >= 0 ? '+' : ''}${kg(ultimo.tendencia - hace7.tendencia)} kg` : '–'}</b></div>
-        <div class="dato"><span class="suave chico">% grasa (tend.)</span><b>${grasa.length ? kg(grasa[grasa.length - 1].tendencia) + ' %' : '–'}</b></div>
-      </div>
-      <div class="grafica-caja" id="grafica-peso" style="margin-top:12px"></div>
-      ${pes.length ? `<details style="margin-top:8px"><summary class="suave chico">Ver pesajes (tabla)</summary>
-        <table class="tabla"><thead><tr><th>Día</th><th class="num">Peso</th><th class="num">Tendencia</th><th class="num">% grasa</th></tr></thead><tbody>
-        ${[...pes].reverse().slice(0, 30).map((p) => `<tr><td>${esc(fechaCorta(p.fecha))}</td><td class="num">${kg(p.kg)}</td><td class="num">${kg(p.tendencia)}</td><td class="num">${p.grasaPct ? kg(p.grasaPct) : '–'}</td></tr>`).join('')}
-        </tbody></table></details>` : ''}
+    <section class="tarjeta vidrio" id="composicion">
+      <div class="segmentado tres" role="group" aria-label="Medida">${Object.entries(MEDIDAS).map(([k, m]) => `<button type="button" data-ver="${k}" aria-pressed="${k === medida}">${m.nombre}</button>`).join('')}</div>
+      <div class="fila entre" style="margin:14px 0 6px"><div id="medida-actual"></div><button class="boton chico primario" id="pesar">Registrar</button></div>
+      <div class="grafica-caja" id="grafica-peso"></div>
+      <div id="medida-tabla"></div>
     </section>
-    <section class="tarjeta vidrio">
-      <div class="fila entre"><h2 style="margin:0">Metas</h2><a class="boton chico" href="#/meta/nueva">+ Meta</a></div>
-      <ul class="lista">${activas.map((m) => {
+    <section class="tarjeta vidrio renglones">
+      <div class="fila entre" style="padding-top:12px"><h2 style="margin:0">Metas</h2><a class="boton chico" href="#/meta/nueva">+ Meta</a></div>
+      ${activas.map((m) => {
         const a = cm.actual(m);
         const e = estadoMeta(m, a, cm.hoy);
-        return `<li><a class="elegir" href="#/meta/${esc(m.id)}"><span>${esc(m.nombre || TIPOS_META[m.tipo])}</span>
-          <span class="suave chico">${m.tipo === 'habilidad' ? `Nivel ${Math.min(m.nivel + 1, m.niveles.length)} de ${m.niveles.length}` : `${kg(a)} → ${kg(m.objetivo)} ${UNIDAD_META[m.tipo]}${['frecuencia', 'volumen', 'cardio'].includes(m.tipo) ? ' esta semana' : ''}`}</span></a>
-          <span class="estado-meta" data-estado="${esc(e.estado)}">${esc(e.estado)}</span></li>`;
-      }).join('') || '<li class="suave">Sin metas activas.</li>'}</ul>
-      ${metas.length > activas.length ? '<a class="chico" href="#/metas" style="color:var(--texto)">Ver todas (incluye pendientes y cumplidas)</a>' : ''}
+        return `<a class="renglon" href="#/meta/${esc(m.id)}"><span class="renglon-texto"><b>${esc(m.nombre || TIPOS_META[m.tipo])}</b>
+          <small>${m.tipo === 'habilidad' ? `Nivel ${Math.min(m.nivel + 1, m.niveles.length)} de ${m.niveles.length}` : ['frecuencia', 'volumen', 'cardio'].includes(m.tipo) ? `${kg(a)} de ${kg(m.objetivo)} ${UNIDAD_META[m.tipo]} esta semana` : `${kg(a)} → ${kg(m.objetivo)} ${UNIDAD_META[m.tipo]}`}</small></span>
+          <span class="estado-meta" data-estado="${esc(e.estado)}">${esc(e.estado)}</span></a>`;
+      }).join('') || '<p class="suave">Sin metas activas.</p>'}
+      ${metas.length > activas.length ? '<a class="enlace subrayado chico" href="#/metas" style="display:inline-block">Ver todas (incluye pendientes y cumplidas)</a>' : ''}
     </section>
+    ${estudios.length ? `<p class="grupo">Estudios</p><section class="tarjeta vidrio renglones" id="estudios">${estudios.map((r) => `<button class="renglon enlace-renglon" data-estudio="${esc(r.fecha)}">${ICONOS.documento}
+      <span class="renglon-texto"><b>${esc(fechaCorta(r.fecha))} ${r.fecha.slice(0, 4)}</b><small>${[r.kg && `${kg(r.kg)} kg`, r.grasaPct && `${kg(r.grasaPct)} % grasa`, r.musculoKg && `${kg(r.musculoKg)} kg músculo`, r.visceral && `visceral ${kg(r.visceral)}`].filter(Boolean).join(', ')}</small></span><span class="suave" aria-hidden="true">›</span></button>`).join('')}</section>` : ''}
+    <p class="grupo">Historiales</p>
     <nav class="tarjeta vidrio menu">
-      <a href="#/reportes">Reportes semanales, mensuales y anuales <span>›</span></a>
-      <a href="#/sueno">Sueño <span>›</span></a>
+      <a href="#/reportes">Reportes <span>semana, mes, año ›</span></a>
+      <a href="#/historial">Entrenamientos <span>›</span></a>
       <a href="#/agua">Agua <span>›</span></a>
-      <button id="cardio">Registrar cardio <span>›</span></button>
+      <a href="#/sueno">Sueño <span>›</span></a>
+      <button id="cardio">Cardio <span>+ Registrar</span></button>
     </nav>`;
-  graficaLinea(main.querySelector('#grafica-peso'), pes.map((p) => ({ etiqueta: fechaCorta(p.fecha), y: p.kg, t: p.tendencia })), { titulo: 'Peso y tendencia de los últimos 90 días' });
-  main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, () => dispatchEvent(new HashChangeEvent('hashchange'))));
+
+  const pintar = () => {
+    const m = MEDIDAS[medida], s = serieDe(registros, medida);
+    const ultimo = s[s.length - 1];
+    const hace7 = s.filter((r) => r.fecha <= sumarDias(fechaLocal(), -7)).pop();
+    const cambio = ultimo && hace7 && hace7 !== ultimo ? ultimo.tendencia - hace7.tendencia : null;
+    main.querySelector('#medida-actual').innerHTML = ultimo
+      ? `<b class="grande">${kg(ultimo.tendencia)} ${m.unidad}</b><small class="sub">Tendencia${cambio === null ? '' : `, ${cambio >= 0 ? '+' : ''}${kg(cambio)} en 7 días`}. Último: ${kg(ultimo.v)} (${esc(fechaCorta(ultimo.fecha))})</small>`
+      : `<b>Sin registros</b><small class="sub">Regístralo aquí o sube un estudio en Perfil.</small>`;
+    graficaLinea(main.querySelector('#grafica-peso'), s.map((r) => ({ etiqueta: `${fechaCorta(r.fecha)}${r.fecha.slice(0, 4) !== fechaLocal().slice(0, 4) ? ' ' + r.fecha.slice(0, 4) : ''}`, fecha: r.fecha, y: r.v, t: r.tendencia, estudio: r.estudio })),
+      { titulo: `${m.nombre}: registros y tendencia`, unidad: m.unidad, nombrePuntos: 'Registro' });
+    main.querySelector('#medida-tabla').innerHTML = s.length ? `<details style="margin-top:8px"><summary class="suave chico">Ver registros (tabla)</summary>
+      <table class="tabla"><thead><tr><th>Día</th><th class="num">${m.nombre} (${m.unidad})</th><th class="num">Tendencia</th></tr></thead><tbody>
+      ${[...s].reverse().slice(0, 30).map((r) => `<tr><td><button class="enlace" style="padding:4px 0" data-dia="${r.fecha}">${esc(fechaCorta(r.fecha))}</button></td><td class="num">${kg(r.v)}</td><td class="num">${kg(r.tendencia)}</td></tr>`).join('')}
+      </tbody></table></details>` : '';
+    main.querySelectorAll('[data-dia]').forEach((b) => b.addEventListener('click', () => modalPeso(ctx, recargar, registros.find((r) => r.fecha === b.dataset.dia))));
+  };
+  main.querySelectorAll('[data-ver]').forEach((b) => b.addEventListener('click', () => {
+    medida = b.dataset.ver;
+    main.querySelectorAll('[data-ver]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    pintar();
+  }));
+  pintar();
+  main.querySelectorAll('[data-estudio]').forEach((b) => b.addEventListener('click', () => modalPeso(ctx, recargar, registros.find((r) => r.fecha === b.dataset.estudio))));
+  main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, recargar));
   main.querySelector('#cardio').addEventListener('click', () => modalCardio(ctx));
 }
 

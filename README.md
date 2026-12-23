@@ -45,6 +45,10 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Peso** (Hoy o Progreso): opcionalmente % de grasa de tu báscula. Se usa la tendencia, no el pesaje suelto.
 - **Metas** (Progreso → Metas): elige tipo, inicio, objetivo y fechas; la app calcula hitos semanales y avisa si el ritmo es arriesgado. *+ Fase siguiente* encadena otra meta que empieza cuando termina la actual. Las habilidades usan plantillas editables por niveles. Cada semana Hoy te muestra la revisión de las metas atrasadas o adelantadas con opciones (mover fecha, replanear, ±100 kcal) o *Ninguna*.
 
+- **Peso, grasa y músculo**: escríbelos en *Perfil → Tu cuerpo* o en *Progreso → Registrar*. Llena solo lo que tengas.
+- **Subir estudio** (*Perfil*): un PDF, un Word (.docx) o una foto. La app busca peso, % de grasa, músculo, grasa visceral y la fecha, te enseña la frase de donde salió cada valor y tú corriges antes de guardar. Se guarda **con la fecha del estudio** y sale como rombo en las gráficas de *Progreso*. El archivo se lee en el teléfono: no se envía ni se guarda. La primera vez necesita internet para bajar el lector (unos 8 MB); después funciona sin conexión. En fotos puede confundir un número: compáralos.
+- *Hoy → Sugerencias* junta el ajuste de calorías, la revisión de metas y el recordatorio de respaldo.
+
 ## Uso: reportes
 Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana (lunes a domingo), un mes o un año; si corriges un día pasado, ese periodo se recalcula. Cada reporte compara contra el periodo anterior y trae una gráfica de los últimos 8. **Exportar PDF** abre la hoja de impresión de iOS: pellizca la vista previa hacia afuera y comparte/guarda el PDF.
 
@@ -155,6 +159,7 @@ node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
 - `js/vendor/zxing.js` es el lector de códigos de barras ZXing (Apache-2.0), se carga solo al abrir el escáner: `npm run vendor:zxing`.
+- `js/vendor/lector/` son copias sin cambios de PDF.js y Tesseract.js con español (Apache-2.0, licencias en la carpeta); se descargan solo al subir el primer estudio: `npm run vendor:lector`.
 - `datos/alimentos.json` se genera desde el CSV *SR Legacy* de USDA FoodData Central (dominio público) con `node tools/alimentos-usda.mjs <carpeta-del-csv>`; la lista curada en español está en `tools/alimentos-lista.mjs`.
 - **Cada vez que cambies un archivo de la app, sube `VERSION` en `sw.js`.** La app mostrará "Nueva versión disponible" (nunca durante un entrenamiento).
 
@@ -174,9 +179,11 @@ Lo que no se puede probar en un navegador de computadora:
 6. **Respaldo**: descarga el JSON, guárdalo en Archivos y restáuralo: la vista previa debe decir "Iguales".
 7. **PDF**: abre un reporte → Exportar PDF → en la vista previa, pellizca hacia afuera → Compartir → Guardar en Archivos.
 8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento).
+9. **Estudio**: Perfil → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
+10. **Carga**: cierra la app y ábrela: la barra sube, no hay línea blanca y la barra de abajo no brinca.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
 - Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
 - Dibujos de ejercicios: [Everkinetic](https://github.com/everkinetic/data), licencia CC BY-SA 4.0, con cambios. Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
-- Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).
+- Lector de estudios: PDF.js y Tesseract.js (Apache-2.0). Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).

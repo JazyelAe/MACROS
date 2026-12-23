@@ -33,8 +33,8 @@ try {
   ok('Calcula kcal = P×4 + C×4 + G×9', (await p.locator('#kcal-suma').innerText()).includes('2,140'), await p.locator('#kcal-suma').innerText());
   await p.getByRole('button', { name: 'Guardar objetivos' }).click();
   await p.getByText('Objetivos guardados').waitFor();
-  await p.waitForTimeout(800);
-  const perfil = await leerFS(`users/${uid}`);
+  let perfil;
+  for (let i = 0; i < 40; i++) { perfil = await leerFS(`users/${uid}`); if (perfil.fields?.metasMacro) break; await p.waitForTimeout(150); }
   ok('Metas de macros guardadas en el perfil', val(perfil.fields?.metasMacro)?.p === 150 && val(perfil.fields?.metasMacro)?.kcalModo === 'suma');
   await foto('30-objetivos');
 
@@ -59,7 +59,7 @@ try {
   // --- Hoy: repetir la comida de ayer ---
   await p.getByRole('link', { name: 'Ir a hoy' }).click();
   await p.getByText('Aún no hay comidas hoy').waitFor();
-  await p.getByRole('button', { name: 'Repetir comida' }).click();
+  await p.getByRole('button', { name: 'Repetir una comida anterior' }).click();
   await modal().locator('#m-lista .resultado').first().click();
   await p.locator('[data-comida]').first().waitFor();
   ok('Repetir comida copia la de ayer a hoy', (await kcalComidas()) === '195' && (await p.locator('[data-comida] .item-comida').count()) === 2);
@@ -130,6 +130,7 @@ try {
   await foto('33-comida');
 
   // --- Editar cantidad y quitar un alimento ---
+  ok('La comida recién usada queda abierta', await p.locator('[data-item]', { hasText: 'Barra de avena casera' }).isVisible());
   await p.locator('[data-item]', { hasText: 'Barra de avena casera' }).click();
   await modal().locator('#m-g').fill('80');
   await modal().getByRole('button', { name: 'Guardar' }).click();
@@ -165,7 +166,7 @@ try {
   await p.locator('[data-comida]').first().waitFor();
   await contexto.setOffline(true);
   await p.evaluate(() => dispatchEvent(new Event('offline')));
-  await p.locator('[data-comida]').first().getByRole('link', { name: '+ Alimento' }).click();
+  await p.locator('[data-comida]').first().getByRole('link', { name: /Alimento a/ }).click();
   await p.locator('[data-tab=recetas]').click();
   await p.locator('#resultados .resultado', { hasText: 'Arroz con huevo' }).click();
   await modal().getByRole('button', { name: 'Agregar' }).click();

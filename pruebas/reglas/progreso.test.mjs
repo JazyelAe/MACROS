@@ -29,6 +29,9 @@ test('perfil: metas de macros, agua, sueño y reportes validados', async () => {
   await no({ sueno: { necesidadMin: 60 } });
   await ok({ ultimoPeso: { kg: 70.2, fecha: '2026-12-15' }, ultimoRespaldo: 1 });
   await no({ ultimoPeso: { kg: 5 } });
+  await ok({ ultimoPeso: { grasaPct: 18.2, fechaGrasa: '2026-12-15', musculoKg: 32.6, fechaMusculo: '2026-12-15' } });
+  await no({ ultimoPeso: { musculoKg: 300 } });
+  await no({ ultimoPeso: { kg: 70, clinica: 'x' } });
   await ok({ reportes: { desde: '2026-12-01', ultimaS: 'S-2026-W50', sucios: [] } });
   await ok({ 'reportes.sucios': arrayUnion('S-2026-W50') });
   await no({ reportes: { otro: 1 } });
@@ -50,6 +53,9 @@ test('día: comidas, agua, sueño, peso y cardio; tamaños y rangos', async () =
   await ok({ peso: { kg: 70.4, grasaPct: 15.2, ts: 1 } });
   await no({ peso: { kg: 70.4, grasaPct: 90, ts: 1 } });
   await no({ peso: { kg: 70.4, imc: 22 } });
+  await ok({ peso: { kg: 70.5, grasaPct: 18.2, musculoKg: 32.6, visceral: 6, estudio: true, ts: 1 } });
+  await no({ peso: { musculoKg: 400 } });
+  await no({ peso: { estudio: 'archivo.pdf' } });
   await ok({ cardio: { k1: { min: 25, tipo: 'Caminadora', ts: 1 } } });
   const muchas = Object.fromEntries(Array.from({ length: 31 }, (_, i) => [`c${i}`, { hora: '08:00', nombre: 'x', items: {} }]));
   await no({ comidas: muchas });

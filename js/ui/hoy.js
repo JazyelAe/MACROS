@@ -1,7 +1,7 @@
 // Pantalla Hoy: entrenamiento del día, macros, agua, sueño, peso y avisos (revisión de metas, ajuste de calorías, respaldo).
 // Cuota: el día es 1 lectura; la revisión semanal y el gasto adaptativo se calculan una vez por semana.
 import { esc, toast, ICONOS } from '../util.js';
-import { fechaLocal, fechaLarga, diaSemana, idSemana, sumarDias } from '../fechas.js';
+import { fechaLocal, fechaLarga, fechaCorta, diaSemana, idSemana, sumarDias } from '../fechas.js';
 import { rutinas } from '../datos-entreno.js';
 import { leerDia, leerDias } from '../datos-dias.js';
 import { actualizarPerfil } from '../datos.js';
@@ -13,13 +13,15 @@ import { necesitaRecordatorio } from '../respaldo.js';
 import { htmlResumenMacros } from './comida.js';
 import { htmlAgua, activarAgua, metaAguaHoy, htmlSueno, activarSueno } from './agua-sueno.js';
 import { modalPeso } from './progreso.js';
+import { abrirModal } from './modal.js';
+import { htmlCarga } from './carga.js';
 import { revisionesPendientes, htmlPropuestas, activarPropuestas, aplicarKcal } from './metas-ui.js';
 import { TIPOS_META, pasoSemanal } from '../metas.js';
 
 export async function pantallaHoy(main, ctx) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
-  if (!main.firstChild) main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
+  if (!main.firstChild) main.innerHTML = htmlCarga('Preparando tu día');
   const [lista, dia] = await Promise.all([
     activa.sesion ? [] : rutinas(uid).catch(() => []),
     leerDia(uid, hoy)
@@ -30,32 +32,31 @@ export async function pantallaHoy(main, ctx) {
   const ultimo = ctx.perfil.ultimoPeso;
   main.innerHTML = `
     <p class="saludo"><b>Hola, ${esc(ctx.perfil?.nombre || '')}</b><span class="suave">${esc(fechaLarga(hoy))}</span></p>
-    <div id="avisos"></div>
     ${tarjetaSesionActiva()}
     ${!activa.sesion ? (deHoy.length ? deHoy.map((r) => `
-      <section class="tarjeta vidrio destacada">
-        <p class="suave chico" style="margin:0">Rutina de hoy</p>
-        <h2 class="rutina-nombre" style="margin:2px 0 12px">${esc(r.nombre)} <span class="suave chico">${r.ejercicios.length} ejercicios</span></h2>
+      <section class="tarjeta vidrio">
+        <div class="fila entre" style="margin-bottom:12px"><h2 class="rutina-nombre" style="margin:0">${esc(r.nombre)}</h2><span class="suave chico">Hoy, ${r.ejercicios.length} ejercicios</span></div>
         <button class="boton primario bloque" data-empezar="${esc(r.id)}">Empezar entrenamiento</button>
       </section>`).join('') : Object.keys(dia.entreno || {}).length ? `<section class="tarjeta vidrio"><h2>Entrenamiento</h2><p class="ok-texto" style="margin:0">✓ Hoy ya entrenaste.</p></section>`
       : `<section class="tarjeta vidrio">
         <h2>${lista.length ? 'Hoy no hay rutina asignada' : 'Crea tu primera rutina'}</h2>
         <a class="boton bloque" href="#/entreno">Ir a Entreno</a></section>`) : ''}
     <section class="tarjeta vidrio" id="tarjeta-macros">
-      <div class="fila entre"><h2 style="margin:0">Macros</h2><a class="enlace-chico" href="#/comida">Ver comidas</a></div>
-      <div style="margin-top:8px">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}</div>
-      <div class="fila" style="margin-top:14px">
+      <a class="cab-enlace" href="#/comida"><b>Macros</b><span class="suave" aria-hidden="true">›</span></a>
+      ${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}
+      <div class="fila">
         <a class="boton primario" style="flex:1" href="#/agregar/${hoy}/nueva">+ Comida</a>
         <a class="boton" style="flex:1" id="escanear-hoy" href="#/agregar/${hoy}/nueva/escanear">${ICONOS.codigo} Escanear</a>
       </div>
     </section>
     <section class="tarjeta vidrio" id="tarjeta-agua"></section>
-    <section class="tarjeta vidrio" id="tarjeta-sueno"></section>
-    <section class="tarjeta vidrio">
-      <div class="fila entre"><div><h2 style="margin:0">Peso</h2>
-        <p class="suave chico" style="margin:4px 0 0">${dia.peso?.kg ? `Hoy: <b>${dia.peso.kg} kg</b>${dia.peso.grasaPct ? ` · ${dia.peso.grasaPct} %` : ''}` : ultimo ? `Último: ${ultimo.kg} kg (${esc(ultimo.fecha)})` : 'Sin pesajes aún.'}</p></div>
+    <section class="tarjeta vidrio renglones">
+      <div id="tarjeta-sueno"></div>
+      <div class="renglon"><a class="renglon-texto" href="#/progreso"><b>Peso <span class="suave" aria-hidden="true">›</span></b>
+          <small>${dia.peso?.kg ? `Hoy: ${dia.peso.kg} kg${dia.peso.grasaPct ? `, ${dia.peso.grasaPct} %` : ''}` : ultimo?.kg ? `${ultimo.kg} kg, ${esc(fechaCorta(ultimo.fecha))}` : 'Sin pesajes aún'}</small></a>
         <button class="boton chico" id="pesar">${dia.peso?.kg ? 'Corregir' : 'Registrar'}</button></div>
-    </section>`;
+    </section>
+    <div id="avisos"></div>`;
 
   main.querySelectorAll('[data-empezar]').forEach((b) => b.addEventListener('click', () => empezar(ctx, deHoy.find((r) => r.id === b.dataset.empezar))));
   main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, () => pantallaHoy(main, ctx)));
@@ -74,42 +75,55 @@ export async function pantallaHoy(main, ctx) {
   avisos(main.querySelector('#avisos'), ctx).catch((e) => console.warn('Avisos de Hoy:', e));
 }
 
-/** Tarjetas que no bloquean la pantalla: respaldo, revisión semanal de metas y ajuste adaptativo de calorías. */
+/** Sugerencias (respaldo, ajuste de calorías y revisión de metas): un renglón al final de Hoy que abre la lista. */
 async function avisos(cont, ctx) {
   const uid = ctx.usuario.uid;
-  const html = [];
-  // Cuenta nueva: el primer recordatorio llega a la semana de crearla.
-  if (necesitaRecordatorio(ctx.perfil.ultimoRespaldo || ctx.perfil.creado?.toMillis?.() || Date.now())) {
-    html.push(`<section class="tarjeta vidrio"><div class="fila entre"><div><h2 style="margin:0">Respaldo semanal</h2>
-      <p class="suave chico" style="margin:4px 0 0">${ctx.perfil.ultimoRespaldo ? 'Hace más de una semana de tu último respaldo.' : 'Aún no has descargado un respaldo.'}</p></div>
-      <a class="boton chico" href="#/respaldo">Hacerlo</a></div></section>`);
-  }
   const semana = idSemana(fechaLocal());
-  const adapt = await adaptativoSemanal(ctx, semana).catch((e) => { console.warn(e); return null; });
-  if (adapt?.propuesta && ctx.perfil.adaptativo?.decision !== semana) {
-    html.push(`<section class="tarjeta vidrio destacada" id="adaptativo"><h2>Ajuste de calorías sugerido</h2>
-      <p class="chico">${esc(adapt.explicacion)}</p>
-      <div class="fila"><button class="boton primario chico" id="adapt-si" style="flex:1">${adapt.propuesta.delta > 0 ? 'Subir' : 'Bajar'} ${Math.abs(adapt.propuesta.delta)} kcal</button>
-        <button class="boton chico" id="adapt-no" style="flex:1">Ahora no</button></div></section>`);
-  }
-  const revisiones = await revisionesPendientes(ctx).catch((e) => { console.warn(e); return []; });
-  for (const r of revisiones) {
-    html.push(`<section class="tarjeta vidrio destacada" data-revision="${esc(r.m.id)}"><h2>Revisión semanal: ${esc(r.m.nombre || TIPOS_META[r.m.tipo])}</h2>
-      <p class="suave chico">Vas <b>${esc(r.estado.estado)}</b> (esperado ${r.estado.esperado}, tendencia ${Math.round((r.estado.esperado + r.estado.diferencia) * 100) / 100}). Plan: ${pasoSemanal(r.m)} por semana.</p>
-      ${htmlPropuestas(r.props, ctx)}</section>`);
-  }
-  cont.innerHTML = html.join('');
-  for (const r of revisiones) activarPropuestas(cont.querySelector(`[data-revision="${r.m.id}"]`), ctx, r.m, r.props, () => cont.querySelector(`[data-revision="${r.m.id}"]`)?.remove());
-  cont.querySelector('#adapt-si')?.addEventListener('click', () => {
-    aplicarKcal(ctx, adapt.propuesta.delta);
-    decidir(); toast(`Nueva meta: ${metaKcal(ctx.perfil.metasMacro)} kcal`);
-  });
-  cont.querySelector('#adapt-no')?.addEventListener('click', decidir);
-  function decidir() {
-    ctx.perfil.adaptativo = { ...(ctx.perfil.adaptativo || {}), decision: semana };
-    actualizarPerfil(uid, { adaptativo: ctx.perfil.adaptativo });
-    cont.querySelector('#adaptativo')?.remove();
-  }
+  // Cuenta nueva: el primer recordatorio de respaldo llega a la semana de crearla.
+  const respaldo = necesitaRecordatorio(ctx.perfil.ultimoRespaldo || ctx.perfil.creado?.toMillis?.() || Date.now());
+  const [adapt, revisiones] = await Promise.all([
+    adaptativoSemanal(ctx, semana).catch((e) => { console.warn(e); return null; }),
+    revisionesPendientes(ctx).catch((e) => { console.warn(e); return []; })
+  ]);
+  const calorias = adapt?.propuesta && ctx.perfil.adaptativo?.decision !== semana ? adapt : null;
+  const lista = [];   // { id, tema, html }
+  if (calorias) lista.push({ id: 'adaptativo', tema: 'calorías', html: `<section id="adaptativo"><h3>Calorías</h3>
+    <p><b>${calorias.propuesta.delta > 0 ? 'Subir' : 'Bajar'} ${Math.abs(calorias.propuesta.delta)} kcal al día</b></p>
+    ${calorias.gasto ? `<p class="suave chico">Tu gasto estimado es ${calorias.gasto.toLocaleString('es-MX')} kcal.</p>` : ''}
+    <details class="chico"><summary class="suave">Ver cálculo</summary><p>${esc(calorias.explicacion)}</p></details>
+    <div class="fila"><button class="boton primario" id="adapt-si" style="flex:1">Aplicar</button><button class="boton" id="adapt-no" style="flex:1">Ahora no</button></div></section>` });
+  for (const r of revisiones) lista.push({ id: r.m.id, tema: 'metas', html: `<section data-revision="${esc(r.m.id)}"><h3>${esc(r.m.nombre || TIPOS_META[r.m.tipo])}: vas ${esc(r.estado.estado)}</h3>
+    <p class="suave chico">Esperado ${r.estado.esperado}, tendencia ${Math.round((r.estado.esperado + r.estado.diferencia) * 100) / 100}. Plan: ${pasoSemanal(r.m)} por semana.</p>
+    ${htmlPropuestas(r.props, ctx)}</section>` });
+  if (respaldo) lista.push({ id: 'respaldo', tema: 'respaldo', html: `<section><h3>Respaldo semanal</h3><div class="renglon">
+    <span>${ctx.perfil.ultimoRespaldo ? 'Hace más de una semana del último.' : 'Aún no has descargado uno.'}</span><a class="boton chico" href="#/respaldo" data-cerrar>Hacerlo</a></div></section>` });
+
+  const pintar = () => {
+    const n = lista.length;
+    const temas = [...new Set(lista.map((x) => x.tema))].join(', ');
+    cont.innerHTML = n ? `<button class="tarjeta vidrio renglon enlace-renglon" id="ver-sugerencias">${ICONOS.sugerencia}
+      <span class="renglon-texto"><b>${n === 1 ? '1 sugerencia' : `${n} sugerencias`}</b><small>${esc(temas[0].toUpperCase() + temas.slice(1))}</small></span><span class="suave" aria-hidden="true">›</span></button>` : '';
+    cont.querySelector('#ver-sugerencias')?.addEventListener('click', abrir);
+  };
+  const abrir = () => abrirModal(`<h2>Sugerencias de la semana</h2><div class="sugerencias">${lista.map((x) => x.html).join('')}</div>
+    <button class="boton bloque" data-cerrar style="margin-top:14px">Cerrar</button>`, (d, cerrar) => {
+    const resuelta = (id, nodo) => { lista.splice(lista.findIndex((x) => x.id === id), 1); nodo.remove(); pintar(); if (!lista.length) cerrar(); };
+    for (const r of revisiones) {
+      const nodo = d.querySelector(`[data-revision="${r.m.id}"]`);
+      if (nodo) activarPropuestas(nodo, ctx, r.m, r.props, () => resuelta(r.m.id, nodo));
+    }
+    const decidir = () => {
+      ctx.perfil.adaptativo = { ...(ctx.perfil.adaptativo || {}), decision: semana };
+      actualizarPerfil(uid, { adaptativo: ctx.perfil.adaptativo });
+      resuelta('adaptativo', d.querySelector('#adaptativo'));
+    };
+    d.querySelector('#adapt-si')?.addEventListener('click', () => {
+      aplicarKcal(ctx, calorias.propuesta.delta);
+      decidir(); toast(`Nueva meta: ${metaKcal(ctx.perfil.metasMacro)} kcal`);
+    });
+    d.querySelector('#adapt-no')?.addEventListener('click', decidir);
+  }, 'hoja');
+  pintar();
 }
 
 /** Gasto adaptativo: se calcula una vez por semana (lee hasta 35 días) y se guarda el resultado en el perfil. */

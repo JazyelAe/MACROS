@@ -63,7 +63,6 @@
   --seg-izq: env(safe-area-inset-left, 0px);
   --seg-der: env(safe-area-inset-right, 0px);
   --pie: max(12px, calc(var(--seg-abajo) - 10px));   /* separación de la barra inferior con el borde */
-  --alto-barra: calc(var(--seg-arriba) + 52px);
   color-scheme: dark;
 }
 html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido */
@@ -113,18 +112,14 @@ html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido 
   --sombra: 0 8px 28px rgba(0, 0, 0, 0.16);
   color-scheme: light;
 }
-/* La barra superior es negra también en claro: iOS pinta la hora y la batería en blanco sobre ella. */
-:root[data-modo="claro"] .barra-superior {
-  --texto: #fff; --texto-suave: #d0d0d0; --ok: #3ccf8e; --aviso: #ffc155; --error: #ffb0b0;
-  color: var(--texto);
-}
-/* Pantallas sin barra (entrar, invitación, asistente): franja detrás de la hora. */
-:root[data-modo="claro"] body::before {
-  content: ''; position: fixed; z-index: 9; top: 0; left: 0; right: 0; height: var(--seg-arriba); background: var(--barra);
+/* Franja detrás de la hora: negra también en claro, porque iOS pinta la hora y la batería en blanco. El contenido pasa por debajo. */
+body::before {
+  content: ''; position: fixed; z-index: 11; top: 0; left: 0; right: 0; height: var(--seg-arriba); background: var(--barra);
 }
 /* Papel: las secciones se separan con una línea y los números se escriben sobre un renglón. */
 :root[data-modo="claro"] main .tarjeta { border-width: 0 0 1px; border-radius: 0; padding: 4px 0 20px; margin-bottom: 18px; }
-:root[data-modo="claro"] main .tarjeta.menu { padding: 0; }
+:root[data-modo="claro"] main .tarjeta.menu, :root[data-modo="claro"] main .tarjeta.renglones { padding: 0; }
+:root[data-modo="claro"] main .tarjeta.enlace-renglon { padding: 8px 0; }
 :root[data-modo="claro"] .serie.actual { background: none; }
 :root[data-modo="claro"] .celda { border-width: 0 0 1.5px; border-radius: 0; }
 

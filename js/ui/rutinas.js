@@ -1,4 +1,5 @@
 // Rutinas, biblioteca de ejercicios y ejercicios propios.
+import { htmlCarga } from './carga.js';
 import { esc, conCarga, toast } from '../util.js';
 import { catalogo, rutinas, guardarRutina, borrarRutina, guardarEjercicio, biblioteca, valoresPorEquipo } from '../datos-entreno.js';
 import { nuevoId } from '../ids.js';
@@ -133,7 +134,7 @@ export async function editarEjercicio(ctx, ej, alGuardar) {
 
 /** Lista de ejercicios: biblioteca + propios. */
 export async function pantallaEjercicios(main, ctx) {
-  main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
+  main.innerHTML = htmlCarga('Cargando');
   const [cat, b] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil), biblioteca()]);
   const lista = Object.values(cat).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
   const filtro = filtros(b.grupos);
@@ -164,7 +165,7 @@ export async function pantallaEjercicios(main, ctx) {
 /** Editor de rutina: nombre, días, ejercicios con plantilla (heavy duty o libre) y superseries. */
 export async function pantallaRutina(main, ctx) {
   const id = ctx.params[0];
-  main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
+  main.innerHTML = htmlCarga('Cargando');
   const [cat, todas] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil), rutinas(ctx.usuario.uid)]);
   const existente = todas.find((r) => r.id === id);
   const r = existente ? structuredClone(existente) : { nombre: '', dias: [], ejercicios: [], orden: todas.length };

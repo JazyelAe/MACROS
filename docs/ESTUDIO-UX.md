@@ -153,3 +153,20 @@ Tras ver los renders se eligió un solo diseño en blanco, negro y gris, que sus
 - Límite: la refracción del vidrio de iOS (la imagen que se dobla en el borde) no existe en Safari para páginas web.
 
 ![Vidrio](ux/vidrio.png)
+
+## Reagrupar sin quitar
+
+Cada pantalla deja a la vista lo que se usa a diario y pone el detalle a un toque. No se eliminó ninguna función.
+
+- **Hoy:** macros en tres columnas, sueño y peso en un renglón cada uno, y los avisos en un solo renglón de sugerencias.
+- **Entreno:** la rutina de hoy en grande; las demás en renglones que se abren, con botón para empezar.
+- **Comida:** cada comida es un renglón con su total; al tocarla salen los alimentos.
+- **Progreso:** una gráfica que cambia entre peso, grasa y músculo, y todos los historiales juntos.
+- **Perfil:** tu cuerpo arriba y los ajustes en tres grupos.
+- **Encabezado:** se desliza con la página en vez de quedar fijo; las pantallas interiores llevan botón Volver.
+- **Carga:** press de banca de frente; la barra sube con el avance real (inicio, sesión, perfil, primera pantalla).
+
+![Pantallas](ux/reagrupado.png)
+
+Por comprobar en un iPhone real: el difuminado bajo la hora, la altura de la barra de abajo mientras carga y la
+velocidad del lector de fotos.

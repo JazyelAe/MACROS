@@ -3,12 +3,14 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v13';
+const VERSION = 'v14';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian.
 const CACHE_IMG = `${PREFIJO}img-v1`;
-const CACHES_VIGENTES = [CACHE_APP, CACHE_IMG];
+// Lector de estudios (PDF y fotos, unos 8 MB): se baja solo la primera vez que se usa y se conserva entre versiones.
+const CACHE_LECTOR = `${PREFIJO}lector-v1`;
+const CACHES_VIGENTES = [CACHE_APP, CACHE_IMG, CACHE_LECTOR];
 
 const APP_SHELL = [
   './',
@@ -19,7 +21,7 @@ const APP_SHELL = [
   'js/pwa.js', 'js/fechas.js', 'js/unidades.js', 'js/vendor/firebase.js',
   'js/ids.js', 'js/borrador.js', 'js/sonido.js', 'js/fuerza.js', 'js/entreno.js', 'js/datos-entreno.js', 'js/sesion-estado.js',
   'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/ui/perfil.js', 'js/ui/apariencia.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
-  'js/ui/modal.js', 'js/ui/ilustracion.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
+  'js/ui/modal.js', 'js/ui/carga.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
   'js/datos-dias.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
@@ -83,7 +85,8 @@ async function redPrimero(peticion) {
 
 // Archivos propios: de la caché de ESTA app (no de cualquier caché del origen); si faltan, de la red.
 async function cachePrimero(peticion) {
-  const cache = await caches.open(new URL(peticion.url).pathname.includes('/img/ejercicios/') ? CACHE_IMG : CACHE_APP);
+  const ruta = new URL(peticion.url).pathname;
+  const cache = await caches.open(ruta.includes('/img/ejercicios/') ? CACHE_IMG : ruta.includes('/vendor/lector/') ? CACHE_LECTOR : CACHE_APP);
   const guardada = await cache.match(peticion, { ignoreSearch: true });
   if (guardada) return guardada;
   try {

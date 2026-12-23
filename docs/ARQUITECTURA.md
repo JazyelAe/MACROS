@@ -32,6 +32,8 @@
 | `fechas.js` | Fecha local MX, semana ISO lunes–domingo, IDs de periodo. *(puro, con pruebas)* |
 | `unidades.js` | kg↔lb, redondeo por incremento, calculadora de discos. *(puro)* |
 | `fuerza.js` | 1RM Epley, plantilla heavy duty, doble progresión, récords. *(puro)* |
+| `estudio.js` | Texto de un estudio → peso, grasa, músculo, visceral y fecha, con la frase de origen y si es seguro. *(puro)* |
+| `leer-archivo.js` | PDF, .docx, foto o texto → texto, en el teléfono. Las fotos se leen dos veces a distinto tamaño; un número que no coincide queda como dudoso. |
 | `nutricion.js` | Sumas de macros, meta kcal, recetas por porción, gasto adaptativo, tendencia de peso. *(puro)* |
 | `sueno.js` | Asignación de noche al día de despertar, deuda 14 días, regularidad. *(puro)* |
 | `agua.js` | Meta diaria, ritmo, racha. *(puro)* |
@@ -55,7 +57,7 @@ users/{uid}                         perfil
   nombre, estaturaCm, sexo, necesidadSuenoMin, unidades:{barra:'kg',...}
   metasMacro:{p,c,g, kcalModo:'suma'|'fija', kcalFija}
   agua:{modo:'peso'|'fija', mlPorKg, extraEntrenoMl, fijaMl, ini:'07:00', fin:'22:00', vasos:[{id,nombre,ml}]×3}
-  sueno:{necesidadMin}, suenoAbierto:ms|null, ultimoPeso:{kg, fecha, grasaPct?}, ultimoRespaldo:ms
+  sueno:{necesidadMin}, suenoAbierto:ms|null, ultimoPeso:{kg?, fecha?, grasaPct?, fechaGrasa?, musculoKg?, fechaMusculo?}, ultimoRespaldo:ms
   descansoPorTipo:{calentamiento:60, normal:120, fallo:180, drop:0, backoff:150}
   plantillaHD:{aprox:[{pct:40,reps:8},{pct:70,reps:5}], backoffPct:-15, rango:[8,10],
                segunda:{aprox:[{pct:60,reps:6}], series:2}}   (valores de ejemplo)
@@ -68,7 +70,7 @@ users/{uid}/dias/{AAAA-MM-DD}       un documento por día (Hoy = 1 lectura)
   totales:{kcal,p,c,g}                 (se recalcula al escribir)
   agua:{tomas:{<id>:{ml, ts}}, totalMl, metaMl}
   sueno:{inicio, fin, min, calidad, siestas:{<id>:{inicio,fin,min}}}
-  peso:{kg, grasaPct, ts}
+  peso:{kg?, grasaPct?, musculoKg?, visceral?, estudio?:true, ts}   // estudio: vino de un archivo; el archivo no se guarda
   entreno:{ids:[...], volumenKg, series, minutos}   (resumen)
   modificado
 
@@ -135,6 +137,7 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 
 ## 7. Service worker y actualización
 - Caché: `macros-app-vN` (app shell, `js/vendor/firebase.js`, `js/vendor/zxing.js` y los JSON estáticos, incluida la base de alimentos). `activate` borra **solo** `macros-*` distintas de la actual.
+- `macros-lector-v1`: `js/vendor/lector/` (PDF.js y Tesseract), se llena la primera vez que se sube un estudio y se conserva entre versiones.
 - Open Food Facts no se cachea en el service worker: cada producto consultado se **guarda como alimento propio** (`fuente:'off'`) con su código, así que el segundo escaneo no usa red y funciona sin conexión.
 - En la primera instalación no se recarga la página al tomar control (`controllerchange` solo recarga si ya había una versión anterior), para no borrar lo que el usuario está escribiendo.
 - Revisado: los SW de AlertaVecinal (`alertavecinal-*`) y MiRecetario (`recetario-*`) solo borran sus propios prefijos y tienen otro scope: no afectan a esta app.
@@ -164,7 +167,7 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 - lb→kg: × 0.45359237. Redondeo: `round(x / inc) × inc`.
 - 1RM (Epley): `peso × (1 + reps/30)`, solo con reps ≤ 12.
 - Heavy duty: tope `T`; aproximaciones `round(T×pct)`; back-off `round(T×(1+backoffPct))`.
-- Tendencia de peso: media exponencial (α = 0.1) sobre los pesajes.
+- Tendencia de peso: media exponencial (α = 0.1 por día; con días sin registro el nuevo pesa más: `1 − 0.9^días`) sobre los pesajes.
 - Gasto adaptativo: `gasto ≈ kcal promedio − pendiente × 7700`, donde la pendiente (kg/día) es la **regresión lineal** de los pesajes de los últimos 14 días (la media móvil se atrasaba y subestimaba el cambio). Requiere 14 días de historial, ≥5 días con comida y ≥4 pesajes por semana y una meta de peso activa. Propuesta acotada a ±150 kcal/semana, nunca bajo 1,500 kcal, ignorada si |Δ| < 50; con kcal = suma de macros el ajuste va a carbohidratos (Δ/4 g). Se calcula una vez por semana (se recalcula mientras falten datos).
 - Deuda de sueño: Σ ponderada de `(necesidad − sueño)` en los últimos 14 días con registro (peso 1.0 el más reciente → 0.5 el más antiguo), reportando cobertura.
 

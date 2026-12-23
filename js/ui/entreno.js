@@ -1,5 +1,6 @@
 // Pestaña Entreno: rutina de hoy, rutinas, historial y detalle de una sesión.
-import { esc, conCarga, toast } from '../util.js';
+import { htmlCarga } from './carga.js';
+import { esc, conCarga, toast, ICONOS } from '../util.js';
 import { rutinas, historial, leerEntreno, borrarEntreno, quitarDelDia, biblioteca, catalogo } from '../datos-entreno.js';
 import { activa, iniciar } from '../sesion-estado.js';
 import { ordenados, NOMBRE_TIPO, marcasDeSeries } from '../entreno.js';
@@ -26,35 +27,47 @@ export function tarjetaSesionActiva() {
 }
 
 export async function pantallaEntreno(main, ctx) {
-  main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
+  main.innerHTML = htmlCarga('Cargando');
   const [lista, cat] = await Promise.all([rutinas(ctx.usuario.uid), catalogo(ctx.usuario.uid, ctx.perfil)]);
   const hoy = diaSemana(fechaLocal());
   const tocaHoy = (r) => Boolean(r.dias?.includes(hoy));
-  const orden = [...lista.filter(tocaHoy), ...lista.filter((r) => !tocaHoy(r))];
   const libre = !activa.sesion;
+  const deHoy = libre ? lista.filter(tocaHoy) : [];
+  const otras = lista.filter((r) => !deHoy.includes(r));
+  const ejsDe = (r) => r.ejercicios.map((it) => cat[it.ejercicioId]).filter(Boolean);
+  const dibujos = (ejs) => `<span class="tira-ej">${ejs.slice(0, 5).map((e) => miniatura(e)).join('')}</span>`;
   main.innerHTML = `
     ${tarjetaSesionActiva()}
-    <div class="fila" style="margin-bottom:14px">
-      ${libre ? '<button class="boton" id="libre" style="flex:1">Entreno libre</button>' : ''}
-      <a class="boton" href="#/rutina/nueva" style="flex:1">+ Nueva rutina</a>
-    </div>
-    <h2 class="titulo-seccion">Rutinas</h2>
-    ${orden.map((r) => {
-      const ejs = r.ejercicios.map((it) => cat[it.ejercicioId]).filter(Boolean);
-      return `<section class="tarjeta vidrio rutina ${tocaHoy(r) && libre ? 'destacada' : ''}">
+    ${deHoy.map((r) => `<section class="tarjeta vidrio rutina">
         <a class="rutina-ver" href="#/rutina/${esc(r.id)}" aria-label="Editar ${esc(r.nombre)}">
-          <span class="fila entre"><b class="rutina-nombre">${esc(r.nombre)}</b>${tocaHoy(r) ? '<span class="etiqueta">Hoy</span>' : `<span class="suave chico">${r.dias?.length ? r.dias.map((d) => DIAS[d]).join(', ') : 'Sin día'}</span>`}</span>
-          <span class="tira-ej">${ejs.slice(0, 5).map((e) => miniatura(e)).join('')}</span>
-          <span class="suave chico rutina-lista">${ejs.map((e) => esc(e.nombre)).join(', ')}</span></a>
-        ${libre ? `<button class="boton ${tocaHoy(r) ? 'primario' : ''} bloque" data-empezar="${esc(r.id)}" aria-label="Empezar ${esc(r.nombre)}">Empezar rutina</button>` : ''}
-      </section>`;
-    }).join('') || '<section class="tarjeta vidrio"><p class="suave" style="margin:0">Aún no tienes rutinas. Crea la primera y aquí la empiezas con un toque.</p></section>'}
+          <span class="fila entre"><b class="rutina-nombre">${esc(r.nombre)}</b><span class="etiqueta">Hoy</span></span>
+          ${dibujos(ejsDe(r))}</a>
+        <button class="boton primario bloque" data-empezar="${esc(r.id)}" aria-label="Empezar ${esc(r.nombre)}">Empezar rutina</button>
+      </section>`).join('')}
+    <div class="fila entre cab-seccion"><h2 class="titulo-seccion">Mis rutinas</h2><a class="boton chico" href="#/rutina/nueva">+ Nueva</a></div>
+    <section class="tarjeta vidrio renglones">
+      ${otras.map((r) => { const ejs = ejsDe(r); return `<div class="rutina">
+        <div class="renglon"><button class="desplegar" aria-expanded="false" aria-controls="rutina-${esc(r.id)}">
+            <span class="renglon-texto"><b class="rutina-nombre">${esc(r.nombre)}</b><small>${tocaHoy(r) ? 'Hoy' : r.dias?.length ? r.dias.map((d) => DIAS[d]).join(', ') : 'Sin día'}, ${r.ejercicios.length} ejercicios</small></span>${ICONOS.abrir}</button>
+          ${libre ? `<button class="boton redondo" data-empezar="${esc(r.id)}" aria-label="Empezar ${esc(r.nombre)}">${ICONOS.empezar}</button>` : ''}</div>
+        <div class="panel" id="rutina-${esc(r.id)}" hidden>${dibujos(ejs)}
+          <p class="suave chico" style="margin:6px 0 0">${ejs.map((e) => esc(e.nombre)).join(', ')}</p>
+          <a class="enlace subrayado chico" href="#/rutina/${esc(r.id)}">Editar rutina</a></div></div>`; }).join('')}
+      ${!lista.length ? '<p class="suave" style="margin:14px 0">Aún no tienes rutinas. Crea la primera y aquí la empiezas con un toque.</p>' : ''}
+      ${libre ? `<div class="renglon"><span class="renglon-texto"><b>Entreno libre</b><small>Empieza vacío y agrega ejercicios</small></span>
+        <button class="boton redondo" id="libre" aria-label="Entreno libre">${ICONOS.empezar}</button></div>` : ''}
+    </section>
     <nav class="tarjeta vidrio menu">
       <a href="#/historial">Historial <span>›</span></a>
       <a href="#/ejercicios">Ejercicios y récords <span>›</span></a>
-      <a href="#/ajustes">Ajustes de entrenamiento <span>›</span></a>
       <button id="calc">Calculadora de discos <span>›</span></button>
+      <a href="#/ajustes">Ajustes de entrenamiento <span>›</span></a>
     </nav>`;
+  main.querySelectorAll('.desplegar').forEach((b) => b.addEventListener('click', () => {
+    const abrir = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', String(abrir));
+    document.getElementById(b.getAttribute('aria-controls')).hidden = !abrir;
+  }));
   main.querySelectorAll('[data-empezar]').forEach((b) => b.addEventListener('click', () =>
     conCarga(b, () => empezar(ctx, lista.find((r) => r.id === b.dataset.empezar)))));
   main.querySelector('#libre')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, () => empezar(ctx, null)));
@@ -82,7 +95,7 @@ export async function pantallaHistorial(main, ctx) {
 }
 
 async function detalle(main, ctx, id) {
-  main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
+  main.innerHTML = htmlCarga('Cargando');
   const [e, b] = await Promise.all([leerEntreno(ctx.usuario.uid, id), biblioteca()]);
   if (!e) { main.innerHTML = '<section class="tarjeta vidrio"><p>No se encontró el entrenamiento.</p></section>'; return; }
   const recien = JSON.parse(sessionStorage.getItem('macros-recien-' + id) || 'null');

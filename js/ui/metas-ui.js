@@ -109,9 +109,9 @@ function htmlHabilidad(m) {
 export function htmlPropuestas(props, ctx) {
   return props.map((p, i) => {
     const sinMacros = p.tipo === 'kcal' && !ctx.perfil.metasMacro;
-    return `<div class="aviso-caja"><p style="margin:0 0 8px">${esc(p.texto)}</p>${p.aviso ? `<p class="chico error-texto">${esc(p.aviso)}</p>` : ''}
-      ${sinMacros ? '<p class="suave chico">Configura tus metas de macros para poder aplicarlo.</p>' : `<button class="boton chico" data-propuesta="${i}">Aplicar</button>`}</div>`;
-  }).join('') + '<button class="enlace" data-propuesta="ninguna">Ninguna por ahora</button>';
+    return `<div class="renglon propuesta"><span class="renglon-texto">${esc(p.texto)}${p.aviso ? `<small class="error-texto">${esc(p.aviso)}</small>` : ''}
+      ${sinMacros ? '<small>Configura tus metas de macros para poder aplicarlo.</small>' : ''}</span>${sinMacros ? '' : `<button class="boton chico" data-propuesta="${i}">Aplicar</button>`}</div>`;
+  }).join('') + '<button class="boton chico bloque" data-propuesta="ninguna" style="margin-top:10px">Ninguna por ahora</button>';
 }
 
 export function activarPropuestas(cont, ctx, m, props, alTerminar = recargar) {

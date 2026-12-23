@@ -107,12 +107,13 @@ export function codigoValido(codigo) {
 
 /* ---------- Peso: tendencia ---------- */
 
-/** Media exponencial (α = 0.1) sobre los pesajes ordenados por fecha. Devuelve [{fecha, kg, tendencia}]. */
+/** Media exponencial (α = 0.1 por día) sobre los pesajes ordenados por fecha: tras varios días sin registro, el nuevo pesa más. Devuelve [{fecha, kg, tendencia}]. */
 export function tendencia(pesajes, alfa = 0.1) {
   const orden = [...pesajes].filter((x) => x.kg > 0).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  let t = null;
+  let t = null, antes = null;
   return orden.map((x) => {
-    t = t === null ? x.kg : t + alfa * (x.kg - t);
+    t = t === null ? x.kg : t + (1 - (1 - alfa) ** Math.max(1, diasEntreTxt(antes, x.fecha))) * (x.kg - t);
+    antes = x.fecha;
     return { ...x, tendencia: Math.round(t * 100) / 100 };
   });
 }

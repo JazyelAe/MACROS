@@ -1,27 +1,110 @@
-// Perfil: datos, unidades, sesión y eliminación de cuenta.
-import { esc, conCarga, toast } from '../util.js';
+// Perfil: tu cuerpo (con "Subir estudio"), ajustes por grupos, unidades, datos, sesión y eliminación de cuenta.
+import { esc, conCarga, toast, ICONOS } from '../util.js';
 import { actualizarPerfil } from '../datos.js';
 import { quitarCampo } from '../datos-entreno.js';
+import { registrarComposicion } from '../datos-progreso.js';
+import { fechaLocal, fechaCorta } from '../fechas.js';
 import { salir, eliminarCuenta } from '../auth.js';
 import { VERSION_APP } from '../config.js';
-import { htmlPerfil, activarPerfil, leerPerfilForm } from './perfil-form.js';
+import { htmlDatos, htmlUnidades, activarPerfil, leerDatos, leerUnidades } from './perfil-form.js';
+import { leerMedidas } from './progreso.js';
+import { elegirEstudio } from './estudio.js';
+
+const TEMAS = { auto: 'Automático', claro: 'Claro', oscuro: 'Oscuro' };
+
+function resumenUnidades(p) {
+  const u = Object.values(p.unidades || {});
+  return u.includes('lb') ? (u.includes('kg') ? 'kg y lb' : 'lb') : 'kg';
+}
+function resumenRespaldo(p) {
+  if (!p.ultimoRespaldo) return 'ninguno';
+  const d = Math.floor((Date.now() - p.ultimoRespaldo) / 86400000);
+  return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`;
+}
 
 export function pantallaPerfil(main, ctx) {
+  const p = ctx.perfil, u = p.ultimoPeso || {};
+  const fechas = [u.fecha, u.fechaGrasa, u.fechaMusculo].filter(Boolean).sort();
+  const campo = (k, nombre) => `<div class="campo"><label for="c-${k}">${nombre}</label>
+    <input id="c-${k}" data-medida="${k}" type="number" inputmode="decimal" step="0.1" placeholder="–" value="${u[k] ?? ''}"></div>`;
   main.innerHTML = `
-    <nav class="tarjeta vidrio menu">
-      <a href="#/apariencia">Apariencia y tamaño de letra <span>›</span></a>
-      <a href="#/objetivos">Objetivos diarios (macros, agua, sueño) <span>›</span></a>
-      <a href="#/ajustes">Ajustes de entrenamiento <span>›</span></a>
-      <a href="#/respaldo">Respaldo y restauración <span>›</span></a>
-      ${ctx.claims.admin ? '<a href="#/admin">Invitaciones (admin) <span>›</span></a>' : ''}
-    </nav>
-    <form class="tarjeta vidrio" id="form" novalidate>
-      <h2>Tus datos</h2>
-      ${htmlPerfil(ctx.perfil || {})}
-      <button class="boton primario bloque" type="submit">Guardar cambios</button>
+    <form class="tarjeta vidrio" id="cuerpo" novalidate>
+      <div class="fila entre"><h2 style="margin:0">Tu cuerpo</h2>${fechas.length ? `<span class="suave chico">${esc(fechaCorta(fechas[fechas.length - 1]))}</span>` : ''}</div>
+      <div class="medidas">${campo('kg', 'Peso (kg)')}${campo('grasaPct', 'Grasa (%)')}${campo('musculoKg', 'Músculo (kg)')}</div>
+      <button class="boton primario bloque" id="guardar-cuerpo" type="submit" hidden>Guardar con fecha de hoy</button>
+      <button class="boton bloque" id="subir-estudio" type="button">${ICONOS.subir} Subir estudio</button>
+      <p class="suave chico" style="margin:10px 0 0">PDF, Word o foto. Se lee en tu teléfono: el archivo no se envía ni se guarda.</p>
     </form>
+    <p class="grupo">Entreno y comida</p>
+    <nav class="tarjeta vidrio menu">
+      <a href="#/objetivos">Metas de macros, agua y sueño <span>›</span></a>
+      <a href="#/ajustes">Entrenamiento <span>descansos, progresión ›</span></a>
+      <a href="#/unidades">Unidades <span>${resumenUnidades(p)} ›</span></a>
+    </nav>
+    <p class="grupo">App</p>
+    <nav class="tarjeta vidrio menu">
+      <a href="#/apariencia">Apariencia y letra <span>${TEMAS[window.macrosApariencia?.leer().tema] || ''} ›</span></a>
+      <a href="#/respaldo">Respaldo <span>${resumenRespaldo(p)} ›</span></a>
+    </nav>
+    <p class="grupo">Cuenta</p>
+    <nav class="tarjeta vidrio menu">
+      <a href="#/datos">Nombre y estatura <span>${esc(p.nombre)} ›</span></a>
+      ${ctx.claims.admin ? '<a href="#/admin">Invitaciones (admin) <span>›</span></a>' : ''}
+      <a href="#/cuenta">Sesión y cuenta <span>cerrar, eliminar ›</span></a>
+    </nav>
+    <p class="suave chico centro">Macros ${esc(VERSION_APP)}</p>`;
+
+  const cuerpo = main.querySelector('#cuerpo');
+  const campos = [...cuerpo.querySelectorAll('[data-medida]')];
+  const cambiados = () => campos.filter((i) => i.value !== '' && i.value !== i.defaultValue);
+  cuerpo.addEventListener('input', () => { cuerpo.querySelector('#guardar-cuerpo').hidden = !cambiados().length; });
+  cuerpo.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    let v;
+    try { v = leerMedidas(cuerpo); } catch (e) { toast(e.message, 'error'); return; }
+    const nuevos = Object.fromEntries(cambiados().map((i) => [i.dataset.medida, v[i.dataset.medida]]));
+    if (!Object.keys(nuevos).length) return;
+    registrarComposicion(ctx.usuario.uid, ctx.perfil, fechaLocal(), nuevos);
+    toast('Guardado en tu progreso');
+    pantallaPerfil(main, ctx);
+  });
+  main.querySelector('#subir-estudio').addEventListener('click', () => elegirEstudio(ctx, () => { if (main.isConnected) pantallaPerfil(main, ctx); }));
+}
+
+export function pantallaUnidades(main, ctx) {
+  main.innerHTML = `<form class="tarjeta vidrio" id="form" novalidate><h2>Unidad por tipo de equipo</h2>${htmlUnidades(ctx.perfil)}
+    <button class="boton primario bloque" type="submit">Guardar cambios</button></form>`;
+  const form = main.querySelector('#form');
+  activarPerfil(form);
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const unidades = leerUnidades(form);
+    actualizarPerfil(ctx.usuario.uid, { unidades });
+    ctx.perfil.unidades = unidades;
+    toast('Guardado');
+  });
+}
+
+export function pantallaDatos(main, ctx) {
+  main.innerHTML = `<form class="tarjeta vidrio" id="form" novalidate>${htmlDatos(ctx.perfil)}
+    <button class="boton primario bloque" type="submit">Guardar cambios</button></form>`;
+  const form = main.querySelector('#form');
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    conCarga(form.querySelector('button[type=submit]'), async () => {
+      const datos = leerDatos(form);
+      actualizarPerfil(ctx.usuario.uid, { nombre: datos.nombre, estaturaCm: datos.estaturaCm ?? quitarCampo() });   // vacía = se borra
+      Object.assign(ctx.perfil, datos);
+      if (datos.estaturaCm == null) delete ctx.perfil.estaturaCm;
+      toast('Guardado');
+    });
+  });
+}
+
+export function pantallaCuenta(main, ctx) {
+  main.innerHTML = `
     <section class="tarjeta vidrio pila">
-      <h2>Cuenta</h2>
+      <h2>Sesión</h2>
       <p class="suave chico">${esc(ctx.usuario.email)}</p>
       <button class="boton bloque" id="salir" type="button">Cerrar sesión</button>
     </section>
@@ -31,23 +114,7 @@ export function pantallaPerfil(main, ctx) {
       <div class="campo"><label for="clave-borrar">Escribe tu contraseña para confirmar</label>
         <input id="clave-borrar" type="password" autocomplete="current-password"></div>
       <button class="boton peligro bloque" id="borrar" type="button">Eliminar mi cuenta y mis datos</button>
-    </section>
-    <p class="suave chico centro">Macros ${esc(VERSION_APP)}</p>`;
-
-  const form = main.querySelector('#form');
-  activarPerfil(form);
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    conCarga(form.querySelector('button[type=submit]'), async () => {
-      const datos = leerPerfilForm(form);
-      const cambios = { nombre: datos.nombre, unidades: datos.unidades };
-      cambios.estaturaCm = datos.estaturaCm ?? quitarCampo();   // vacía = se borra
-      actualizarPerfil(ctx.usuario.uid, cambios);
-      Object.assign(ctx.perfil, cambios, { estaturaCm: datos.estaturaCm });
-      if (datos.estaturaCm == null) delete ctx.perfil.estaturaCm;
-      toast('Guardado');
-    });
-  });
+    </section>`;
   main.querySelector('#salir').addEventListener('click', () => salir());
   main.querySelector('#borrar').addEventListener('click', (ev) => {
     const clave = main.querySelector('#clave-borrar').value;

@@ -21,7 +21,8 @@
 </head>
 <body>
 
-  <header class="barra-superior vidrio" id="barra-superior" hidden>
+  <header class="barra-superior" id="barra-superior" hidden>
+    <a class="boton volver" id="volver" href="#/hoy" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1 id="titulo-pantalla">Hoy</h1>
     <button class="estado-sync" id="estado-sync" type="button" aria-live="polite">
       <span class="punto"></span><span class="texto">…</span>
@@ -29,7 +30,7 @@
   </header>
 
   <main id="app" tabindex="-1">
-    <section class="cargando" aria-busy="true"><div class="spinner"></div><p>Cargando…</p></section>
+    <section class="cargando" role="status"><press-carga avance="0.1"><svg viewBox="0 0 240 190" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g opacity=".38" stroke-width="6"><path d="M92 146H148M102 146V180M138 146V180M22 184H218M96 138L72 150L66 180M144 138L168 150L174 180"/></g><path d="M97 122Q120 112 143 122L139 140H101Z" stroke-width="6" fill="var(--fondo-carga)"/><circle cx="120" cy="128.0" r="13" stroke-width="6" fill="var(--fondo-carga)"/><polyline points="97.0,122.0 66.0,143.0 78.0,112.0" stroke-width="7"/><polyline points="143.0,122.0 174.0,143.0 162.0,112.0" stroke-width="7"/><path d="M10 118.0Q120 108.0 230 118.0" stroke-width="5"/><rect x="24.5" y="85.0" width="11" height="62" rx="5.5" fill="currentColor" stroke="none"/><rect x="39.5" y="93.0" width="9" height="46" rx="4.5" fill="currentColor" stroke="none"/><rect x="204.5" y="85.0" width="11" height="62" rx="5.5" fill="currentColor" stroke="none"/><rect x="191.5" y="93.0" width="9" height="46" rx="4.5" fill="currentColor" stroke="none"/></svg></press-carga><p>Preparando tu día</p></section>
   </main>
 
   <nav class="pestanas vidrio" id="pestanas" hidden aria-label="Secciones"></nav>
@@ -41,6 +42,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <noscript><p class="noscript">Macros necesita JavaScript.</p></noscript>
+  <script type="module" src="js/ui/carga.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

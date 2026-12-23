@@ -81,7 +81,7 @@ export function tablasCSV(colecciones) {
     return {
       fecha: d.fecha, kcal: Math.round(kcal), proteina_g: Math.round(p), carbohidratos_g: Math.round(c), grasa_g: Math.round(g),
       agua_ml: totalAgua(d.agua) || '', meta_agua_ml: d.agua?.metaMl || '', sueno_min: minutosDia(d.sueno) ?? '', calidad_sueno: d.sueno?.calidad || '',
-      peso_kg: d.peso?.kg || '', grasa_pct: d.peso?.grasaPct || '', entrenos: ent.length || '',
+      peso_kg: d.peso?.kg || '', grasa_pct: d.peso?.grasaPct || '', musculo_kg: d.peso?.musculoKg || '', entrenos: ent.length || '',
       volumen_kg: ent.reduce((s, e) => s + (e.volumenKg || 0), 0) || '', cardio_min: Object.values(d.cardio || {}).reduce((s, x) => s + (x.min || 0), 0) || ''
     };
   });
@@ -99,7 +99,7 @@ export function tablasCSV(colecciones) {
     }
   }
   return {
-    diario: aCSV(diario, ['fecha', 'kcal', 'proteina_g', 'carbohidratos_g', 'grasa_g', 'agua_ml', 'meta_agua_ml', 'sueno_min', 'calidad_sueno', 'peso_kg', 'grasa_pct', 'entrenos', 'volumen_kg', 'cardio_min']),
+    diario: aCSV(diario, ['fecha', 'kcal', 'proteina_g', 'carbohidratos_g', 'grasa_g', 'agua_ml', 'meta_agua_ml', 'sueno_min', 'calidad_sueno', 'peso_kg', 'grasa_pct', 'musculo_kg', 'entrenos', 'volumen_kg', 'cardio_min']),
     comidas: aCSV(comidas, ['fecha', 'hora', 'comida', 'alimento', 'gramos', 'kcal', 'proteina_g', 'carbohidratos_g', 'grasa_g']),
     series: aCSV(series, ['fecha', 'rutina', 'ejercicio', 'tipo', 'valor', 'unidad', 'kg', 'reps', 'rir'])
   };

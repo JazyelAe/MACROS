@@ -1,4 +1,5 @@
 // Pestaña Comida: el día con sus comidas, buscador de alimentos, cantidades, alimentos propios, recetas y escáner.
+import { htmlCarga } from './carga.js';
 import { esc, conCarga, toast, ICONOS } from '../util.js';
 import { fechaLocal, horaLocal, sumarDias, fechaLarga } from '../fechas.js';
 import { leerDia } from '../datos-dias.js';
@@ -20,60 +21,74 @@ const etiquetaFuente = (a) => FUENTE[a.fuente === 'off' ? 'off' : a.tipo] || '';
 /* ---------- Resumen de macros (también lo usa Hoy) ---------- */
 export function htmlResumenMacros(totales, metas) {
   const pr = progreso(totales, metas);
-  const barra = (k, nombre) => {
+  const columna = (k, nombre) => {
     const x = pr[k];
     const pct = x.meta ? Math.min(100, Math.round(100 * x.actual / x.meta)) : 0;
     return `<div class="barra-macro macro-${k} ${x.meta && x.actual > x.meta * 1.05 ? 'pasado' : ''}">
-      <div class="fila entre"><span>${nombre}</span><span><b>${r0(x.actual)}</b>${x.meta ? ` / ${r0(x.meta)} g` : ' g'}</span></div>
+      <span class="suave">${nombre}</span><span class="cifra"><b>${r0(x.actual)}</b><small>${x.meta ? ` / ${r0(x.meta)} g` : ' g'}</small></span>
       ${x.meta ? `<div class="pista" role="progressbar" aria-label="${nombre}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}</div>`;
   };
   const k = pr.kcal;
   return `
-    <div class="kcal-grande"><span class="grande">${r0(k.actual)}</span><span class="suave">${k.meta ? `de ${r0(k.meta)} kcal` : 'kcal'}</span></div>
-    <p class="suave chico" style="margin:2px 0 12px">${k.meta ? (k.falta >= 0 ? `Faltan ${r0(k.falta)} kcal` : `${r0(-k.falta)} kcal arriba de la meta`) : 'Sin meta de macros.'}</p>
-    <div class="barras-macro">${barra('p', 'Proteína')}${barra('c', 'Carbohidratos')}${barra('g', 'Grasa')}</div>
-    ${!metas ? '<a class="boton chico" href="#/objetivos" style="margin-top:12px">Configurar metas de macros</a>' : ''}`;
+    <div class="kcal-grande"><span><span class="grande">${r0(k.actual)}</span> <span class="suave">${k.meta ? `de ${r0(k.meta)} kcal` : 'kcal'}</span></span>
+      <span class="suave chico">${k.meta ? (k.falta >= 0 ? `Faltan ${r0(k.falta)}` : `${r0(-k.falta)} arriba`) : 'Sin meta'}</span></div>
+    <div class="barras-macro">${columna('p', 'Proteína')}${columna('c', 'Carbos')}${columna('g', 'Grasa')}</div>
+    ${!metas ? '<a class="boton chico" href="#/objetivos" style="margin-bottom:14px">Configurar metas de macros</a>' : ''}`;
 }
+
+// Comidas desplegadas (fecha|id): se recuerdan mientras la app está abierta.
+const desplegadas = new Set();
 
 /* ---------- Día ---------- */
 export async function pantallaComida(main, ctx) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(ctx.params[0] || '') ? ctx.params[0] : hoy;
-  main.innerHTML = '<section class="cargando"><div class="spinner"></div></section>';
+  main.innerHTML = htmlCarga('Cargando');
   const dia = await leerDia(uid, fecha);
   const comidas = Object.entries(dia.comidas || {}).sort(([, a], [, b]) => a.hora.localeCompare(b.hora));
   main.innerHTML = `
-    <div class="navegar-dia tarjeta vidrio" style="padding:8px 10px">
-      <a class="boton chico" href="#/comida/${sumarDias(fecha, -1)}" aria-label="Día anterior">‹</a>
+    <div class="navegar-dia">
+      <a class="boton redondo" href="#/comida/${sumarDias(fecha, -1)}" aria-label="Día anterior">‹</a>
       <div class="centro"><b>${esc(fecha === hoy ? 'Hoy' : fechaLarga(fecha))}</b>
         ${fecha !== hoy ? `<br><a class="chico" href="#/comida/${hoy}" style="color:var(--texto)">Ir a hoy</a>` : ''}</div>
-      <a class="boton chico" href="#/comida/${sumarDias(fecha, 1)}" aria-label="Día siguiente" ${fecha >= hoy ? 'aria-disabled="true" style="visibility:hidden"' : ''}>›</a>
+      <a class="boton redondo" href="#/comida/${sumarDias(fecha, 1)}" aria-label="Día siguiente" ${fecha >= hoy ? 'aria-disabled="true" style="visibility:hidden"' : ''}>›</a>
     </div>
-    <section class="tarjeta vidrio" id="resumen">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}</section>
-    <div class="fila" style="margin-bottom:14px">
-      <a class="boton primario" style="flex:1" href="#/agregar/${fecha}/nueva">+ Comida</a>
-      <a class="boton" style="flex:1" id="escanear-dia" href="#/agregar/${fecha}/nueva/escanear">${ICONOS.codigo} Escanear</a>
-      <button class="boton" id="repetir" aria-label="Repetir comida">Repetir</button>
-    </div>
-    ${comidas.map(([cid, c]) => {
-      const items = Object.entries(c.items || {});
-      const t = totalesDia({ comidas: { x: c } });
-      return `<section class="tarjeta vidrio" data-comida="${esc(cid)}">
-        <div class="comida-cab"><button class="enlace" data-editar-comida="${esc(cid)}" style="padding:0;text-align:left"><h2>${esc(c.hora)} · ${esc(c.nombre)}</h2></button>
-          <span class="suave chico">${r0(t.kcal)} kcal</span></div>
-        <div class="macros-linea chico" style="margin:4px 0 6px">P <b>${r1(t.p)}</b> C <b>${r1(t.c)}</b> G <b>${r1(t.g)}</b></div>
-        ${items.map(([iid, it]) => `<div class="item-comida"><button class="resultado" style="border:0;padding:0" data-item="${esc(cid)}|${esc(iid)}">
-          <span class="nombre"><b>${esc(it.nombre)}</b><span class="suave chico">${r0(it.gramos)} g · P ${r1(it.p)} · C ${r1(it.c)} · G ${r1(it.g)}</span></span>
-          <span>${r0(it.kcal)} kcal</span></button></div>`).join('') || '<p class="suave chico">Sin alimentos.</p>'}
-        <a class="boton chico" href="#/agregar/${fecha}/${esc(cid)}" style="margin-top:8px">+ Alimento</a>
-      </section>`;
-    }).join('') || `<section class="tarjeta vidrio"><p class="suave" style="margin:0">Aún no hay comidas ${fecha === hoy ? 'hoy' : 'este día'}.</p></section>`}
+    <section class="tarjeta vidrio" id="resumen">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}
+      <div class="fila">
+        <a class="boton primario" style="flex:1" href="#/agregar/${fecha}/nueva">+ Comida</a>
+        <a class="boton" style="flex:1" id="escanear-dia" href="#/agregar/${fecha}/nueva/escanear">${ICONOS.codigo} Escanear</a>
+      </div></section>
+    <section class="tarjeta vidrio renglones">
+      ${comidas.map(([cid, c]) => {
+        const items = Object.entries(c.items || {});
+        const t = totalesDia({ comidas: { x: c } });
+        const abierta = desplegadas.has(`${fecha}|${cid}`);
+        return `<div data-comida="${esc(cid)}">
+          <div class="renglon"><button class="desplegar" aria-expanded="${abierta}" aria-controls="comida-${esc(cid)}">
+              <span class="renglon-texto"><b>${esc(c.nombre)}</b><small>${esc(c.hora)}, P ${r0(t.p)}, C ${r0(t.c)}, G ${r0(t.g)}</small></span>
+              <span class="cifra"><b>${r0(t.kcal)}</b><small> kcal</small></span></button>
+            <a class="boton redondo" href="#/agregar/${fecha}/${esc(cid)}" aria-label="+ Alimento a ${esc(c.nombre)}">${ICONOS.mas}</a></div>
+          <div class="panel" id="comida-${esc(cid)}" ${abierta ? '' : 'hidden'}>
+            ${items.map(([iid, it]) => `<div class="item-comida"><button class="resultado" style="border:0;padding:0" data-item="${esc(cid)}|${esc(iid)}">
+              <span class="nombre"><b>${esc(it.nombre)}</b><span class="suave chico">${r0(it.gramos)} g, P ${r1(it.p)}, C ${r1(it.c)}, G ${r1(it.g)}</span></span>
+              <span>${r0(it.kcal)}</span></button></div>`).join('') || '<p class="suave chico">Sin alimentos.</p>'}
+            <button class="enlace subrayado chico" data-editar-comida="${esc(cid)}">Editar comida</button>
+          </div></div>`;
+      }).join('') || `<p class="suave" style="margin:14px 0">Aún no hay comidas ${fecha === hoy ? 'hoy' : 'este día'}.</p>`}
+      <button class="renglon enlace-renglon" id="repetir"><span>Repetir una comida anterior</span><span class="suave" aria-hidden="true">›</span></button>
+    </section>
     <nav class="tarjeta vidrio menu">
       <a href="#/alimentos">Mis alimentos y recetas <span>›</span></a>
       <a href="#/objetivos">Metas de macros y agua <span>›</span></a>
     </nav>`;
 
+  main.querySelectorAll('.desplegar').forEach((b) => b.addEventListener('click', () => {
+    const abrir = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', String(abrir));
+    document.getElementById(b.getAttribute('aria-controls')).hidden = !abrir;
+    desplegadas[abrir ? 'add' : 'delete'](`${fecha}|${b.closest('[data-comida]').dataset.comida}`);
+  }));
   main.querySelector('#repetir').addEventListener('click', () => modalRepetir(ctx, fecha));
   main.querySelectorAll('[data-editar-comida]').forEach((b) => b.addEventListener('click', () => {
     const cid = b.dataset.editarComida;
@@ -238,6 +253,7 @@ export async function pantallaAgregar(main, ctx) {
   const elegir = (a) => modalCantidad(ctx, a, (gramos) => {
     const item = { ref: a.id, nombre: a.nombre.slice(0, 60), gramos, ...macrosDe(a.por100g, gramos) };
     agregarItem(uid, fecha, comidaId, comida, item);
+    desplegadas.add(`${fecha}|${comidaId}`);   // al volver se ve lo que acabas de agregar
     registrarUso(uid, a, gramos);
     toast(`Agregado: ${a.nombre}`);
     alAgregar();

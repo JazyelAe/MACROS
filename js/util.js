@@ -18,9 +18,9 @@ export function toast(mensaje, tipo = 'info', ms = 3200) {
 
 /** Ejecuta una acción de un botón mostrando estado de carga y errores legibles. */
 export async function conCarga(boton, fn) {
-  const texto = boton.textContent;
+  const contenido = boton.innerHTML;
   boton.disabled = true;
-  boton.textContent = 'Un momento…';
+  if (boton.textContent.trim()) boton.textContent = 'Un momento…';   // los botones de solo ícono no cambian de tamaño
   try {
     return await fn();
   } catch (e) {
@@ -28,7 +28,7 @@ export async function conCarga(boton, fn) {
     console.warn(e);   // error ya mostrado al usuario
   } finally {
     boton.disabled = false;
-    boton.textContent = texto;
+    boton.innerHTML = contenido;
   }
 }
 
@@ -50,7 +50,15 @@ export function mensajeError(e) {
   return ERRORES[e?.code] || e?.message || 'Ocurrió un error.';
 }
 
+const trazo = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const ICONOS = {
+  empezar: trazo('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'),
+  mas: trazo('<path d="M12 5v14M5 12h14"/>'),
+  abrir: trazo('<path d="M6 9l6 6 6-6"/>'),
+  luna: trazo('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  subir: trazo('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'),
+  documento: trazo('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/>'),
+  sugerencia: trazo('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
   hoy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   entreno: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
   comida: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10"/><path d="M17 21V3c-2.2 1.2-3.5 3.6-3.5 7v3H17"/></svg>',

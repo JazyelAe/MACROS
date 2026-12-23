@@ -103,7 +103,7 @@ test('CSV: comillas, comas y tablas', () => {
   const t = tablasCSV({ dias: Object.fromEntries(semana.map((d) => [d.fecha, d])), entrenos: {} });
   const lineas = t.diario.split('\n');
   assert.equal(lineas.length, 7);
-  assert.match(lineas[1], /^2026-12-14,2000,150,200,60,3000,2500,420,,70,,1,5000,$/);
+  assert.match(lineas[1], /^2026-12-14,2000,150,200,60,3000,2500,420,,70,,,1,5000,$/);
   assert.equal(t.comidas.split('\n').length, 6);
   assert.equal(necesitaRecordatorio(null), true);
   assert.equal(necesitaRecordatorio(Date.now() - 86400000), false);

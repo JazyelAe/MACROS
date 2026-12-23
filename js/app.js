@@ -24,6 +24,8 @@ import { pantallaReportes } from './ui/reportes.js';
 import { pantallaRespaldo } from './ui/respaldo.js';
 import { usarPerfil } from './datos-dias.js';
 import { generarReportes } from './datos-progreso.js';
+import { cargando } from './ui/carga.js';
+import { pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
 
 const main = $('#app');
 const barra = $('#barra-superior');
@@ -51,6 +53,9 @@ const RUTAS = {
   ejercicios: { titulo: 'Ejercicios', pantalla: pantallaEjercicios, pestanaDe: 'entreno' },
   ajustes: { titulo: 'Ajustes', pantalla: pantallaAjustes, pestanaDe: 'entreno' },
   historial: { titulo: 'Historial', pantalla: pantallaHistorial, pestanaDe: 'entreno' },
+  unidades: { titulo: 'Unidades', pantalla: pantallaUnidades, pestanaDe: 'perfil' },
+  datos: { titulo: 'Nombre y estatura', pantalla: pantallaDatos, pestanaDe: 'perfil' },
+  cuenta: { titulo: 'Sesión y cuenta', pantalla: pantallaCuenta, pestanaDe: 'perfil' },
   apariencia: { titulo: 'Apariencia', pantalla: pantallaApariencia, pestanaDe: 'perfil' },
   admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
 };
@@ -64,13 +69,29 @@ function modoSinBarra() {
 }
 
 function modoApp() {
-  barra.hidden = false;
-  pestanas.hidden = false;
+  // La primera pantalla se arma detrás de la animación; las barras aparecen con ella (o a los 2.5 s si la red va lenta).
+  if (!main.querySelector('press-carga')) mostrarBarras();
+  else setTimeout(() => { if (ctx.perfil) mostrarBarras(); }, 2500);
   main.classList.remove('sin-barra');
   pestanas.innerHTML = Object.entries(RUTAS).filter(([, r]) => r.pestana)
     .map(([k, r]) => `<a href="#/${k}" data-ruta="${k}">${r.icono}<span>${esc(r.titulo)}</span></a>`).join('');
   irA();
 }
+
+function mostrarBarras() {
+  barra.hidden = false;
+  pestanas.hidden = false;
+}
+
+// Volver: a la pantalla anterior de la app; si se abrió directo aquí, a la pestaña a la que pertenece.
+let recorrido = 0, anterior = '';
+const EDITOR = /^#\/(\w+\/nueva|rutina\/|receta\/|agregar\/|sesion)/;   // a un formulario ya guardado no se vuelve
+$('#volver').addEventListener('click', (ev) => {
+  if (recorrido < 1 || EDITOR.test(anterior)) return;
+  ev.preventDefault();
+  recorrido -= 2;   // el cambio de pantalla que provoca suma 1
+  history.back();
+});
 
 function irA() {
   if (!ctx.usuario || !ctx.perfil) return;
@@ -80,6 +101,10 @@ function irA() {
   if (activa.sesion) enviar(ctx.usuario.uid);   // al cambiar de pantalla se envían las ediciones pendientes
   $('#titulo-pantalla').textContent = RUTAS[ruta].titulo;
   const pestana = RUTAS[ruta].pestanaDe || ruta;
+  const volver = $('#volver');
+  volver.hidden = !RUTAS[ruta].pestanaDe;
+  volver.href = `#/${pestana}`;
+  volver.setAttribute('aria-label', 'Volver');
   pestanas.querySelectorAll('a').forEach((a) => {
     if (a.dataset.ruta === pestana) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -88,15 +113,23 @@ function irA() {
   // escribe en un nodo ya retirado y no tapa la pantalla actual.
   const cont = document.createElement('div');
   cont.className = 'pantalla';
-  main.replaceChildren(cont);
+  const carga = main.querySelector(':scope > .cargando > press-carga');
+  if (carga) { cont.hidden = true; carga.setAttribute('avance', '0.9'); main.append(cont); } else main.replaceChildren(cont);
   Promise.resolve(RUTAS[ruta].pantalla(cont, ctx)).catch((e) => {
     console.error(e);
     cont.innerHTML = `<section class="tarjeta vidrio"><h2>Algo falló</h2><p class="suave">${esc(e.message)}</p></section>`;
+  }).then(async () => {
+    if (!carga) return;
+    await carga.terminar();
+    if (!cont.isConnected) return;   // ya se cambió de pantalla
+    main.replaceChildren(cont);
+    cont.hidden = false;
+    mostrarBarras();
   });
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
 }
-addEventListener('hashchange', irA);
+addEventListener('hashchange', (ev) => { if (ev.newURL && ev.newURL !== ev.oldURL) { recorrido++; anterior = new URL(ev.oldURL).hash; } irA(); });
 
 /* ---------- Indicador de sincronización ---------- */
 alCambiarSync((s) => {
@@ -130,13 +163,14 @@ async function alEntrar(usuario) {
   window.__uid = usuario.uid;
   ctx.perfil = null;
   modoSinBarra();
-  main.innerHTML = '<section class="cargando"><div class="spinner"></div><p>Cargando…</p></section>';
+  cargando(main, 'Preparando tu día', 0.4);
   try {
     ctx.claims = await obtenerClaims(usuario, false);
     if (!ctx.claims.miembro) {
       pantallaInvitacion(main, usuario, (c) => { ctx.claims = c; alEntrar(usuario); });
       return;
     }
+    cargando(main, 'Preparando tu día', 0.6);
     vigilarPendientesAlAbrir();
     ctx.perfil = await leerPerfil(usuario.uid);
     if (!ctx.perfil) {
@@ -144,6 +178,7 @@ async function alEntrar(usuario) {
       return;
     }
     usarPerfil(ctx.perfil);
+    cargando(main, 'Preparando tu día', 0.8);
     await cargarActiva(usuario.uid).catch((e) => console.warn('Sin sesión activa recuperable', e));
     // Reportes de periodos cerrados: en segundo plano, sin bloquear la apertura.
     generarReportes(usuario.uid, ctx.perfil).catch((e) => console.warn('Reportes no generados:', e));

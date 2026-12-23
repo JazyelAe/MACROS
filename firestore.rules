@@ -57,6 +57,15 @@ service cloud.firestore {
           && (!('fijaMl' in a) || num(a.fijaMl, 500, 8000))
           && (!('vasos' in a) || (a.vasos is list && a.vasos.size() <= 3));
     }
+    // Peso y composición: cada valor es opcional porque un estudio puede traer solo algunos.
+    function composicionValida(c, otros) {
+      return c is map && c.keys().hasOnly(['kg', 'grasaPct', 'musculoKg'].concat(otros))
+          && (!('kg' in c) || num(c.kg, 20, 400))
+          && (!('grasaPct' in c) || num(c.grasaPct, 2, 70))
+          && (!('musculoKg' in c) || num(c.musculoKg, 5, 150))
+          && (!('visceral' in c) || num(c.visceral, 1, 60))
+          && (!('estudio' in c) || c.estudio is bool);
+    }
     function perfilValido(p) {
       return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'entreno', 'zona', 'creado', 'modificado',
                                'metasMacro', 'agua', 'sueno', 'suenoAbierto', 'ultimoPeso', 'reportes', 'adaptativo', 'ultimoRespaldo'])
@@ -64,7 +73,7 @@ service cloud.firestore {
           && (!('agua' in p) || aguaAjustesValidos(p.agua))
           && (!('sueno' in p) || (p.sueno is map && p.sueno.keys().hasOnly(['necesidadMin']) && num(p.sueno.necesidadMin, 240, 720)))
           && (!('suenoAbierto' in p) || p.suenoAbierto == null || p.suenoAbierto is number)
-          && (!('ultimoPeso' in p) || (p.ultimoPeso is map && num(p.ultimoPeso.kg, 20, 400)))
+          && (!('ultimoPeso' in p) || composicionValida(p.ultimoPeso, ['fecha', 'fechaGrasa', 'fechaMusculo']))
           && (!('reportes' in p) || (p.reportes is map && p.reportes.keys().hasOnly(['desde', 'ultimaS', 'ultimaM', 'ultimaA', 'sucios'])
                                      && (!('sucios' in p.reportes) || (p.reportes.sucios is list && p.reportes.sucios.size() <= 300))))
           && (!('adaptativo' in p) || p.adaptativo is map)
@@ -167,8 +176,7 @@ service cloud.firestore {
                                  && (!('tomas' in d.agua) || (d.agua.tomas is map && d.agua.tomas.size() <= 100))
                                  && (!('metaMl' in d.agua) || d.agua.metaMl == null || num(d.agua.metaMl, 0, 10000))))
           && (!('sueno' in d) || suenoDiaValido(d.sueno))
-          && (!('peso' in d) || (d.peso is map && d.peso.keys().hasOnly(['kg', 'grasaPct', 'ts']) && num(d.peso.kg, 20, 400)
-                                 && (!('grasaPct' in d.peso) || num(d.peso.grasaPct, 2, 70))))
+          && (!('peso' in d) || composicionValida(d.peso, ['visceral', 'estudio', 'ts']))
           && (!('cardio' in d) || (d.cardio is map && d.cardio.size() <= 20))
           && d.modificado == request.time;
     }

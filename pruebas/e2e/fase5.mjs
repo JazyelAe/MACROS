@@ -33,25 +33,29 @@ try {
   // --- Hoy: ajuste adaptativo y revisión semanal ---
   await p.reload();
   await p.getByText('Continuar en el navegador de todos modos').click({ timeout: 5000 }).catch(() => {});
-  await p.locator('#adaptativo').waitFor({ timeout: 15000 });
+  await p.locator('#ver-sugerencias').waitFor({ timeout: 15000 });
+  ok('Hoy resume las sugerencias en un renglón', (await p.locator('#ver-sugerencias').innerText()).includes('2 sugerencias'));
+  await p.locator('#ver-sugerencias').click();
+  await p.locator('#adaptativo').waitFor();
   const adapt = await p.locator('#adaptativo').innerText();
   ok('Hoy propone el ajuste de calorías con explicación (máx. 150)', adapt.includes('Subir 150 kcal') && adapt.includes('gasto estimado'), adapt.replace(/\n/g, ' '));
   const rev = p.locator('[data-revision=atrasada]');
   ok('Hoy muestra la revisión semanal de la meta atrasada', (await rev.innerText()).includes('atrasado'));
   await foto('50-hoy-avisos');
-  await p.getByRole('button', { name: 'Subir 150 kcal' }).click();
+  await p.locator('#adapt-si').click();
   await p.locator('#adaptativo').waitFor({ state: 'detached' });
   await p.waitForTimeout(1000);
   const pf = await perfilFS(uid);
   ok('Al aceptar, suben los carbohidratos (+38 g) y se registra la decisión', pf.metasMacro.c === 338 && Boolean(pf.adaptativo?.decision), JSON.stringify(pf.metasMacro));
   await rev.locator('[data-propuesta=ninguna]').click();
   await rev.waitFor({ state: 'detached' });
+  ok('Sin sugerencias la hoja se cierra y el renglón desaparece', (await p.locator('dialog[open]').count()) === 0 && (await p.locator('#ver-sugerencias').count()) === 0);
   await p.waitForTimeout(800);
   await p.reload();
   await p.getByText('Continuar en el navegador de todos modos').click({ timeout: 5000 }).catch(() => {});
   await p.locator('#tarjeta-macros').waitFor();
   await p.waitForTimeout(1500);
-  ok('La propuesta y la revisión no se repiten la misma semana', (await p.locator('#adaptativo').count()) === 0 && (await p.locator('[data-revision]').count()) === 0);
+  ok('La propuesta y la revisión no se repiten la misma semana', (await p.locator('#adaptativo').count()) === 0 && (await p.locator('#ver-sugerencias').count()) === 0);
 
   // --- Detalle de la meta atrasada: estado, riesgo, hitos y propuestas ---
   await ir('meta/atrasada');
@@ -63,7 +67,7 @@ try {
   ok('Tres propuestas: mover fecha, replanear y ±100 kcal', (await p.locator('[data-propuesta]').count()) === 4);
   await foto('51-meta-detalle');
   const finAntes = (await perfilFS(uid)) && val({ mapValue: { fields: (await leerFS(`users/${uid}/metas/atrasada`)).fields } }).fechaFin;
-  await p.locator('.aviso-caja', { hasText: 'Mover la fecha' }).getByRole('button', { name: 'Aplicar' }).click();
+  await p.locator('.propuesta', { hasText: 'Mover la fecha' }).getByRole('button', { name: 'Aplicar' }).click();
   await p.waitForTimeout(1000);
   const mAt = val({ mapValue: { fields: (await leerFS(`users/${uid}/metas/atrasada`)).fields } });
   ok('Aplicar "mover la fecha" alarga la meta', mAt.fechaFin > finAntes, `${finAntes} → ${mAt.fechaFin}`);
@@ -83,6 +87,11 @@ try {
   await p.locator('.estado-meta').waitFor();
   const idF1 = p.url().split('#/meta/')[1];
   ok('Meta guardada y abierta en su detalle', Boolean(idF1));
+  await p.locator('#volver').click();
+  await p.locator('#composicion').waitFor();
+  ok('Volver tras guardar va a Progreso, no al formulario', p.url().endsWith('#/progreso'));
+  await ir('meta/' + idF1);
+  await p.locator('.estado-meta').waitFor();
 
   // --- Fase encadenada ---
   await p.getByRole('link', { name: '+ Fase siguiente (se encadena al terminar)' }).click();

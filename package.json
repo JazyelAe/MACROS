@@ -9,14 +9,18 @@
     "vendor": "node tools/vendor-firebase.mjs",
     "iconos": "python3 tools/iconos.py",
     "servir": "npx --yes http-server -p 3000 -c-1 .",
-    "vendor:zxing": "node tools/vendor-zxing.mjs"
+    "vendor:zxing": "node tools/vendor-zxing.mjs",
+    "vendor:lector": "node tools/vendor-lector.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",
+    "@tesseract.js-data/spa": "^1.0.0",
     "@zxing/library": "^0.23.0",
     "esbuild": "^0.25.0",
     "firebase": "^12.0.0",
     "firebase-tools": "^14.0.0",
-    "playwright": "^1.66.0"
+    "pdfjs-dist": "^6.5.438",
+    "playwright": "^1.66.0",
+    "tesseract.js": "^7.0.0"
   }
 }

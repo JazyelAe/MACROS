@@ -58,6 +58,8 @@ test('nombre de comida por hora', () => {
 });
 
 test('tendencia de peso: media exponencial suaviza un pesaje atípico', () => {
+  const sep = tendencia([{ fecha: '2025-08-10', kg: 74.2 }, { fecha: '2026-12-02', kg: 69.8 }]);
+  assert.equal(sep[1].tendencia, 69.8);   // dos estudios a un año de distancia: manda el nuevo
   const t = tendencia([{ fecha: '2026-12-03', kg: 70 }, { fecha: '2026-12-01', kg: 70 }, { fecha: '2026-12-02', kg: 72 }]);
   assert.deepEqual(t.map((x) => x.tendencia), [70, 70.2, 70.18]);
 });

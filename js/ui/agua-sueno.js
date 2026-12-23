@@ -1,5 +1,5 @@
 // Agua y sueño: tarjetas de Hoy (un toque por vaso, deshacer 5 s; dormir/desperté) y pantallas de historial.
-import { esc, toast } from '../util.js';
+import { esc, toast, ICONOS } from '../util.js';
 import { fechaLocal, horaLocal, sumarDias, fechaCorta } from '../fechas.js';
 import { escribirDia, leerDias, borrar } from '../datos-dias.js';
 import { actualizarPerfil } from '../datos.js';
@@ -20,12 +20,12 @@ export function htmlAgua(perfil, dia, meta) {
   const total = totalAgua(dia.agua);
   const pct = meta ? Math.min(100, Math.round(100 * total / meta)) : 0;
   const ritmo = ritmoAgua(total, meta, horaLocal(), cfg);
+  const estado = !meta ? '' : total >= meta ? '¡Meta cumplida!' : ritmo.diferenciaMl >= 0 ? 'Vas al día' : `Faltan ${ml(-ritmo.diferenciaMl)} para ir al día`;
   return `
-    <div class="fila entre"><h2 style="margin:0">Agua</h2><a class="enlace-chico" href="#/agua">Historial</a></div>
-    <p style="margin:8px 0 0"><b class="grande" id="agua-total">${ml(total)}</b>
-      <span class="suave">${meta ? `de ${ml(meta)}` : ''}</span></p>
+    <a class="cab-enlace" href="#/agua" aria-label="Agua: ver historial"><span><b>Agua</b> <span id="agua-total">${ml(total)}</span>${meta ? ` <span class="suave">de ${ml(meta)}</span>` : ''}</span>
+      <span class="suave" aria-hidden="true">›</span></a>
     ${meta ? `<div class="progreso-agua" role="progressbar" aria-label="Agua" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
-      <p class="suave chico" style="margin:0">${total >= meta ? '¡Meta cumplida!' : ritmo.diferenciaMl >= 0 ? `Vas al día (a esta hora tocaban ${ml(ritmo.esperadoMl)}).` : `Para ir al día te faltan ${ml(-ritmo.diferenciaMl)}.`}</p>`
+      <p class="suave chico" style="margin:0">${estado}</p>`
       : `<p class="suave chico">${cfg.modo === 'peso' ? 'Registra tu peso para calcular tu meta.' : ''}</p>`}
     <div class="vasos">${cfg.vasos.map((v) => `<button class="boton" data-vaso="${v.ml}"><span>${esc(v.nombre)}</span><small>${ml(v.ml)}</small></button>`).join('')}</div>
     <div id="deshacer-agua" hidden style="margin-top:8px"><button class="boton chico bloque" id="boton-deshacer">Deshacer</button></div>`;
@@ -86,15 +86,11 @@ export async function pantallaAgua(main, ctx) {
 export function htmlSueno(perfil, dia) {
   const abierto = perfil.suenoAbierto;
   const min = minutosDia(dia.sueno);
-  if (abierto) {
-    return `<div class="fila entre"><h2 style="margin:0">Sueño</h2><a class="enlace-chico" href="#/sueno">Historial</a></div>
-      <p class="suave" style="margin:8px 0 12px">Durmiendo desde las <b>${esc(horaLocal(new Date(abierto)))}</b> (${esc(fechaCorta(fechaLocal(new Date(abierto))))}).</p>
-      <button class="boton primario bloque" id="desperte">Desperté</button>
-      <button class="enlace" id="cancelar-sueno">Cancelar (lo toqué por error)</button>`;
-  }
-  return `<div class="fila entre"><h2 style="margin:0">Sueño</h2><a class="enlace-chico" href="#/sueno">Historial</a></div>
-    <p style="margin:8px 0 12px">${min ? `Anoche: <b>${formatoHM(min)}</b>${dia.sueno?.calidad ? ` · calidad ${dia.sueno.calidad}/5` : ''}` : '<span class="suave">Sin registro de anoche.</span>'}</p>
-    <button class="boton bloque" id="dormir">Me voy a dormir</button>`;
+  const texto = abierto ? `Durmiendo desde las ${esc(horaLocal(new Date(abierto)))} (${esc(fechaCorta(fechaLocal(new Date(abierto))))})`
+    : min ? `Anoche: ${formatoHM(min)}${dia.sueno?.calidad ? `, calidad ${dia.sueno.calidad}/5` : ''}` : 'Sin registro de anoche';
+  return `<div class="renglon"><a class="renglon-texto" href="#/sueno"><b>Sueño <span class="suave" aria-hidden="true">›</span></b><small>${texto}</small></a>
+      ${abierto ? '<button class="boton primario chico" id="desperte">Desperté</button>' : `<button class="boton chico" id="dormir" aria-label="Me voy a dormir">${ICONOS.luna} Dormir</button>`}</div>
+    ${abierto ? '<button class="enlace subrayado chico" id="cancelar-sueno" style="padding-top:0">Cancelar (lo toqué por error)</button>' : ''}`;
 }
 
 export function activarSueno(cont, ctx, alCambiar) {
