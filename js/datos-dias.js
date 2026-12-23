@@ -1,9 +1,10 @@
 // Documento del día users/{uid}/dias/{AAAA-MM-DD}: comidas, agua, sueño, peso, cardio y resumen de entrenos.
 // Hoy = 1 lectura. Toda escritura de un día pasa por aquí para marcar reportes ya generados como "sucios".
 import {
-  doc, getDoc, getDocFromCache, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, deleteField, arrayUnion
+  doc, getDoc, getDocFromCache, setDoc, updateDoc, collection, query, where, serverTimestamp, deleteField, arrayUnion
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
+import { leerConsulta, leerDocumento } from './lectura.js';
 import { escribir, refPerfil } from './datos.js';
 import { fechaLocal } from './fechas.js';
 import { periodosSucios } from './reportes.js';
@@ -25,14 +26,15 @@ export async function leerSeguro(ref) {
   }
 }
 
-export async function leerDia(uid, fecha) {
-  return (await leerSeguro(refDia(uid, fecha))) || { fecha };
+/** `rapida`: solo para mostrar; usa primero la copia del teléfono (ver lectura.js). */
+export async function leerDia(uid, fecha, { rapida = false } = {}) {
+  return (await (rapida ? leerDocumento : leerSeguro)(refDia(uid, fecha))) || { fecha };
 }
 
 /** Días de un rango (una consulta; cuenta una lectura por día que exista). */
-export async function leerDias(uid, inicio, fin) {
+export async function leerDias(uid, inicio, fin, { rapida = '' } = {}) {
   const q = query(collection(db, 'users', uid, 'dias'), where('fecha', '>=', inicio), where('fecha', '<=', fin));
-  const s = await getDocs(q);
+  const s = await leerConsulta(q, rapida && `${uid}/dias-${rapida}`);
   return s.docs.map((d) => d.data());
 }
 

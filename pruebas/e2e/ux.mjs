@@ -1,6 +1,6 @@
 // Verificación del rediseño: selector con dibujos, tabla de series, hojas de opciones y atajos del escáner.
 // Requisitos: emuladores y `npm run servir`. Uso: node pruebas/e2e/ux.mjs <carpeta-capturas>
-import { ok, abrirNavegador, limpiarEmuladores, cuentaLista, escribirFS, leerFS, val, terminar, capturar, fechaPagina, aceptar } from './comun.mjs';
+import { elegir, ok, abrirNavegador, limpiarEmuladores, cuentaLista, escribirFS, leerFS, val, terminar, capturar, fechaPagina, aceptar } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 await limpiarEmuladores();
 const { navegador, contexto, p, errores } = await abrirNavegador();
@@ -35,15 +35,15 @@ try {
     const r = await Promise.all(ejercicios.filter((e) => e.img).map(async (e) => ((await fetch(`img/ejercicios/${e.id}.webp`)).ok ? null : e.id)));
     return { n: r.length, faltan: r.filter(Boolean) };
   });
-  ok('Todos los dibujos anunciados existen', rotas.n === 46 && !rotas.faltan.length, `${rotas.n}, faltan ${rotas.faltan}`);
+  ok('Todos los dibujos anunciados existen', rotas.n === 254 && !rotas.faltan.length, `${rotas.n}, faltan ${rotas.faltan}`);
   await capturar(p, carpeta, '70-selector');
   await p.selectOption('#f-grupo', 'espalda');
   await p.selectOption('#f-equipo', 'polea');
   const poleas = await p.locator('dialog .fila-ej').allInnerTexts();
-  ok('Filtra por músculo y equipo', poleas.length === 4 && poleas.every((t) => /Espalda, polea/.test(t)), `${poleas.length}`);
+  ok('Filtra por músculo y equipo', poleas.length === 7 && poleas.every((t) => /Espalda, polea/.test(t)), `${poleas.length}`);
   await p.selectOption('#f-equipo', '');
-  await p.locator('dialog .elegir', { hasText: 'Remo con barra' }).click();
-  await p.locator('dialog .elegir', { hasText: 'Dominadas' }).click();
+  await elegir(p, 'Remo con barra').click();
+  await elegir(p, 'Dominadas').click();
   await p.locator('dialog [data-ver=b-dominadas]').click();
   await p.locator('.hoja .grande-ej').waitFor();
   ok('La ficha muestra el movimiento en grande y da crédito al autor', (await p.locator('.hoja').innerText()).includes('CC BY-SA 4.0'));
@@ -107,7 +107,7 @@ try {
   await dom.locator('[data-accion=menu]').click();
   await p.locator('[data-op=reemplazar]').click(); await aceptar(p);   // ya tenía series hechas
   await p.fill('dialog #buscar', 'jalon al pecho');
-  await p.locator('dialog .elegir', { hasText: 'Jalón al pecho' }).click();
+  await elegir(p, 'Jalón al pecho').click();
   await p.locator('.ejercicio', { hasText: 'Jalón al pecho' }).waitFor();
   ok('Reemplazar conserva el lugar', (await p.locator('.nombre-ej').allInnerTexts()).join('|') === 'Jalón al pecho|Remo con barra');
 
@@ -121,7 +121,7 @@ try {
     `${ejs.map((e) => e.ejercicioId)} ${sr.map((x) => x.tipo)} ${sr[1]?.rir} ${ejs[1].notas}`);
 
   // --- Sin conexión: el selector y sus dibujos ---
-  await p.waitForFunction(async () => (await (await caches.open('macros-img-v1')).keys()).length === 46, null, { timeout: 30000 });
+  await p.waitForFunction(async () => (await (await caches.open('macros-img-v1')).keys()).length === 254, null, { timeout: 30000 });
   await contexto.setOffline(true);
   await p.locator('#agregar-ej').click();
   await p.locator('dialog .fila-ej').first().waitFor();

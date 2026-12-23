@@ -128,6 +128,29 @@ function irA() {
   });
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
+  visita = { ruta, repintados: 0 };
+}
+
+/* ---------- Datos nuevos: la pantalla se pintó con lo guardado y el servidor trajo algo distinto ---------- */
+const REPINTABLES = ['hoy', 'entreno', 'comida', 'progreso', 'agua', 'sueno'];
+let visita = { ruta: '', repintados: 0 }, turno = 0;
+// No se repinta mientras hay algo a medias: una ventana, un campo activo, un detalle abierto o la carga inicial.
+const ocupada = () => document.querySelector('dialog[open], .modal, press-carga') || main.querySelector('details[open]')
+  || (main.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
+addEventListener('macros-datos-nuevos', () => { clearTimeout(turno); turno = setTimeout(repintar, 200); });
+async function repintar() {
+  const esta = visita;
+  if (!ctx.perfil || !REPINTABLES.includes(esta.ruta) || esta.repintados >= 2) return;
+  if (ocupada()) { turno = setTimeout(repintar, 1000); return; }
+  esta.repintados++;
+  const cont = document.createElement('div');
+  cont.className = 'pantalla';
+  try { await RUTAS[esta.ruta].pantalla(cont, ctx); } catch (e) { console.warn('No se repintó:', e); return; }
+  if (visita !== esta) return;          // ya se cambió de pantalla
+  if (ocupada()) { esta.repintados--; turno = setTimeout(repintar, 1000); return; }
+  const y = scrollY;
+  main.replaceChildren(cont);
+  scrollTo(0, y);
 }
 addEventListener('hashchange', (ev) => { if (ev.newURL && ev.newURL !== ev.oldURL) { recorrido++; anterior = new URL(ev.oldURL).hash; } irA(); });
 

@@ -32,6 +32,6 @@ export async function verEjercicio(ej) {
     </div>
     ${ultimas.length ? `<h3>Última vez, ${esc(fechaCorta(ej.ultima.fecha))}</h3>
       <p style="margin:0">${ultimas.map((s) => `${s.valor ?? 0} ${esc(s.unidad)} × ${s.reps}`).join('<br>')}</p>` : ''}
-    ${ej.img ? `<p class="suave chico" style="margin-top:14px">Dibujo de <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> con cambios, licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>` : ''}
+    ${ej.img && !ej.propio ? `<p class="suave chico" style="margin-top:14px">Dibujo de <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> con cambios, licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>` : ''}
     <button class="boton bloque" data-cerrar style="margin-top:12px">Cerrar</button>`, null, 'hoja');
 }

@@ -1,5 +1,5 @@
 // Preguntas con el estilo de la app y barra de vidrio. Uso: node pruebas/e2e/alertas.mjs <carpeta-capturas>
-import { ok, abrirNavegador, limpiarEmuladores, cuentaLista, terminar, capturar, aceptar, escribirFS, leerFS, fechaPagina } from './comun.mjs';
+import { elegir, ok, abrirNavegador, limpiarEmuladores, cuentaLista, terminar, capturar, aceptar, escribirFS, leerFS, fechaPagina } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 await limpiarEmuladores();
 const { navegador, contexto, p, errores } = await abrirNavegador();
@@ -20,7 +20,7 @@ try {
   await p.click('a[data-ruta=entreno]');
   await p.getByRole('button', { name: 'Entreno libre' }).click();
   await p.locator('#agregar-ej').click();
-  for (const n of ['Press de banca con barra', 'Sentadilla con barra']) await p.locator('dialog .elegir', { hasText: n }).click();
+  for (const n of ['Press de banca con barra', 'Sentadilla con barra']) await elegir(p, n).click();
   await p.click('#agregar-elegidos');
   await p.locator('.serie [data-campo=valor]').first().fill('60');
   await p.locator('.serie [data-campo=reps]').first().fill('10');

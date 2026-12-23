@@ -3,6 +3,7 @@ import {
   doc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, serverTimestamp, increment, deleteField
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
+import { leerConsulta } from './lectura.js';
 import { escribir } from './datos.js';
 import { escribirDia } from './datos-dias.js';
 import { desdeOpenFoodFacts } from './nutricion.js';
@@ -27,14 +28,15 @@ export async function baseAlimentos() {
 /* ---------- Propios y recetas (se guardan en memoria por sesión) ---------- */
 const memoria = { alimentos: null, recetas: null };
 export async function misAlimentos(uid) {
-  if (!memoria.alimentos) memoria.alimentos = lista(await getDocs(col(uid, 'alimentos'))).map((a) => ({ ...a, tipo: 'propio', id: 'a-' + a.id, docId: a.id }));
+  if (!memoria.alimentos) memoria.alimentos = lista(await leerConsulta(col(uid, 'alimentos'), `${uid}/alimentos`)).map((a) => ({ ...a, tipo: 'propio', id: 'a-' + a.id, docId: a.id }));
   return memoria.alimentos;
 }
 export async function misRecetas(uid) {
-  if (!memoria.recetas) memoria.recetas = lista(await getDocs(col(uid, 'recetas'))).map((r) => ({ ...r, tipo: 'receta', id: 'r-' + r.id, docId: r.id }));
+  if (!memoria.recetas) memoria.recetas = lista(await leerConsulta(col(uid, 'recetas'), `${uid}/recetas`)).map((r) => ({ ...r, tipo: 'receta', id: 'r-' + r.id, docId: r.id }));
   return memoria.recetas;
 }
 export function olvidarMemoria() { memoria.alimentos = null; memoria.recetas = null; }
+globalThis.addEventListener?.('macros-datos-nuevos', olvidarMemoria);   // el servidor trajo algo distinto a lo guardado
 
 const CAMPOS_ALIMENTO = ['nombre', 'marca', 'codigo', 'por100g', 'porcionG', 'porcionNombre', 'fuente'];
 export function guardarAlimento(uid, docId, a) {
@@ -88,10 +90,10 @@ export function marcarFavorito(uid, a, fav) {
   }, { merge: true }));
 }
 export async function recientes(uid) {
-  return lista(await getDocs(query(col(uid, 'favoritos'), orderBy('ultimoUso', 'desc'), limit(20)))).map(deUso);
+  return lista(await leerConsulta(query(col(uid, 'favoritos'), orderBy('ultimoUso', 'desc'), limit(20)), `${uid}/recientes`)).map(deUso);
 }
 export async function favoritos(uid) {
-  return lista(await getDocs(query(col(uid, 'favoritos'), where('fav', '==', true), limit(50)))).map(deUso);
+  return lista(await leerConsulta(query(col(uid, 'favoritos'), where('fav', '==', true), limit(50)), `${uid}/favoritos`)).map(deUso);
 }
 const deUso = (f) => ({ ...f, id: f.ref, usoId: f.id });
 

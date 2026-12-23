@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v16';
+const VERSION = 'v17';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian.
@@ -23,7 +23,7 @@ const APP_SHELL = [
   'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/ui/perfil.js', 'js/ui/apariencia.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
   'js/ui/modal.js', 'js/ui/carga.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
-  'js/datos-dias.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
+  'js/datos-dias.js', 'js/lectura.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
   'js/ui/progreso.js', 'js/ui/metas-ui.js', 'js/ui/reportes.js', 'js/ui/respaldo.js',
   'datos/ejercicios.json', 'datos/alimentos.json', 'datos/habilidades.json',
@@ -41,9 +41,10 @@ self.addEventListener('install', (evento) => {
 async function guardarDibujos(cacheApp) {
   const { ejercicios } = await (await cacheApp.match('datos/ejercicios.json')).json();
   const img = await caches.open(CACHE_IMG);
-  await Promise.all(ejercicios.filter((e) => e.img).map(async (e) => {
-    const u = `img/ejercicios/${e.id}.webp`;
-    if (!(await img.match(u))) await img.add(u);
+  const faltan = ejercicios.filter((e) => e.img).map((e) => `img/ejercicios/${e.id}.webp`);
+  // De ocho en ocho para no saturar la red; si uno falla, los demás siguen y ese se guarda al verlo.
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let u = faltan.pop(); u; u = faltan.pop()) if (!(await img.match(u))) await img.add(u).catch(() => {});
   }));
 }
 

@@ -61,7 +61,7 @@ export function activarAgua(cont, ctx, dia, meta, alCambiar) {
 export async function pantallaAgua(main, ctx) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
-  const dias = await leerDias(uid, sumarDias(hoy, -59), hoy);
+  const dias = await leerDias(uid, sumarDias(hoy, -59), hoy, { rapida: '60' });
   const mapa = {};
   for (const d of dias) mapa[d.fecha] = { totalMl: totalAgua(d.agua), metaMl: d.agua?.metaMl || null };
   const racha = rachaAgua(mapa, hoy);
@@ -133,7 +133,7 @@ const aMs = (fecha, hora) => Date.parse(`${fecha}T${hora}:00-06:00`);   // Amér
 export async function pantallaSueno(main, ctx) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
-  const dias = await leerDias(uid, sumarDias(hoy, -29), hoy);
+  const dias = await leerDias(uid, sumarDias(hoy, -29), hoy, { rapida: '30' });
   const porFecha = Object.fromEntries(dias.map((d) => [d.fecha, d]));
   const minutos = Object.fromEntries(dias.map((d) => [d.fecha, minutosDia(d.sueno)]));
   const necesidad = necesidadSueno(ctx.perfil);

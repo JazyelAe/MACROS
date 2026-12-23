@@ -36,7 +36,7 @@ function filtros(grupos) {
  * varios: se marcan varios y se agregan juntos; si no, el primer toque elige.
  */
 export async function elegirEjercicio(ctx, alElegir, { varios = true } = {}) {
-  const [cat, b] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil), biblioteca()]);
+  const [cat, b] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil, { rapida: true }), biblioteca()]);
   const lista = Object.values(cat).filter((e) => !e.oculto).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
   const usados = lista.filter((e) => e.ultima?.fecha).sort((x, y) => y.ultima.fecha.localeCompare(x.ultima.fecha)).slice(0, 6);
   const filtro = filtros(b.grupos);
@@ -135,7 +135,7 @@ export async function editarEjercicio(ctx, ej, alGuardar) {
 /** Lista de ejercicios: biblioteca + propios. */
 export async function pantallaEjercicios(main, ctx) {
   main.innerHTML = htmlCarga('Cargando');
-  const [cat, b] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil), biblioteca()]);
+  const [cat, b] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil, { rapida: true }), biblioteca()]);
   const lista = Object.values(cat).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
   const filtro = filtros(b.grupos);
   main.innerHTML = `

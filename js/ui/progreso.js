@@ -2,8 +2,7 @@
 import { htmlCarga } from './carga.js';
 import { esc, toast, ICONOS } from '../util.js';
 import { fechaLocal, fechaCorta, sumarDias, rangoSemana, idSemana } from '../fechas.js';
-import { composicion, serieDe, registrarComposicion, borrarComposicion, listarMetas } from '../datos-progreso.js';
-import { leerDias } from '../datos-dias.js';
+import { composicion, serieDe, registrarComposicion, borrarComposicion, listarMetas, diasRecientes } from '../datos-progreso.js';
 import { tendencia } from '../nutricion.js';
 import { estadoMeta, TIPOS_META, UNIDAD_META } from '../metas.js';
 import { catalogo } from '../datos-entreno.js';
@@ -12,16 +11,16 @@ import { abrirModal, confirmar } from './modal.js';
 
 const kg = (x) => (x === null || x === undefined ? '–' : `${(Math.round(x * 10) / 10).toLocaleString('es-MX')}`);
 
-/** Valores actuales para todas las metas (una consulta de días + catálogo si hay metas de fuerza). */
-export async function contextoMetas(ctx, metas) {
+/** Valores actuales para todas las metas (una consulta de días, o los ya leídos, + catálogo si hay metas de fuerza). */
+export async function contextoMetas(ctx, metas, { dias: leidos = null, rapida = false } = {}) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
-  const dias = await leerDias(uid, sumarDias(hoy, -90), hoy);
+  const dias = await (leidos || diasRecientes(uid));
   const pes = tendencia(dias.filter((d) => d.peso?.kg > 0).map((d) => ({ fecha: d.fecha, kg: d.peso.kg })));
   const grasa = tendencia(dias.filter((d) => d.peso?.grasaPct > 0).map((d) => ({ fecha: d.fecha, kg: d.peso.grasaPct })));
   const { inicio } = rangoSemana(idSemana(hoy));
   const semana = dias.filter((d) => d.fecha >= inicio);
-  const cat = metas.some((m) => m.tipo === 'fuerza') ? await catalogo(uid, ctx.perfil) : {};
+  const cat = metas.some((m) => m.tipo === 'fuerza') ? await catalogo(uid, ctx.perfil, { rapida }) : {};
   return {
     hoy, dias,
     actual(m) {
@@ -91,9 +90,10 @@ let medida = 'kg';   // la última que se vio, mientras la app está abierta
 export async function pantallaProgreso(main, ctx) {
   const uid = ctx.usuario.uid;
   main.innerHTML = htmlCarga('Cargando');
-  const [registros, metas] = await Promise.all([composicion(uid), listarMetas(uid)]);
+  const dias = diasRecientes(uid, { rapida: '90' });
+  const [registros, metas] = await Promise.all([composicion(uid, { dias, rapida: true }), listarMetas(uid, { rapida: true })]);
   const activas = metas.filter((m) => m.estado === 'activa');
-  const cm = await contextoMetas(ctx, activas);
+  const cm = await contextoMetas(ctx, activas, { dias, rapida: true });
   const estudios = registros.filter((r) => r.estudio).reverse();
   main.innerHTML = `
     <section class="tarjeta vidrio" id="composicion">

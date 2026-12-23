@@ -3,6 +3,7 @@ import {
   doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp, Timestamp, updateDoc, deleteField
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
+import { leerConsulta } from './lectura.js';
 import { escribir, refPerfil, actualizarPerfil, SUBCOLECCIONES } from './datos.js';
 import { escribirDia, leerDias, leerSeguro, borrar } from './datos-dias.js';
 import { fechaLocal, sumarDias } from './fechas.js';
@@ -51,12 +52,14 @@ export async function borrarComposicion(uid, perfil, fecha) {
   guardarUltimo(uid, perfil, ultimo);
 }
 
-/** Registros de los últimos `dias` días más todos los estudios, aunque sean anteriores. Del más viejo al más nuevo. */
-export async function composicion(uid, dias = 90) {
-  const hoy = fechaLocal();
+/** Los 90 días que usan Progreso y sus metas: se leen una sola vez por pantalla. */
+export const diasRecientes = (uid, opciones) => leerDias(uid, sumarDias(fechaLocal(), -90), fechaLocal(), opciones);
+
+/** Registros de los últimos 90 días más todos los estudios, aunque sean anteriores. Del más viejo al más nuevo. */
+export async function composicion(uid, { dias = null, rapida = false } = {}) {
   const [recientes, estudios] = await Promise.all([
-    leerDias(uid, sumarDias(hoy, -dias), hoy),
-    getDocs(query(col(uid, 'dias'), where('peso.estudio', '==', true))).then((s) => s.docs.map((d) => d.data()))
+    dias || diasRecientes(uid),
+    leerConsulta(query(col(uid, 'dias'), where('peso.estudio', '==', true)), rapida && `${uid}/estudios`).then((s) => s.docs.map((d) => d.data()))
   ]);
   const porFecha = {};
   for (const d of [...estudios, ...recientes]) if (d.peso && (d.peso.kg || d.peso.grasaPct || d.peso.musculoKg)) porFecha[d.fecha] = { fecha: d.fecha, ...d.peso };
@@ -68,8 +71,8 @@ export const serieDe = (registros, campo) => tendencia(registros.filter((r) => r
   .map((r) => ({ fecha: r.fecha, kg: r[campo], v: r[campo], estudio: r.estudio === true })));
 
 /* ---------- Metas ---------- */
-export async function listarMetas(uid) {
-  const s = await getDocs(col(uid, 'metas'));
+export async function listarMetas(uid, { rapida = false } = {}) {
+  const s = await leerConsulta(col(uid, 'metas'), rapida && `${uid}/metas`);
   return s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.creada || 0) - (b.creada || 0));
 }
 const CAMPOS_META = ['tipo', 'nombre', 'estado', 'fechaIni', 'fechaFin', 'inicio', 'objetivo', 'ejercicioId', 'medida', 'niveles', 'nivel', 'cuenta', 'siguienteId', 'revisada', 'creada'];

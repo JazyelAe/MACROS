@@ -29,7 +29,7 @@ export function tarjetaSesionActiva() {
 
 export async function pantallaEntreno(main, ctx) {
   main.innerHTML = htmlCarga('Cargando');
-  const [lista, cat] = await Promise.all([rutinas(ctx.usuario.uid), catalogo(ctx.usuario.uid, ctx.perfil)]);
+  const [lista, cat] = await Promise.all([rutinas(ctx.usuario.uid, { rapida: true }), catalogo(ctx.usuario.uid, ctx.perfil, { rapida: true })]);
   const hoy = diaSemana(fechaLocal());
   const tocaHoy = (r) => Boolean(r.dias?.includes(hoy));
   const libre = !activa.sesion;

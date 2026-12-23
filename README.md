@@ -23,7 +23,7 @@ Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), avi
 
 ## Uso: entrenamiento
 1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
-2. **Entreno → + Nueva rutina**: nombre, días de la semana y ejercicios (con dibujos animados, filtros y selección múltiple). Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Elige una superserie A, B o C para encadenarlos.
+2. **Entreno → + Nueva rutina**: nombre, días de la semana y ejercicios (254 con dibujos animados, filtros y selección múltiple; escribe *Smith* para ver los de esa máquina). Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Elige una superserie A, B o C para encadenarlos.
 3. **Hoy → Empezar entrenamiento**: cada ejercicio es una tabla. Toca el peso o las reps y escribe; toca *Anterior* para copiar la vez pasada; **✓** marca la serie y arranca el descanso. Toca el número de la serie para cambiar su tipo (A aproximación, F fallo, D drop, B back-off), anotar el RIR o quitarla. **⋯** mueve, reemplaza o quita el ejercicio. Al cambiar el peso de la serie al fallo se recalculan las demás.
 4. Si cierras la app a media sesión, al abrirla vuelve a la sesión. Funciona sin conexión y se sincroniza después.
 5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio. La próxima vez verás "Antes" y una sugerencia de doble progresión.
@@ -156,6 +156,7 @@ node pruebas/e2e/ux.mjs docs/capturas      # selector con dibujos, tabla de seri
 node pruebas/e2e/escaner.mjs docs/capturas # lector con cámara simulada (video con un EAN-13)
 node pruebas/e2e/apariencia.mjs docs/capturas # tema y tamaño de letra
 node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidrio
+node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el teléfono y se actualiza sola
 node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
@@ -189,5 +190,5 @@ Lo que no se puede probar en un navegador de computadora:
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
 - Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
-- Dibujos de ejercicios: [Everkinetic](https://github.com/everkinetic/data), licencia CC BY-SA 4.0, con cambios. Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
+- Dibujos de ejercicios: 152 de [Everkinetic](https://github.com/everkinetic/data), licencia CC BY-SA 4.0, con cambios, y 102 propios (`node tools/dibujos.mjs`). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
 - Lector de estudios: PDF.js y Tesseract.js (Apache-2.0). Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).

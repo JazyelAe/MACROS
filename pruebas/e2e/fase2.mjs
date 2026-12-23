@@ -1,5 +1,6 @@
 // Verificación de la fase 2 (entrenamiento) en Chromium tamaño iPhone, contra los emuladores.
 // Requisitos: emuladores (auth + firestore) y `npm run servir`. Uso: node pruebas/e2e/fase2.mjs <carpeta-capturas>
+import { elegir } from './comun.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -54,7 +55,7 @@ try {
   const agregar = async (nombre) => {
     await p.click('#agregar');
     await p.fill('dialog #buscar', nombre);
-    await p.locator('dialog .elegir', { hasText: nombre }).first().click();
+    await elegir(p, nombre).first().click();
     await p.click('#agregar-elegidos');
     await p.locator('#items li', { hasText: nombre }).waitFor();
   };

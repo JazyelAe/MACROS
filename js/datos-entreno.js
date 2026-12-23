@@ -4,6 +4,7 @@ import {
   serverTimestamp, deleteField
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
+import { leerConsulta } from './lectura.js';
 import { escribir } from './datos.js';
 import { ajustes } from './entreno.js';
 import { escribirDia } from './datos-dias.js';
@@ -25,8 +26,8 @@ export function valoresPorEquipo(equipo, perfil) {
 }
 
 /** Catálogo completo: ejercicios base (JSON) combinados con los del usuario (propios y ajustes). */
-export async function catalogo(uid, perfil) {
-  const [b, propios] = await Promise.all([biblioteca(), getDocs(col(uid, 'ejercicios'))]);
+export async function catalogo(uid, perfil, { rapida = false } = {}) {
+  const [b, propios] = await Promise.all([biblioteca(), leerConsulta(col(uid, 'ejercicios'), rapida && `${uid}/ejercicios`)]);
   const todos = {};
   for (const e of b.ejercicios) todos[e.id] = { ...e, ...valoresPorEquipo(e.equipo, perfil), esBase: true };
   propios.forEach((d) => { todos[d.id] = { ...(todos[d.id] || {}), ...d.data(), id: d.id }; });
@@ -44,8 +45,8 @@ export function guardarEjercicio(uid, id, ej) {
 }
 
 /* ---------- Rutinas ---------- */
-export async function rutinas(uid) {
-  const s = await getDocs(col(uid, 'rutinas'));
+export async function rutinas(uid, { rapida = false } = {}) {
+  const s = await leerConsulta(col(uid, 'rutinas'), rapida && `${uid}/rutinas`);
   return s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre));
 }
 export function guardarRutina(uid, id, r) {

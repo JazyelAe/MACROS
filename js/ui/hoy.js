@@ -23,8 +23,8 @@ export async function pantallaHoy(main, ctx) {
   const hoy = fechaLocal();
   if (!main.firstChild) main.innerHTML = htmlCarga('Preparando tu día');
   const [lista, dia] = await Promise.all([
-    activa.sesion ? [] : rutinas(uid).catch(() => []),
-    leerDia(uid, hoy)
+    activa.sesion ? [] : rutinas(uid, { rapida: true }).catch(() => []),
+    leerDia(uid, hoy, { rapida: true })
   ]);
   const deHoy = lista.filter((r) => r.dias?.includes(diaSemana(hoy)));
   const hayEntreno = Boolean(activa.sesion) || deHoy.length > 0 || Object.keys(dia.entreno || {}).length > 0;

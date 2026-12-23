@@ -17,7 +17,7 @@ export {
 export {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
   doc, getDoc, getDocFromCache, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit,
-  startAfter, getDocs, onSnapshot, writeBatch, serverTimestamp, deleteField, increment,
+  startAfter, getDocs, getDocsFromCache, onSnapshot, writeBatch, serverTimestamp, deleteField, increment,
   onSnapshotsInSync, waitForPendingWrites, Timestamp, arrayUnion, arrayRemove
 } from 'firebase/firestore';
 export const SDK_VERSION = ${JSON.stringify(version)};

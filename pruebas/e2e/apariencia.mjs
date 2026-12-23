@@ -1,6 +1,6 @@
 // Apariencia: tema automático, claro y oscuro, tamaño de letra, sin parpadeo, sin desbordes y sin conexión.
 // Requisitos: emuladores y `npm run servir`. Uso: node pruebas/e2e/apariencia.mjs <carpeta-capturas>
-import { ok, abrirNavegador, limpiarEmuladores, cuentaLista, terminar, capturar, aceptar } from './comun.mjs';
+import { elegir, ok, abrirNavegador, limpiarEmuladores, cuentaLista, terminar, capturar, aceptar } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 await limpiarEmuladores();
 const { navegador, contexto, p, errores } = await abrirNavegador();
@@ -56,7 +56,7 @@ try {
     await p.evaluate(() => { location.hash = '#/entreno'; });
     await p.locator('#libre').click();
     await p.locator('#agregar-ej').click();
-    await p.locator('dialog .elegir', { hasText: 'Press de banca con barra' }).click();
+    await elegir(p, 'Press de banca con barra').click();
     await p.click('#agregar-elegidos');
     await p.locator('.serie [data-campo=valor]').first().fill('102.5');
     await p.locator('.serie [data-campo=reps]').first().fill('10');

@@ -50,6 +50,9 @@ export async function abrirNavegador() {
 /** Toca el botón de aceptar de una pregunta de la app. */
 export const aceptar = (p) => p.locator('dialog.confirma [data-si]').click();
 
+/** Renglón del selector con ese nombre exacto (hay nombres que empiezan igual). */
+export const elegir = (p, nombre) => p.locator('dialog .elegir').filter({ has: p.getByText(nombre, { exact: true }) });
+
 /** Registro + acceso de miembro + asistente. Devuelve el uid. */
 export async function cuentaLista(p, correo) {
   await p.goto(BASE + '?emu=1');

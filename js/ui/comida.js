@@ -45,7 +45,7 @@ export async function pantallaComida(main, ctx) {
   const hoy = fechaLocal();
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(ctx.params[0] || '') ? ctx.params[0] : hoy;
   main.innerHTML = htmlCarga('Cargando');
-  const dia = await leerDia(uid, fecha);
+  const dia = await leerDia(uid, fecha, { rapida: true });
   const comidas = Object.entries(dia.comidas || {}).sort(([, a], [, b]) => a.hora.localeCompare(b.hora));
   main.innerHTML = `
     <div class="navegar-dia">
@@ -188,7 +188,7 @@ export async function pantallaAgregar(main, ctx) {
   const uid = ctx.usuario.uid;
   const fecha = ctx.params[0] || fechaLocal();
   let comidaId = ctx.params[1] || 'nueva';
-  const dia = await leerDia(uid, fecha);
+  const dia = await leerDia(uid, fecha, { rapida: comidaId === 'nueva' });
   let comida = dia.comidas?.[comidaId];
   if (!comida) {
     const hora = fecha === fechaLocal() ? horaLocal() : '12:00';
