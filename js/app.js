@@ -8,7 +8,9 @@ import { pantallaSinConfig, pantallaInstalar, pantallaAcceso, pantallaInvitacion
 import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
 import { pantallaApariencia } from './ui/apariencia.js';
-import { pantallaPerfil } from './ui/perfil.js';
+import { pantallaPerfil, pantallaEditarPerfil, pantallaQR, pantallaAmigos, pantallaPersona } from './ui/social.js';
+import { pantallaComparar } from './ui/comparar.js';
+import { novedades, olvidarSocial } from './datos-social.js';
 import { pantallaAdmin } from './ui/admin.js';
 import { pantallaEntreno, pantallaHistorial } from './ui/entreno.js';
 import { pantallaSesion, iniciarBarraDescanso, ocultarBarraDescanso } from './ui/sesion.js';
@@ -25,7 +27,7 @@ import { pantallaRespaldo } from './ui/respaldo.js';
 import { usarPerfil } from './datos-dias.js';
 import { generarReportes } from './datos-progreso.js';
 import { cargando } from './ui/carga.js';
-import { pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
+import { pantallaConfiguracion, pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
 
 const main = $('#app');
 const barra = $('#barra-superior');
@@ -38,6 +40,12 @@ const RUTAS = {
   comida: { titulo: 'Comida', icono: ICONOS.comida, pantalla: pantallaComida, pestana: true },
   progreso: { titulo: 'Progreso', icono: ICONOS.progreso, pantalla: pantallaProgreso, pestana: true },
   perfil: { titulo: 'Perfil', icono: ICONOS.perfil, pantalla: pantallaPerfil, pestana: true },
+  configuracion: { titulo: 'Configuración', pantalla: pantallaConfiguracion, pestanaDe: 'perfil' },
+  'editar-perfil': { titulo: 'Editar perfil', pantalla: pantallaEditarPerfil, pestanaDe: 'perfil' },
+  qr: { titulo: 'Mi QR', pantalla: pantallaQR, pestanaDe: 'perfil' },
+  amigos: { titulo: 'Amigos', pantalla: pantallaAmigos, pestanaDe: 'perfil' },
+  persona: { titulo: 'Perfil', pantalla: pantallaPersona, pestanaDe: 'perfil' },
+  comparar: { titulo: 'Comparar', pantalla: pantallaComparar, pestanaDe: 'perfil' },
   agregar: { titulo: 'Agregar', pantalla: pantallaAgregar, pestanaDe: 'comida' },
   alimentos: { titulo: 'Alimentos y recetas', pantalla: pantallaAlimentos, pestanaDe: 'comida' },
   receta: { titulo: 'Receta', pantalla: pantallaReceta, pestanaDe: 'comida' },
@@ -60,7 +68,7 @@ const RUTAS = {
   admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
 };
 
-const ctx = { usuario: null, claims: {}, perfil: null, params: [] };
+const ctx = { usuario: null, claims: {}, perfil: null, params: [], novedades: 0 };
 
 function modoSinBarra() {
   barra.hidden = true;
@@ -76,7 +84,23 @@ function modoApp() {
   pestanas.innerHTML = Object.entries(RUTAS).filter(([, r]) => r.pestana)
     .map(([k, r]) => `<a href="#/${k}" data-ruta="${k}">${r.icono}<span>${esc(r.titulo)}</span></a>`).join('');
   irA();
+  revisarNovedades(true);
 }
+
+/* Solicitudes, 💪 y comentarios: se revisan al abrir y al volver a la app (como mucho cada 2 minutos), no con notificaciones. */
+let ultimaRevision = 0;
+async function revisarNovedades(ya = false) {
+  if (!ctx.perfil || (!ya && Date.now() - ultimaRevision < 120000)) return;
+  ultimaRevision = Date.now();
+  try { ctx.novedades = await novedades(ctx.usuario.uid); } catch (e) { console.warn('Novedades:', e.code || e); return; }
+  const a = pestanas.querySelector('[data-ruta=perfil]');
+  a?.classList.toggle('con-novedad', ctx.novedades > 0);
+  if (ctx.novedades) a?.setAttribute('aria-label', `Perfil, ${ctx.novedades} ${ctx.novedades === 1 ? 'novedad' : 'novedades'}`); else a?.removeAttribute('aria-label');
+  const g = main.querySelector('#globo');
+  if (g) { g.textContent = ctx.novedades; g.hidden = !ctx.novedades; }
+}
+addEventListener('macros-novedades', () => revisarNovedades(true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarNovedades(); });
 
 function mostrarBarras() {
   barra.hidden = false;
@@ -132,10 +156,11 @@ function irA() {
 }
 
 /* ---------- Datos nuevos: la pantalla se pintó con lo guardado y el servidor trajo algo distinto ---------- */
-const REPINTABLES = ['hoy', 'entreno', 'comida', 'progreso', 'agua', 'sueno'];
+const REPINTABLES = ['hoy', 'entreno', 'comida', 'progreso', 'agua', 'sueno', 'perfil'];
 let visita = { ruta: '', repintados: 0 }, turno = 0;
 // No se repinta mientras hay algo a medias: una ventana, un campo activo, un detalle abierto o la carga inicial.
 const ocupada = () => document.querySelector('dialog[open], .modal, press-carga') || main.querySelector('details[open]')
+  || main.querySelector('#form-social, .cal-dia:not([hidden]), .comentarios:not([hidden])')
   || (main.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
 addEventListener('macros-datos-nuevos', () => { clearTimeout(turno); turno = setTimeout(repintar, 200); });
 async function repintar() {
@@ -225,7 +250,7 @@ function iniciar() {
   }
   alCambiarSesion((usuario) => {
     if (usuario) alEntrar(usuario);
-    else { ctx.usuario = null; ctx.perfil = null; modoSinBarra(); pantallaAcceso(main); }
+    else { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; olvidarSocial(); modoSinBarra(); pantallaAcceso(main); }
   });
 }
 

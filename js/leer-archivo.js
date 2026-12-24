@@ -5,8 +5,9 @@ const MAX_MB = 25, MAX_PAGINAS = 6;
 
 const cancelado = () => Object.assign(new Error('Cancelado'), { cancelado: true });
 
-/** Devuelve { texto, repaso }: `repaso` es una segunda lectura cuando vino de una foto, para comparar los números. alAvanzar(0..1, texto). `senal` cancela. */
-export async function leerArchivo(archivo, alAvanzar = () => {}, senal = null) {
+/** Devuelve { texto, repaso }: `repaso` es una segunda lectura cuando vino de una foto, para comparar los números. alAvanzar(0..1, texto). `senal` cancela.
+ * `basta(texto)` dice si el texto de un PDF ya trae los datos; si no, sus páginas con imágenes se leen también como foto. */
+export async function leerArchivo(archivo, alAvanzar = () => {}, senal = null, basta = () => true) {
   if (archivo.size > MAX_MB * 1048576) throw new Error(`El archivo pesa más de ${MAX_MB} MB.`);
   const parar = () => { if (senal?.aborted) throw cancelado(); };
   const cab = new Uint8Array(await archivo.slice(0, 8).arrayBuffer());
@@ -14,7 +15,7 @@ export async function leerArchivo(archivo, alAvanzar = () => {}, senal = null) {
   const nombre = (archivo.name || '').toLowerCase();
   if (es(0xd0, 0xcf, 0x11, 0xe0)) throw new Error('Es un Word antiguo (.doc). Guárdalo como .docx o PDF y vuelve a subirlo.');
   if (es(0x50, 0x4b)) return { texto: await textoDocx(archivo) };
-  if (es(0x25, 0x50, 0x44, 0x46)) return textoPDF(archivo, alAvanzar, parar);
+  if (es(0x25, 0x50, 0x44, 0x46)) return textoPDF(archivo, alAvanzar, parar, basta);
   if (archivo.type.startsWith('text/') || nombre.endsWith('.txt') || nombre.endsWith('.csv')) return { texto: await archivo.text() };
   let imagen;
   try { imagen = await createImageBitmap(archivo); } catch { throw new Error('No puedo leer este tipo de archivo. Sube un PDF, un Word (.docx) o una foto.'); }
@@ -22,7 +23,7 @@ export async function leerArchivo(archivo, alAvanzar = () => {}, senal = null) {
 }
 
 /* ---------- PDF ---------- */
-async function textoPDF(archivo, alAvanzar, parar) {
+async function textoPDF(archivo, alAvanzar, parar, basta) {
   const pdf = await cargar(() => import(V + 'pdf.js'));
   pdf.GlobalWorkerOptions.workerSrc = V + 'pdf.worker.js';
   parar();
@@ -31,21 +32,26 @@ async function textoPDF(archivo, alAvanzar, parar) {
     throw new Error(e?.name === 'PasswordException' ? 'El PDF tiene contraseña. Guárdalo sin ella o sube una foto.' : 'No se pudo abrir el PDF. Prueba con una foto del estudio.');
   }
   const n = Math.min(doc.numPages, MAX_PAGINAS);
-  const partes = [], imagenes = [];
+  const partes = [], imagenes = [], conImagen = [];
+  const pintar = async (pagina) => {
+    const base = pagina.getViewport({ scale: 1 });
+    const vista = pagina.getViewport({ scale: 2000 / Math.max(base.width, base.height) });
+    const c = lienzo(vista.width, vista.height);
+    await pagina.render({ canvasContext: c.getContext('2d'), viewport: vista, canvas: c }).promise;
+    imagenes.push(c);
+  };
   for (let i = 1; i <= n; i++) {
     parar();
     alAvanzar(0.5 * i / n, `Página ${i} de ${n}`);
     const pagina = await doc.getPage(i);
     const texto = renglones((await pagina.getTextContent()).items);
-    if (texto.replace(/\s/g, '').length >= 40) partes.push(texto);
-    else {   // página escaneada: se pinta y se lee como foto
-      const base = pagina.getViewport({ scale: 1 });
-      const vista = pagina.getViewport({ scale: 2000 / Math.max(base.width, base.height) });
-      const c = lienzo(vista.width, vista.height);
-      await pagina.render({ canvasContext: c.getContext('2d'), viewport: vista, canvas: c }).promise;
-      imagenes.push(c);
-    }
+    if (texto.replace(/\s/g, '').length < 40) { await pintar(pagina); continue; }   // página escaneada: se pinta y se lee como foto
+    partes.push(texto);
+    const { fnArray } = await pagina.getOperatorList();
+    if (fnArray.includes(pdf.OPS.paintImageXObject)) conImagen.push(pagina);
   }
+  // Hay formatos con los nombres ("Peso", "Grasa") dentro de una imagen y solo los números como texto
+  if (!imagenes.length && !basta(partes.join('\n'))) for (const pagina of conImagen.slice(0, 3)) { parar(); await pintar(pagina); }
   await doc.cleanup?.();
   if (!imagenes.length) return { texto: partes.join('\n') };
   const leido = await ocr(imagenes, (a, t) => alAvanzar(0.5 + a / 2, t), parar);

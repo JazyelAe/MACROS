@@ -1,0 +1,270 @@
+// Perfil social, amigos, publicaciones y avisos en Firestore. Lo ven solo su dueño y los amigos que aceptó (firestore.rules).
+import {
+  doc, getDoc, getDocFromCache, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, writeBatch,
+  serverTimestamp, deleteField, arrayUnion, arrayRemove
+} from './vendor/firebase.js';
+import { db } from './servicios.js';
+import { leerConsulta } from './lectura.js';
+import { catalogo, entrenosEntre } from './datos-entreno.js';
+import { recordsPublicos, idPar } from './social.js';
+import { fechaLocal, sumarDias } from './fechas.js';
+
+const DIAS_CAL = 400;
+const social = (uid) => doc(db, 'social', uid);
+const privado = (uid) => doc(db, 'users', uid, 'privado', 'social');
+const publicacion = (uid, id) => doc(db, 'social', uid, 'publicaciones', id);
+const comentarios = (uid, id) => collection(db, 'social', uid, 'publicaciones', id, 'comentarios');
+const avisos = (uid) => collection(db, 'social', uid, 'avisos');
+
+const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+/** 24 caracteres al azar: no se puede adivinar ni probando muchos. */
+function codigoNuevo() {
+  let c = '';
+  while (c.length < 24) for (const n of crypto.getRandomValues(new Uint8Array(32))) if (n < LETRAS.length * 4 && c.length < 24) c += LETRAS[n % LETRAS.length];
+  return c;
+}
+export function exigirRed() {
+  if (!navigator.onLine) throw new Error('Necesitas conexión para esto.');
+}
+const tsJSON = (o) => JSON.stringify(Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, v && typeof v === 'object' ? Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)) : v]));
+
+/* ---------- Mi perfil ---------- */
+const memoria = new Map();   // uid → perfil social ya leído en esta sesión
+const datos = (s) => (s.exists() ? s.data() : null);
+
+/** Perfil social de alguien: primero lo guardado en el teléfono; `fresco` pregunta al servidor. null = no existe. */
+export async function leerSocial(uid, { fresco = false } = {}) {
+  if (!fresco) {
+    if (memoria.has(uid)) return memoria.get(uid);
+    const local = await getDocFromCache(social(uid)).catch(() => null);
+    if (local?.exists()) { memoria.set(uid, local.data()); return local.data(); }
+  }
+  const d = datos(await getDoc(social(uid)));
+  if (d) memoria.set(uid, d); else memoria.delete(uid);
+  return d;
+}
+export const olvidarSocial = () => memoria.clear();
+export const leerPrivado = async (uid) => datos(await getDoc(privado(uid)));
+
+async function calendarioDe(uid) {
+  const hoy = fechaLocal();
+  const lista = await entrenosEntre(uid, sumarDias(hoy, -DIAS_CAL), hoy);
+  return Object.fromEntries(lista.map((e) => [e.fecha, String(e.rutinaNombre || 'Entrenamiento').slice(0, 60)]));
+}
+const relativaDe = (priv, perfil) => (priv?.relativa && priv.sexo && perfil?.ultimoPeso?.kg ? { sexo: priv.sexo, pesoKg: perfil.ultimoPeso.kg } : null);
+
+/** Crea o cambia el perfil. `foto`: undefined = igual, null = quitarla. */
+export async function guardarSocial(uid, perfil, { username, nombre, bio, foto }) {
+  exigirRed();
+  const actual = await leerSocial(uid, { fresco: true });
+  const cambiaNombre = actual?.username !== username;
+  const ocupado = () => new Error(`@${username} ya está en uso. Prueba con otro.`);
+  let reservado = !cambiaNombre;
+  if (cambiaNombre) {
+    const u = datos(await getDoc(doc(db, 'usernames', username)));
+    if (u && u.uid !== uid) throw ocupado();
+    reservado = Boolean(u);
+  }
+  const b = writeBatch(db);
+  if (!reservado) b.set(doc(db, 'usernames', username), { uid });
+  if (actual && cambiaNombre) b.delete(doc(db, 'usernames', actual.username));
+  if (actual) {
+    b.update(social(uid), { username, nombre, bio, ...(foto === undefined ? {} : { foto: foto ?? deleteField() }), modificado: serverTimestamp() });
+    const p = await leerPrivado(uid);
+    if (cambiaNombre && p?.codigo) b.set(doc(db, 'codigos', p.codigo), { uid, username });
+  } else {
+    const codigo = codigoNuevo();
+    const [cat, cal] = await Promise.all([catalogo(uid, perfil), calendarioDe(uid)]);
+    b.set(social(uid), { username, nombre, bio, ...(foto ? { foto } : {}), records: recordsPublicos(cat), cal, modificado: serverTimestamp() });
+    b.set(doc(db, 'codigos', codigo), { uid, username });
+    b.set(privado(uid), { codigo });
+  }
+  try { await b.commit(); } catch (e) {
+    // Alguien pudo reservar el nombre entre la consulta y el guardado.
+    if (e.code === 'permission-denied' && !reservado && (await getDoc(doc(db, 'usernames', username))).data()?.uid) throw ocupado();
+    throw e;
+  }
+  return leerSocial(uid, { fresco: true });
+}
+
+/** Pone al día los récords públicos (y los puntos relativos) si cambiaron. No hace nada sin perfil social. */
+export async function sincronizarSocial(uid, perfil, { calendario = false } = {}) {
+  const s = await leerSocial(uid, { fresco: calendario && navigator.onLine });   // pudo cambiar desde otro teléfono
+  if (!s) return null;
+  const [cat, priv] = await Promise.all([catalogo(uid, perfil), leerPrivado(uid)]);
+  const cambios = {};
+  const records = recordsPublicos(cat, relativaDe(priv, perfil));
+  if (tsJSON(records) !== tsJSON(s.records)) cambios.records = records;
+  if (calendario) { const cal = await calendarioDe(uid); if (tsJSON(cal) !== tsJSON(s.cal)) cambios.cal = cal; }
+  if (!Object.keys(cambios).length) return s;
+  memoria.set(uid, { ...s, ...cambios });
+  await updateDoc(social(uid), { ...cambios, modificado: serverTimestamp() });
+  return memoria.get(uid);
+}
+/** Al terminar un entrenamiento: el día en el calendario y los récords. Sin conexión queda en la cola de Firestore. */
+export async function alTerminar(uid, perfil, sesion) {
+  const s = await leerSocial(uid);
+  if (!s) return;
+  const nombre = String(sesion.rutinaNombre || 'Entrenamiento').slice(0, 60);
+  memoria.set(uid, { ...s, cal: { ...s.cal, [sesion.fecha]: nombre } });
+  updateDoc(social(uid), { [`cal.${sesion.fecha}`]: nombre, modificado: serverTimestamp() }).catch((e) => console.warn('Calendario social:', e));
+  await sincronizarSocial(uid, perfil);
+}
+
+/** Participar o no en la tabla de fuerza relativa. */
+export async function guardarRelativa(uid, perfil, relativa, sexo) {
+  exigirRed();
+  await updateDoc(privado(uid), { relativa, ...(sexo ? { sexo } : {}) });
+  return sincronizarSocial(uid, perfil);
+}
+
+/** Un código nuevo deja inservible el QR anterior. Los amigos que ya tienes se quedan. */
+export async function cambiarCodigo(uid) {
+  exigirRed();
+  const [s, p] = await Promise.all([leerSocial(uid), leerPrivado(uid)]);
+  const codigo = codigoNuevo(), b = writeBatch(db);
+  if (p?.codigo) b.delete(doc(db, 'codigos', p.codigo));
+  b.set(doc(db, 'codigos', codigo), { uid, username: s.username });
+  b.set(privado(uid), { ...p, codigo });
+  await b.commit();
+  return codigo;
+}
+
+/* ---------- Amigos ---------- */
+export async function amigos(uid, { rapida = true } = {}) {
+  const s = await leerConsulta(query(collection(db, 'amistades'), where('uids', 'array-contains', uid)), rapida && `${uid}/amistades`);
+  return s.docs.map((d) => d.data().uids.find((u) => u !== uid));
+}
+/** Perfiles de mis amigos y el mío, frescos si hay red. Uno que falle no tira a los demás. */
+export async function personas(uid) {
+  const ids = [uid, ...await amigos(uid, { rapida: !navigator.onLine })];
+  const lista = await Promise.all(ids.map((id) => leerSocial(id, { fresco: navigator.onLine }).catch(() => leerSocial(id).catch(() => null))));
+  return ids.map((id, i) => lista[i] && { uid: id, yo: id === uid, ...lista[i] }).filter(Boolean);
+}
+const lista = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.ts - a.ts);
+export const solicitudesRecibidas = async (uid) => lista(await getDocs(query(collection(db, 'solicitudes'), where('para', '==', uid))));
+export const solicitudesEnviadas = async (uid) => lista(await getDocs(query(collection(db, 'solicitudes'), where('de', '==', uid))));
+
+/** Con el código leído del QR. Devuelve {estado: 'enviada' | 'amigos' | 'repetida', username}. */
+export async function solicitar(uid, codigo) {
+  exigirRed();
+  const c = datos(await getDoc(doc(db, 'codigos', codigo)));
+  if (!c) throw new Error('Ese QR ya no sirve. Pídele que te enseñe el actual.');
+  if (c.uid === uid) throw new Error('Ese es tu propio QR.');
+  const { username } = c;
+  if ((await amigos(uid, { rapida: false })).includes(c.uid)) return { estado: 'repetida', username };
+  const suya = (await solicitudesRecibidas(uid)).find((s) => s.de === c.uid);
+  if (suya) { await aceptar(uid, suya); return { estado: 'amigos', username }; }   // ya te la había mandado: los dos quieren
+  if ((await solicitudesEnviadas(uid)).some((s) => s.para === c.uid)) return { estado: 'enviada', username };
+  const yo = await leerSocial(uid, { fresco: true });
+  await setDoc(doc(db, 'solicitudes', `${uid}_${c.uid}`), {
+    de: uid, para: c.uid, paraUsername: username, codigo, username: yo.username, nombre: yo.nombre, ...(yo.foto ? { foto: yo.foto } : {}), ts: Date.now()
+  });
+  return { estado: 'enviada', username };
+}
+export async function aceptar(uid, s) {
+  exigirRed();
+  const cruzada = (await solicitudesEnviadas(uid)).find((x) => x.para === s.de);
+  const b = writeBatch(db);
+  b.set(doc(db, 'amistades', idPar(uid, s.de)), { uids: [uid, s.de].sort(), ts: Date.now() });
+  b.delete(doc(db, 'solicitudes', s.id));
+  if (cruzada) b.delete(doc(db, 'solicitudes', cruzada.id));
+  await b.commit();
+}
+export async function quitarSolicitud(id) { exigirRed(); await deleteDoc(doc(db, 'solicitudes', id)); }
+export async function quitarAmigo(uid, otro) {
+  exigirRed();
+  await deleteDoc(doc(db, 'amistades', idPar(uid, otro)));
+  memoria.delete(otro);
+}
+
+/* ---------- Publicaciones ---------- */
+/** `yo` = quien mira. Las mías salen de lo guardado y se comparan después; las de otros se piden al servidor. */
+export async function publicaciones(uid, cuantas = 10, yo = uid) {
+  const s = await leerConsulta(query(collection(db, 'social', uid, 'publicaciones'), orderBy('ts', 'desc'), limit(cuantas)), (uid === yo || !navigator.onLine) && `${yo}/pub-${uid}-${cuantas}`);
+  return s.docs.map((d) => ({ id: d.id, uid, ...d.data() }));
+}
+export const estaPublicado = async (uid, id) => (await getDoc(publicacion(uid, id))).exists();
+export async function publicar(uid, id, p, foto = null) {
+  exigirRed();
+  const b = writeBatch(db);
+  if (foto) b.set(doc(db, 'social', uid, 'fotos', id), { datos: foto });
+  b.set(publicacion(uid, id), { ...p, ...(foto ? { foto: true } : {}), animos: [], ts: Date.now() });
+  await b.commit();
+}
+async function borrarRefs(refs) {
+  for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach((r) => b.delete(r)); await b.commit(); }
+}
+export async function despublicar(uid, id) {
+  exigirRed();
+  const c = await getDocs(comentarios(uid, id));
+  await borrarRefs([...c.docs.map((d) => d.ref), doc(db, 'social', uid, 'fotos', id), publicacion(uid, id)]);
+}
+/** La foto no cambia nunca: si ya se vio en este teléfono no se vuelve a bajar. */
+export async function fotoDe(uid, id) {
+  const r = doc(db, 'social', uid, 'fotos', id);
+  const local = await getDocFromCache(r).catch(() => null);
+  return (local?.exists() ? local : await getDoc(r)).data()?.datos || null;
+}
+
+const huella = (uid, de, id) => setDoc(doc(db, 'users', uid, 'huellas', id), { de });
+export async function animar(uid, username, p, dar) {
+  exigirRed();
+  await huella(uid, p.uid, p.id);
+  await updateDoc(publicacion(p.uid, p.id), { animos: dar ? arrayUnion(uid) : arrayRemove(uid) });
+  if (p.uid === uid) return;
+  const a = doc(avisos(p.uid), `animo_${p.id}_${uid}`);
+  (dar ? setDoc(a, { tipo: 'animo', uid, username, pub: p.id, ts: Date.now() }) : getDocs(query(avisos(p.uid), where('uid', '==', uid)))
+    .then((s) => borrarRefs(s.docs.filter((d) => d.id === a.id).map((d) => d.ref)))).catch((e) => console.warn('Aviso:', e));
+}
+export async function leerComentarios(uid, id) {
+  return (await getDocs(query(comentarios(uid, id), orderBy('ts'), limit(100)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+export async function comentar(uid, username, p, texto) {
+  exigirRed();
+  await huella(uid, p.uid, p.id);
+  const r = doc(comentarios(p.uid, p.id)), c = { uid, username, texto, ts: Date.now() };
+  await setDoc(r, c);
+  if (p.uid !== uid) setDoc(doc(avisos(p.uid), r.id), { tipo: 'comentario', uid, username, pub: p.id, ts: c.ts }).catch((e) => console.warn('Aviso:', e));
+  return { id: r.id, ...c };
+}
+export async function borrarComentario(p, id) { exigirRed(); await deleteDoc(doc(comentarios(p.uid, p.id), id)); }
+
+/* ---------- Avisos ---------- */
+export const leerAvisos = async (uid) => lista(await getDocs(avisos(uid)));
+export const borrarAvisos = (uid, ids) => borrarRefs(ids.map((id) => doc(avisos(uid), id)));
+/** Cuántas cosas nuevas hay (solicitudes y avisos). 0 si no hay red o todavía no hay perfil social. */
+export async function novedades(uid) {
+  if (!navigator.onLine || !await leerSocial(uid)) return 0;
+  const [s, a] = await Promise.all([solicitudesRecibidas(uid), leerAvisos(uid)]);
+  return s.length + a.length;
+}
+
+/* ---------- Eliminar la cuenta ---------- */
+export async function borrarSocial(uid) {
+  let s;
+  try { s = await leerSocial(uid, { fresco: true }); } catch (e) {
+    if (e.code === 'permission-denied') return;   // reglas sin la parte social: no puede haber nada que borrar
+    throw e;
+  }
+  // Lo que escribí en publicaciones de otros
+  const h = await getDocs(collection(db, 'users', uid, 'huellas'));
+  for (const d of h.docs) {
+    const { de } = d.data();
+    const mios = await getDocs(query(comentarios(de, d.id), where('uid', '==', uid)));
+    await borrarRefs(mios.docs.map((x) => x.ref));
+    await updateDoc(publicacion(de, d.id), { animos: arrayRemove(uid) }).catch(() => {});   // la publicación ya no existe o ya no somos amigos
+  }
+  for (const de of new Set(h.docs.map((d) => d.data().de))) {
+    if (de !== uid) await borrarRefs((await getDocs(query(avisos(de), where('uid', '==', uid)))).docs.map((x) => x.ref));
+  }
+  await borrarRefs(h.docs.map((d) => d.ref));
+  for (const p of (await getDocs(collection(db, 'social', uid, 'publicaciones'))).docs) await despublicar(uid, p.id);
+  const [av, rec, env, am, priv] = await Promise.all([getDocs(avisos(uid)), solicitudesRecibidas(uid), solicitudesEnviadas(uid), amigos(uid, { rapida: false }), leerPrivado(uid)]);
+  await borrarRefs([
+    ...av.docs.map((d) => d.ref), ...[...rec, ...env].map((x) => doc(db, 'solicitudes', x.id)), ...am.map((o) => doc(db, 'amistades', idPar(uid, o))),
+    ...(priv?.codigo ? [doc(db, 'codigos', priv.codigo)] : []), ...(priv ? [privado(uid)] : []),
+    ...(s ? [doc(db, 'usernames', s.username), social(uid)] : [])
+  ]);
+  memoria.clear();
+}

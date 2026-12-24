@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v18';
+const VERSION = 'v19';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian.
@@ -24,6 +24,7 @@ const APP_SHELL = [
   'js/ui/modal.js', 'js/ui/carga.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
   'js/datos-dias.js', 'js/lectura.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
+  'js/social.js', 'js/datos-social.js', 'js/foto.js', 'js/ui/calendario.js', 'js/ui/publicacion.js', 'js/ui/social.js', 'js/ui/comparar.js',
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
   'js/ui/progreso.js', 'js/ui/metas-ui.js', 'js/ui/reportes.js', 'js/ui/respaldo.js',
   'datos/ejercicios.json', 'datos/alimentos.json', 'datos/habilidades.json',

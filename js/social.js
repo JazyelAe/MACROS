@@ -1,0 +1,119 @@
+// Lo social que no toca la red: nombres de usuario, código QR, calendario por rutina, récords públicos y comparaciones.
+import { sumarDias, diaSemana } from './fechas.js';
+
+/* ---------- Identidad ---------- */
+export const normalizarUsuario = (t) => String(t || '').trim().replace(/^@/, '').toLowerCase();
+/** Devuelve el motivo por el que no sirve, o null si está bien. */
+export function errorUsuario(u) {
+  if (u.length < 3 || u.length > 20) return 'El nombre de usuario lleva de 3 a 20 caracteres.';
+  if (!/^[a-z0-9._]+$/.test(u)) return 'Usa solo letras sin acento, números, punto y guion bajo.';
+  return null;
+}
+export const sugerirUsuario = (nombre) => String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 20);
+
+const PREFIJO_QR = 'macros:amigo:';
+export const textoQR = (codigo) => PREFIJO_QR + codigo;
+/** Código de amigo contenido en un QR, o null si el QR no es de la app. */
+export function codigoDeQR(texto) {
+  const m = new RegExp(`^${PREFIJO_QR}([A-Za-z0-9]{24})$`).exec(String(texto || '').trim());
+  return m ? m[1] : null;
+}
+/** Id de una amistad: siempre el mismo para los dos. */
+export const idPar = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+
+/* ---------- Calendario ---------- */
+export const TONOS = 6;   // más grises ya no se distinguen: del séptimo en adelante se repite el último con otro contorno
+
+/** Siglas que acompañan al color: «Torso A» → TA, «Pierna» → Pi. */
+export function siglas(nombre) {
+  const p = String(nombre || '').trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return '·';
+  return p.length > 1 ? (p[0][0] + p[1][0]).toUpperCase() : p[0][0].toUpperCase() + (p[0][1] || '').toLowerCase();
+}
+/** Tono (1…7) de cada rutina, por orden de lista. `primero` son las rutinas actuales; las demás siguen por orden de aparición. */
+export function tonosDe(nombres, primero = []) {
+  const orden = [...new Set([...primero, ...nombres])];
+  return Object.fromEntries(orden.map((n, i) => [n, Math.min(i, TONOS) + 1]));
+}
+/** Casillas de un mes 'AAAA-MM' empezando en lunes: null (hueco) o la fecha. */
+export function casillasMes(mes) {
+  const uno = `${mes}-01`;
+  const casillas = Array(diaSemana(uno) - 1).fill(null);
+  for (let f = uno; f.startsWith(mes); f = sumarDias(f, 1)) casillas.push(f);
+  return casillas;
+}
+export function mesVecino(mes, paso) {
+  const [a, m] = mes.split('-').map(Number);
+  const n = a * 12 + (m - 1) + paso;
+  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
+}
+
+/* ---------- Récords y fuerza ---------- */
+// DOTS (powerlifting): puntos = kg levantados × 500 / polinomio del peso corporal. Hay una curva para hombres y otra para mujeres.
+const DOTS = {
+  h: { c: [-307.75076, 24.0900756, -0.1918759221, 0.0007391293, -0.000001093], max: 210 },
+  m: { c: [-57.96288, 13.6175032, -0.1126655495, 0.0005158568, -0.0000010706], max: 150 }
+};
+export function dots(kg, pesoKg, sexo) {
+  const f = DOTS[sexo];
+  if (!f || !(kg > 0) || !(pesoKg > 0)) return null;
+  const x = Math.min(f.max, Math.max(40, pesoKg));
+  return Math.round(kg * 500 / f.c.reduce((t, c, i) => t + c * x ** i, 0) * 10) / 10;
+}
+
+/** Récords que ven los amigos: nombre, 1RM estimado, mejor peso, fecha y, solo si se activó, los puntos relativos. */
+export function recordsPublicos(catalogo, relativa = null) {
+  const r = {};
+  for (const e of Object.values(catalogo)) {
+    if (!(e.records?.pesoKg > 0)) continue;
+    const rm = e.records.unoRMKg || e.records.pesoKg;
+    const pts = relativa ? dots(rm, relativa.pesoKg, relativa.sexo) : null;
+    r[e.id] = { n: String(e.nombre).slice(0, 60), kg: e.records.pesoKg, rm, f: e.records.unoRMFecha || e.records.pesoFecha || '', ...(pts ? { pts } : {}) };
+  }
+  return r;
+}
+const MEDIDA = { rm: 'rm', kg: 'kg', pts: 'pts' };
+/** Tabla de un ejercicio, del más fuerte al menos. Con empate comparten lugar. personas: [{uid, records}] */
+export function tabla(personas, ejercicioId, medida) {
+  const k = MEDIDA[medida];
+  const filas = personas.map((p) => ({ ...p, valor: p.records?.[ejercicioId]?.[k] })).filter((p) => p.valor > 0).sort((a, b) => b.valor - a.valor);
+  filas.forEach((f, i) => { f.lugar = i && filas[i - 1].valor === f.valor ? filas[i - 1].lugar : i + 1; f.pct = Math.round(f.valor / filas[0].valor * 100); });
+  return filas;
+}
+/** Ejercicios de la biblioteca (los propios no son comparables) y cuántas personas tienen récord en cada uno. */
+export function comparables(personas) {
+  const m = {};
+  for (const p of personas) for (const [id, r] of Object.entries(p.records || {})) if (id.startsWith('b-')) (m[id] ||= { id, nombre: r.n, personas: 0 }).personas++;
+  return Object.values(m).sort((a, b) => b.personas - a.personas || a.nombre.localeCompare(b.nombre));
+}
+/** Duelo: ejercicios que los dos tienen y quién gana cada uno. */
+export function duelo(a, b, medida) {
+  const k = MEDIDA[medida];
+  const filas = Object.keys(a || {}).filter((id) => id.startsWith('b-') && a[id][k] > 0 && b?.[id]?.[k] > 0)
+    .map((id) => ({ id, nombre: a[id].n, a: a[id][k], b: b[id][k] })).sort((x, y) => x.nombre.localeCompare(y.nombre));
+  return { filas, a: filas.filter((f) => f.a > f.b).length, b: filas.filter((f) => f.b > f.a).length };
+}
+
+/* ---------- Publicaciones ---------- */
+/** Lo que se publica de un entrenamiento: nada de notas ni de datos del cuerpo. */
+export function publicacionDe(entreno, texto = '') {
+  const recs = entreno.resumen?.recs || [];
+  const ejercicios = Object.values(entreno.ejercicios || {}).sort((a, b) => a.orden - b.orden).map((e) => {
+    const s = Object.values(e.series || {}).filter((x) => x.hecha && x.tipo !== 'calentamiento' && x.reps > 0);
+    if (!s.length) return null;
+    const m = s.reduce((x, y) => ((y.kg || 0) > (x.kg || 0) || ((y.kg || 0) === (x.kg || 0) && y.reps > x.reps) ? y : x));
+    return { id: e.ejercicioId, n: String(e.nombre).slice(0, 60), series: s.length, valor: m.valor || 0, unidad: m.unidad || 'kg', reps: m.reps, record: recs.includes(e.ejercicioId) };
+  }).filter(Boolean).slice(0, 30);
+  const r = entreno.resumen || {};
+  return { fecha: entreno.fecha, rutina: String(entreno.rutinaNombre || 'Entrenamiento').slice(0, 60), texto: texto.trim().slice(0, 300),
+    minutos: r.minutos || 0, series: r.series || 0, volumenKg: Math.round(r.volumenKg || 0), ejercicios };
+}
+export function hace(ts, ahora = Date.now()) {
+  const m = Math.max(0, Math.floor((ahora - ts) / 60000));
+  if (m < 1) return 'ahora';
+  if (m < 60) return `hace ${m} min`;
+  if (m < 1440) return `hace ${Math.floor(m / 60)} h`;
+  const d = Math.floor(m / 1440);
+  return d === 1 ? 'hace 1 día' : d < 30 ? `hace ${d} días` : new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(ts);
+}

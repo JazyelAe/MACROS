@@ -6,7 +6,7 @@ import { backend } from '../auth.js';
 const fecha = (iso) => iso ? new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
 export function pantallaAdmin(main, ctx) {
-  if (!ctx.claims.admin) { location.hash = '#/perfil'; return; }
+  if (!ctx.claims.admin) { location.hash = '#/configuracion'; return; }
   main.innerHTML = `
     <section class="tarjeta vidrio pila">
       <h2>Nueva invitación</h2>

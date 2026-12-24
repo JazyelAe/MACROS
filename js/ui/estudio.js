@@ -28,7 +28,7 @@ async function leer(ctx, archivo, alGuardar) {
       d.querySelector('press-carga')?.setAttribute('avance', String(0.08 + 0.86 * a));
       const p = d.querySelector('#paso');
       if (p && paso !== p.textContent) p.textContent = paso;
-    }, corte.signal);
+    }, corte.signal, (t) => { const { valores: v } = leerEstudio(t, fechaLocal()); return Boolean(v.kg?.seguro || v.grasaPct?.seguro || v.musculoKg?.seguro); });
     if (corte.signal.aborted) return;
     await d.querySelector('press-carga').terminar();
     if (corte.signal.aborted) return;

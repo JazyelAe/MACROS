@@ -15,7 +15,7 @@ export const AYUDA_TIPO = {
 
 /**
  * Configuración de entrenamiento por omisión: valores GENÉRICOS de ejemplo.
- * La configuración real de cada persona se captura en la app (Perfil → Entrenamiento) y vive en su perfil.
+ * La configuración real de cada persona se captura en la app (Configuración → Entrenamiento) y vive en su perfil.
  */
 export const AJUSTES_BASE = {
   plantillaHD: { principal: { aprox: [{ pct: 40, reps: 10 }, { pct: 65, reps: 5 }] }, segunda: { aprox: [{ pct: 60, reps: 5 }] }, backoffPct: -15 },

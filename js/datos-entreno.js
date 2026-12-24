@@ -94,6 +94,12 @@ export async function historial(uid, despuesDe = null) {
   };
 }
 
+/** Entrenos terminados entre dos fechas (incluidas), del más antiguo al más reciente. */
+export async function entrenosEntre(uid, desde, hasta, clave = null) {
+  const s = await leerConsulta(query(col(uid, 'entrenos'), where('fecha', '>=', desde), where('fecha', '<=', hasta), orderBy('fecha')), clave);
+  return s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.estado === 'terminado').sort((a, b) => a.fecha.localeCompare(b.fecha) || a.inicio - b.inicio);
+}
+
 /** Suma la sesión al resumen del día (varias sesiones en un día se acumulan). */
 export function sumarAlDia(uid, fecha, id, r) {
   return escribirDia(uid, fecha, {

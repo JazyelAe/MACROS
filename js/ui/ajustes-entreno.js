@@ -36,7 +36,7 @@ export function pantallaAjustes(main, ctx) {
       </section>
       <section class="tarjeta vidrio">
         <h2>Redondeo por equipo</h2>
-        <p class="suave chico">En la unidad de cada equipo (Perfil). Cada ejercicio puede tener el suyo.</p>
+        <p class="suave chico">En la unidad de cada equipo (Configuración). Cada ejercicio puede tener el suyo.</p>
         <ul class="lista">${Object.entries(EQUIPOS).map(([k, n]) => `<li><span>${n} (${esc(ctx.perfil.unidades?.[k] || 'kg')})</span><input class="mini" type="number" inputmode="decimal" step="any" data-inc="${k}" value="${aj.incrementos[k]}"></li>`).join('')}</ul>
       </section>
       <section class="tarjeta vidrio">

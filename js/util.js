@@ -43,7 +43,7 @@ const ERRORES = {
   'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.',
   'auth/network-request-failed': 'Sin conexión. Inténtalo cuando tengas internet.',
   'auth/requires-recent-login': 'Por seguridad, vuelve a escribir tu contraseña.',
-  'permission-denied': 'Sin permiso. ¿Ya canjeaste tu invitación?',
+  'permission-denied': 'Sin permiso para hacer eso.',
   'unavailable': 'Sin conexión con el servidor.'
 };
 export function mensajeError(e) {
@@ -53,6 +53,8 @@ export function mensajeError(e) {
 const trazo = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const ICONOS = {
   empezar: trazo('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'),
+  ajustes: trazo('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
+  basura: trazo('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
   mas: trazo('<path d="M12 5v14M5 12h14"/>'),
   abrir: trazo('<path d="M6 9l6 6 6-6"/>'),
   luna: trazo('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),

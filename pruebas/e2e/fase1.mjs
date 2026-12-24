@@ -88,6 +88,7 @@ await pagina.getByText('Hola, Ejemplo').waitFor({ timeout: 15000 });
 ok('Abre sin conexión (app shell + perfil desde caché)', true);
 await pagina.getByText('Sin conexión').first().waitFor();
 await pagina.click('a[data-ruta=perfil]');
+await pagina.getByRole('link', { name: 'Configuración' }).click();
 await pagina.getByRole('link', { name: /Nombre y estatura/ }).click();
 await pagina.fill('#nombre', 'Ejemplo Offline');
 await pagina.getByRole('button', { name: 'Guardar cambios' }).click();
@@ -104,6 +105,7 @@ ok('Al reconectar sube el cambio al servidor', tras.fields?.nombre?.stringValue 
 
 // 9) Cerrar sesión y volver a entrar
 await pagina.click('a[data-ruta=perfil]');
+await pagina.getByRole('link', { name: 'Configuración' }).click();
 await pagina.getByRole('link', { name: /Sesión y cuenta/ }).click();
 await pagina.getByRole('button', { name: 'Cerrar sesión' }).click();
 await pagina.getByRole('button', { name: 'Entrar' }).waitFor();
@@ -112,10 +114,12 @@ await pagina.fill('#clave', 'clave-segura-123');
 await pagina.getByRole('button', { name: 'Entrar' }).click();
 await pagina.locator('#salir').waitFor();
 await pagina.click('a[data-ruta=perfil]');
+await pagina.getByRole('link', { name: 'Configuración' }).click();
 ok('Cerrar sesión y volver a entrar (conserva la pantalla y los datos)', (await pagina.getByRole('link', { name: /Nombre y estatura/ }).innerText()).includes('Ejemplo Offline'));
 
 // 10) Eliminar cuenta (contraseña incorrecta primero)
 await pagina.click('a[data-ruta=perfil]');
+await pagina.getByRole('link', { name: 'Configuración' }).click();
 await pagina.getByRole('link', { name: /Sesión y cuenta/ }).click();
 await pagina.fill('#clave-borrar', 'equivocada');
 await pagina.getByRole('button', { name: 'Eliminar mi cuenta y mis datos' }).click();

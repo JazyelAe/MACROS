@@ -2,6 +2,7 @@ rules_version = '2';
 
 // Reglas de Macros.
 // - Cada persona solo accede a users/{su uid}/...
+// - Lo social vive aparte (social, publicaciones): lo ven su dueño y los amigos que aceptó, nadie más.
 // - Además debe ser MIEMBRO: claim `miembro` que pone Apps Script al aceptar una invitación.
 // - Cada documento se valida: campos permitidos, tipos y tamaños.
 // - Todo lo que no está aquí está cerrado (incluida la colección de invitaciones, que solo
@@ -258,6 +259,151 @@ service cloud.firestore {
         && request.resource.data.periodo == id
         && request.resource.data.datos is map
         && request.resource.data.modificado == request.time;
+    }
+
+    // ---------- Social ----------
+    function yo() { return request.auth.uid; }
+    function miembro() { return request.auth != null && request.auth.token.miembro == true; }
+    function ruta(col, id) { return /databases/$(database)/documents/$(col)/$(id); }
+    function par(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function amigo(uid) { return miembro() && exists(ruta('amistades', par(yo(), uid))); }
+    function puedeVer(uid) { return dueno(uid) || amigo(uid); }
+    // Solo imágenes JPEG incrustadas: nunca una dirección de otro sitio.
+    function imagen(f, max) { return f is string && f.size() <= max && f[0:23] == 'data:image/jpeg;base64,'; }
+
+    // Preferencias que nadie más ve: código del QR, sexo para la fórmula y si participa en fuerza relativa.
+    match /users/{uid}/privado/social {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid)
+        && request.resource.data.keys().hasOnly(['codigo', 'relativa', 'sexo'])
+        && request.resource.data.codigo is string && request.resource.data.codigo.size() == 24
+        && (!('relativa' in request.resource.data) || request.resource.data.relativa is bool)
+        && (!('sexo' in request.resource.data) || request.resource.data.sexo in ['h', 'm']);
+    }
+    // Dónde ha comentado o reaccionado, para poder borrarlo al eliminar la cuenta.
+    match /users/{uid}/huellas/{pub} {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid) && request.resource.data.keys().hasOnly(['de']) && textoCorto(request.resource.data.de, 128);
+    }
+
+    // Un nombre de usuario es de quien lo reserva primero. No se puede listar.
+    match /usernames/{nombre} {
+      allow get: if miembro();
+      allow create: if miembro() && nombre.matches('^[a-z0-9._]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == yo();
+      allow delete: if miembro() && resource.data.uid == yo();
+    }
+    // Código del QR → persona. Solo sirve si ya se conoce el código: no se puede listar.
+    match /codigos/{codigo} {
+      allow get: if miembro();
+      allow create: if miembro() && codigo.matches('^[A-Za-z0-9]{24}$') && codigoValido();
+      allow update: if miembro() && resource.data.uid == yo() && codigoValido();
+      allow delete: if miembro() && resource.data.uid == yo();
+    }
+    function codigoValido() {
+      return request.resource.data.keys().hasOnly(['uid', 'username'])
+          && request.resource.data.uid == yo() && textoCorto(request.resource.data.username, 20);
+    }
+
+    function socialValido(s, uid) {
+      return s.keys().hasOnly(['username', 'nombre', 'bio', 'foto', 'records', 'cal', 'modificado'])
+          && s.keys().hasAll(['username', 'nombre', 'records', 'cal', 'modificado'])
+          && s.username is string && s.username.matches('^[a-z0-9._]{3,20}$')
+          && getAfter(ruta('usernames', s.username)).data.uid == uid
+          && textoCorto(s.nombre, 40) && s.nombre.size() > 0
+          && (!('bio' in s) || textoCorto(s.bio, 160))
+          && (!('foto' in s) || imagen(s.foto, 80000))
+          && s.records is map && s.records.size() <= 500
+          && s.cal is map && s.cal.size() <= 500
+          && s.modificado == request.time;
+    }
+    match /social/{uid} {
+      allow get: if puedeVer(uid);
+      allow delete: if dueno(uid);
+      allow create, update: if dueno(uid) && socialValido(request.resource.data, uid);
+
+      match /publicaciones/{id} {
+        allow read: if puedeVer(uid);
+        allow delete: if dueno(uid);
+        allow create: if dueno(uid) && id.size() <= 64 && publicacionValida(request.resource.data);
+        // Reaccionar: cada quien solo se agrega o se quita a sí mismo.
+        allow update: if puedeVer(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['animos'])
+          && request.resource.data.animos is list && request.resource.data.animos.size() <= 100
+          && request.resource.data.animos.toSet().difference(resource.data.animos.toSet()).hasOnly([yo()])
+          && resource.data.animos.toSet().difference(request.resource.data.animos.toSet()).hasOnly([yo()]);
+
+        match /comentarios/{cid} {
+          allow read: if puedeVer(uid) || (miembro() && resource.data.uid == yo());
+          allow create: if puedeVer(uid) && cid.size() <= 64
+            && request.resource.data.keys().hasOnly(['uid', 'username', 'texto', 'ts'])
+            && request.resource.data.uid == yo()
+            && request.resource.data.username == get(ruta('social', yo())).data.username
+            && textoCorto(request.resource.data.texto, 300) && request.resource.data.texto.size() > 0
+            && request.resource.data.ts is number
+            && exists(/databases/$(database)/documents/social/$(uid)/publicaciones/$(id));
+          allow delete: if dueno(uid) || (miembro() && resource.data.uid == yo());
+        }
+      }
+      match /fotos/{id} {
+        allow get: if puedeVer(uid);
+        allow delete: if dueno(uid);
+        allow create: if dueno(uid) && id.size() <= 64 && request.resource.data.keys().hasOnly(['datos']) && imagen(request.resource.data.datos, 420000);
+      }
+      // Avisos para el dueño: alguien reaccionó o comentó.
+      match /avisos/{id} {
+        allow read, delete: if dueno(uid) || (miembro() && resource.data.uid == yo());
+        allow create, update: if amigo(uid) && id.size() <= 200
+          && (resource == null || resource.data.uid == yo())
+          && request.resource.data.keys().hasOnly(['tipo', 'uid', 'username', 'pub', 'ts'])
+          && request.resource.data.tipo in ['animo', 'comentario']
+          && request.resource.data.uid == yo()
+          && request.resource.data.username == get(ruta('social', yo())).data.username
+          && textoCorto(request.resource.data.pub, 64) && request.resource.data.ts is number;
+      }
+    }
+    function publicacionValida(p) {
+      return p.keys().hasOnly(['fecha', 'rutina', 'texto', 'minutos', 'series', 'volumenKg', 'ejercicios', 'foto', 'animos', 'ts'])
+          && p.keys().hasAll(['fecha', 'rutina', 'ejercicios', 'animos', 'ts'])
+          && fechaValida(p.fecha) && textoCorto(p.rutina, 60)
+          && (!('texto' in p) || textoCorto(p.texto, 300))
+          && (!('minutos' in p) || p.minutos is number)
+          && (!('series' in p) || p.series is number)
+          && (!('volumenKg' in p) || p.volumenKg is number)
+          && (!('foto' in p) || p.foto is bool)
+          && p.ejercicios is list && p.ejercicios.size() <= 30
+          && p.animos is list && p.animos.size() == 0
+          && p.ts is number;
+    }
+
+    // Solicitud: solo se puede enviar con el código vigente del QR de la otra persona.
+    match /solicitudes/{id} {
+      allow read, delete: if miembro() && (resource.data.de == yo() || resource.data.para == yo());
+      allow create: if miembro() && solicitudValida(request.resource.data, id);
+    }
+    function solicitudValida(s, id) {
+      return s.keys().hasOnly(['de', 'para', 'paraUsername', 'codigo', 'username', 'nombre', 'foto', 'ts'])
+          && s.de == yo() && s.para is string && s.para != s.de && id == s.de + '_' + s.para
+          && s.codigo is string && s.codigo.matches('^[A-Za-z0-9]{24}$')
+          && get(ruta('codigos', s.codigo)).data.uid == s.para
+          && get(ruta('codigos', s.codigo)).data.username == s.paraUsername
+          && get(ruta('social', yo())).data.username == s.username
+          && get(ruta('social', yo())).data.nombre == s.nombre
+          && (!('foto' in s) || get(ruta('social', yo())).data.foto == s.foto)
+          && !exists(ruta('amistades', par(s.de, s.para)))
+          && s.ts is number;
+    }
+    // Amistad: la crea quien recibió la solicitud. Cualquiera de los dos la termina.
+    match /amistades/{id} {
+      allow read: if miembro() && yo() in resource.data.uids;
+      allow delete: if miembro() && yo() in resource.data.uids;
+      allow create: if miembro() && request.resource.data.keys().hasOnly(['uids', 'ts'])
+        && request.resource.data.uids is list && request.resource.data.uids.size() == 2
+        && request.resource.data.uids[0] < request.resource.data.uids[1]
+        && id == request.resource.data.uids[0] + '_' + request.resource.data.uids[1]
+        && yo() in request.resource.data.uids
+        && request.resource.data.ts is number
+        && exists(ruta('solicitudes', (request.resource.data.uids[0] == yo() ? request.resource.data.uids[1] : request.resource.data.uids[0]) + '_' + yo()));
     }
 
     // Todo lo demás: cerrado.

@@ -1,26 +1,41 @@
-// Escáner de código de barras con la cámara (ZXing en JS; no usa BarcodeDetector ni vibración).
+// Escáner de código de barras o de QR con la cámara (ZXing en JS; no usa BarcodeDetector ni vibración).
 // Si no hay cámara o permiso, queda la captura del código a mano.
 import { abrirModal } from './modal.js';
 import { codigoValido } from '../nutricion.js';
 import { pitido, desbloquearAudio } from '../sonido.js';
 
 let zx = null;
-async function lector() {
+async function lector(qr) {
   if (!zx) zx = await import('../vendor/zxing.js');
   const r = new zx.MultiFormatReader();
   const hints = new Map();
-  hints.set(zx.DecodeHintType.POSSIBLE_FORMATS, [zx.BarcodeFormat.EAN_13, zx.BarcodeFormat.EAN_8, zx.BarcodeFormat.UPC_A, zx.BarcodeFormat.UPC_E]);
+  hints.set(zx.DecodeHintType.POSSIBLE_FORMATS, qr ? [zx.BarcodeFormat.QR_CODE] : [zx.BarcodeFormat.EAN_13, zx.BarcodeFormat.EAN_8, zx.BarcodeFormat.UPC_A, zx.BarcodeFormat.UPC_E]);
   hints.set(zx.DecodeHintType.TRY_HARDER, true);
   r.setHints(hints);
   return r;
 }
 
-/** Abre el escáner. Llama a alCodigo(codigo) con un EAN/UPC válido (de la cámara o escrito). */
-export function abrirEscaner(alCodigo) {
+/** Dibuja un texto como QR (SVG). */
+export async function dibujarQR(texto) {
+  if (!zx) zx = await import('../vendor/zxing.js');
+  const m = zx.QRCodeEncoder.encode(texto, zx.QRCodeDecoderErrorCorrectionLevel.M).getMatrix();
+  let d = '';
+  for (let y = 0; y < m.getHeight(); y++) for (let x = 0; x < m.getWidth(); x++) if (m.get(x, y)) d += `M${x} ${y}h1v1h-1z`;
+  // Siempre negro sobre blanco y con margen: así lo lee cualquier cámara, también en modo oscuro.
+  return `<svg class="qr" viewBox="-4 -4 ${m.getWidth() + 8} ${m.getHeight() + 8}" shape-rendering="crispEdges" role="img" aria-label="Tu código QR"><path d="M-4 -4h${m.getWidth() + 8}v${m.getHeight() + 8}h-${m.getWidth() + 8}z" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+/**
+ * Abre el escáner. Llama a alCodigo(codigo) con un EAN/UPC válido (de la cámara o escrito).
+ * Con `validarQR` lee códigos QR: la función recibe el texto y devuelve el valor útil, o null si ese QR no sirve (sin opción de escribirlo).
+ */
+export function abrirEscaner(alCodigo, { validarQR = null } = {}) {
+  const guia = validarQR ? 'Apunta al QR de tu amigo.' : 'Apunta al código de barras dentro del recuadro.';
+  const otraVia = validarQR ? '' : ', o escribe el código';
   desbloquearAudio();   // el toque que abrió el escáner permite el pitido al leer
   let flujo = null, activo = true, temporizador = null;
   const { d, cerrar } = abrirModal(`
-    <h2>Escanear código</h2>
+    <h2>${validarQR ? 'Escanear QR' : 'Escanear código'}</h2>
     <div class="marco-escaner"><video class="video-escaner" playsinline muted autoplay></video></div>
     <p class="suave chico" id="estado-escaner">Abriendo la cámara…</p>
     <form id="form-codigo" class="fila" hidden>
@@ -28,13 +43,15 @@ export function abrirEscaner(alCodigo) {
       <button class="boton primario" type="submit">Buscar</button>
     </form>
     <button class="boton bloque" type="button" id="cambiar-modo">Escribir el código</button>
-    <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, null, 'escaner');
+    <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, null, validarQR ? 'escaner de-qr' : 'escaner');
   const estado = d.querySelector('#estado-escaner');
   const video = d.querySelector('video');
   const cambiar = d.querySelector('#cambiar-modo');
+  if (validarQR) cambiar.remove();
   // Al escribir, la cámara se oculta y la ventana sube: si el campo quedara donde sale el teclado, iOS empujaría toda la ventana.
   let escribiendo = false;
   const modo = (escribir) => {
+    if (validarQR) { estado.textContent = guia; return; }
     escribiendo = escribir;
     d.classList.toggle('escribiendo', escribir);
     d.querySelector('#form-codigo').hidden = !escribir;
@@ -43,7 +60,7 @@ export function abrirEscaner(alCodigo) {
     cambiar.hidden = escribir && !flujo;
     flujo?.getTracks().forEach((t) => { t.enabled = !escribir; });
     estado.className = 'suave chico';
-    if (flujo) estado.textContent = escribir ? 'Son los números debajo de las barras.' : 'Apunta al código de barras dentro del recuadro.';
+    if (flujo) estado.textContent = escribir ? 'Son los números debajo de las barras.' : guia;
     if (!escribir) video.play().catch(() => {});
   };
   cambiar.addEventListener('click', () => {
@@ -66,37 +83,41 @@ export function abrirEscaner(alCodigo) {
   });
 
   (async () => {
-    if (!navigator.mediaDevices?.getUserMedia) { modo(true); estado.textContent = 'Este navegador no permite usar la cámara. Escribe el código.'; return; }
+    if (!navigator.mediaDevices?.getUserMedia) { modo(true); estado.textContent = `Este navegador no permite usar la cámara.${validarQR ? '' : ' Escribe el código.'}`; return; }
     try {
       flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
     } catch (e) {
       if (!activo) return;
       modo(true);
       estado.textContent = e.name === 'NotAllowedError'
-        ? 'Sin permiso para la cámara. Actívalo en Ajustes › Safari › Cámara, o escribe el código.'
-        : 'No se pudo abrir la cámara. Escribe el código.';
+        ? `Sin permiso para la cámara. Actívalo en Ajustes › Safari › Cámara${otraVia}.`
+        : `No se pudo abrir la cámara.${validarQR ? '' : ' Escribe el código.'}`;
       return;
     }
     if (!activo) { parar(); return; }
     video.srcObject = flujo;
     await video.play().catch(() => {});
     modo(escribiendo);   // pudo empezar a escribir antes de que abriera la cámara
-    const r = await lector();
+    const r = await lector(Boolean(validarQR));
     const lienzo = document.createElement('canvas');
     const g = lienzo.getContext('2d', { willReadFrequently: true });
     const ciclo = () => {
       if (!activo) return;
       if (video.videoWidth && !escribiendo) {
-        // Solo la franja central (más rápido y evita leer otros códigos).
-        const w = video.videoWidth, h = video.videoHeight, alto = Math.round(h * 0.4);
+        // Barras: solo la franja central (más rápido y evita leer otros códigos). QR: el cuadro completo.
+        const w = video.videoWidth, h = video.videoHeight, alto = validarQR ? h : Math.round(h * 0.4);
         lienzo.width = w; lienzo.height = alto;
         g.drawImage(video, 0, (h - alto) / 2, w, alto, 0, 0, w, alto);
         try {
           const bmp = new zx.BinaryBitmap(new zx.HybridBinarizer(new zx.HTMLCanvasElementLuminanceSource(lienzo)));
           const texto = r.decodeWithState(bmp).getText();
-          if (codigoValido(texto)) { pitido(); terminar(texto); return; }
+          if (validarQR) {
+            const valor = validarQR(texto);
+            if (valor) { pitido(); terminar(valor); return; }
+            estado.textContent = 'Ese QR no es de un perfil de Macros.';
+          } else if (codigoValido(texto)) { pitido(); terminar(texto); return; }
         } catch (e) {
-          if (!(e instanceof zx.NotFoundException) && e?.name !== 'NotFoundException') console.warn(e);
+          if (!(e instanceof zx.NotFoundException) && e?.name !== 'NotFoundException' && !validarQR) console.warn(e);   // un QR a medio enfocar falla de varias formas
         }
       }
       temporizador = setTimeout(ciclo, 180);

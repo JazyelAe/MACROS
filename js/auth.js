@@ -6,6 +6,7 @@ import {
 import { auth, usaEmulador } from './servicios.js';
 import { APPS_SCRIPT_URL } from './config.js';
 import { borrarTodosMisDatos } from './datos.js';
+import { borrarSocial } from './datos-social.js';
 
 export const alCambiarSesion = (cb) => onAuthStateChanged(auth, cb);
 export const usuarioActual = () => auth.currentUser;
@@ -51,6 +52,7 @@ export async function canjearInvitacion(codigo) {
 export async function eliminarCuenta(clave) {
   const u = auth.currentUser;
   await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, clave));
+  await borrarSocial(u.uid);
   await borrarTodosMisDatos(u.uid);
   await deleteUser(u);
 }

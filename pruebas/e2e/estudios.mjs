@@ -28,6 +28,14 @@ const escritorio = await navegador.newContext({ deviceScaleFactor: 2 });   // co
 const tmp = await escritorio.newPage();
 await tmp.setContent(html('15/11/2026', '70.5', '18.2', '32.6'));
 const pdf = await tmp.pdf();
+// Formato con los nombres dentro de una imagen y solo los números como texto
+const marcada = html('20/11/2026', '71.4', '19.1', '33.3').replace(/(Fecha del estudio:|(?<=<td>)[A-Z][^<]+)/g, '<i>$1</i>').replace('</body>', '<p><b>Resultados entregados a la persona de ejemplo en recepción</b></p></body>');
+const base = '<style>i{font-style:normal}body{margin:0}@page{margin:0}</style>';
+await tmp.setViewportSize({ width: 800, height: 700 });
+await tmp.setContent(marcada + base + '<style>body *{visibility:hidden}i,h2{visibility:visible}</style>');
+const nombres = (await tmp.screenshot()).toString('base64');
+await tmp.setContent(marcada + base + `<style>i,h2{visibility:hidden}</style><img src="data:image/png;base64,${nombres}" style="position:absolute;left:0;top:0;width:800px;z-index:-1">`);
+const pdfNombres = await tmp.pdf({ width: '800px', height: '700px', printBackground: true });
 await tmp.setViewportSize({ width: 760, height: 520 });
 await tmp.setContent(html('02/12/2026', '69.8', '17.6', '32.9'));
 const png = await tmp.screenshot();
@@ -63,6 +71,7 @@ try {
   await p.evaluate(() => navigator.serviceWorker.ready);
   await p.reload(); await saltar();
   await p.click('a[data-ruta=perfil]');
+  await p.getByRole('link', { name: 'Configuración' }).click();
   await contexto.setOffline(true);
   await subir('estudio.pdf', 'application/pdf', pdf);
   await p.getByText('No se pudo leer').waitFor({ timeout: 15000 });
@@ -85,6 +94,12 @@ try {
   ok('Se guarda en la fecha del estudio', d.peso?.kg === 70.5 && d.peso?.grasaPct === 18.2 && d.peso?.musculoKg === 32.6 && d.peso?.estudio === true, JSON.stringify(d.peso));
   await p.waitForFunction(() => document.querySelector('#c-kg')?.value === '70.5');
   ok('Tu cuerpo se llena con el estudio', (await p.inputValue('#c-grasaPct')) === '18.2' && (await p.inputValue('#c-musculoKg')) === '32.6');
+
+  // --- PDF con los nombres como imagen: se lee la página como foto ---
+  await subir('estudio-imagen.pdf', 'application/pdf', pdfNombres);
+  e = await encontrado();
+  ok('PDF con los nombres en una imagen: los encuentra leyendo la página', igual(e, { fecha: '2026-11-20', kg: '71.4', grasaPct: '19.1', musculoKg: '33.3', visceral: '?' }), JSON.stringify(e));
+  await modal().getByRole('button', { name: 'Cancelar' }).click();
 
   // --- Foto (reconocimiento de texto) y Word antiguo en fecha ---
   await subir('foto.png', 'image/png', png);
@@ -161,11 +176,13 @@ try {
 
   // --- Volver ---
   await p.click('a[data-ruta=perfil]');
+  await p.getByRole('link', { name: 'Configuración' }).waitFor();
   ok('Las pestañas no llevan botón Volver', await p.locator('#volver').isHidden());
+  await p.getByRole('link', { name: 'Configuración' }).click();
   await p.getByRole('link', { name: /Unidades/ }).click();
   await p.locator('#volver').click();
   await p.locator('#subir-estudio').waitFor();
-  ok('Volver regresa a la pantalla anterior', p.url().endsWith('#/perfil'));
+  ok('Volver regresa a la pantalla anterior', p.url().endsWith('#/configuracion'));
 
   // --- Pantalla de carga: se observa cada cambio desde el primer instante ---
   await p.addInitScript(() => {

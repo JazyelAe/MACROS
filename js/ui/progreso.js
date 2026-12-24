@@ -131,7 +131,7 @@ export async function pantallaProgreso(main, ctx) {
     const cambio = ultimo && hace7 && hace7 !== ultimo ? ultimo.tendencia - hace7.tendencia : null;
     main.querySelector('#medida-actual').innerHTML = ultimo
       ? `<b class="grande">${kg(ultimo.tendencia)} ${m.unidad}</b><small class="sub">Tendencia${cambio === null ? '' : `, ${cambio >= 0 ? '+' : ''}${kg(cambio)} en 7 días`}. Último: ${kg(ultimo.v)} (${esc(fechaCorta(ultimo.fecha))})</small>`
-      : `<b>Sin registros</b><small class="sub">Regístralo aquí o sube un estudio en Perfil.</small>`;
+      : `<b>Sin registros</b><small class="sub">Regístralo aquí o sube un estudio en Perfil › Configuración.</small>`;
     graficaLinea(main.querySelector('#grafica-peso'), s.map((r) => ({ etiqueta: `${fechaCorta(r.fecha)}${r.fecha.slice(0, 4) !== fechaLocal().slice(0, 4) ? ' ' + r.fecha.slice(0, 4) : ''}`, fecha: r.fecha, y: r.v, t: r.tendencia, estudio: r.estudio })),
       { titulo: `${m.nombre}: registros y tendencia`, unidad: m.unidad, nombrePuntos: 'Registro' });
     main.querySelector('#medida-tabla').innerHTML = s.length ? `<details style="margin-top:8px"><summary class="suave chico">Ver registros (tabla)</summary>

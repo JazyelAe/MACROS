@@ -28,6 +28,9 @@
   --carbos: #c4c4c4;
   --grasa: #8f8f8f;
   /* Vidrio: relleno liso y translúcido; el canto brilla en dos esquinas opuestas, como un borde pulido */
+  /* Calendario: un gris por rutina, de más a menos contraste con el fondo */
+  --tono-1: #f2f2f2; --tono-2: #bdbdbd; --tono-3: #8f8f8f; --tono-4: #666; --tono-5: #484848; --tono-6: #303030;
+  --sobre-1: #000; --sobre-2: #000; --sobre-3: #000; --sobre-4: #fff; --sobre-5: #fff; --sobre-6: #fff;
   --cristal: rgba(255, 255, 255, 0.12);
   --cristal-borde: rgba(255, 255, 255, 0.1);
   --cristal-canto: inset 1px 1.5px 1px -1px rgba(255, 255, 255, 0.6), inset -1px -1.5px 1px -1px rgba(255, 255, 255, 0.35);
@@ -98,6 +101,8 @@ html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido 
   --proteina: #000;
   --carbos: #5e5e5e;
   --grasa: #8f8f8f;
+  --tono-1: #111; --tono-2: #4a4a4a; --tono-3: #737373; --tono-4: #9c9c9c; --tono-5: #bfbfbf; --tono-6: #dcdcdc;
+  --sobre-1: #fff; --sobre-2: #fff; --sobre-3: #fff; --sobre-4: #000; --sobre-5: #000; --sobre-6: #000;
   --cristal: rgba(120, 120, 128, 0.13);
   --cristal-borde: rgba(0, 0, 0, 0.09);
   --cristal-canto: inset 1px 1.5px 1px -1px #fff, inset -1px -1.5px 1px -1px rgba(255, 255, 255, 0.9), 0 1px 5px rgba(0, 0, 0, 0.07);

@@ -5,6 +5,7 @@ import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, aju
 import { actualizarRecords } from './fuerza.js';
 import { fechaLocal } from './fechas.js';
 import { nuevoId } from './ids.js';
+import { alTerminar } from './datos-social.js';
 import { marcarActividadEnCurso, mantenerPantalla } from './pwa.js';
 
 const CLAVE = 'sesion';
@@ -129,14 +130,16 @@ export async function terminar(uid, perfil) {
     const memoria = memoriaEjercicio(ej, sesion.fecha, previo);
     if (!memoria) continue;
     const { records, nuevos } = actualizarRecords(previo.records, Object.values(ej.series), sesion.fecha);
-    if (nuevos.length && previo.records) recordsNuevos.push({ nombre: ej.nombre, nuevos });   // el primer registro no cuenta como récord
+    if (nuevos.length && previo.records) recordsNuevos.push({ id: ej.ejercicioId, nombre: ej.nombre, nuevos });   // el primer registro no cuenta como récord
     const actualizado = { ...previo, ...memoria, records };
     catalogo[ej.ejercicioId] = actualizado;
     guardarEjercicio(uid, ej.ejercicioId, actualizado);
   }
   r.records = recordsNuevos.reduce((n, x) => n + x.nuevos.length, 0);
+  if (recordsNuevos.length) r.recs = recordsNuevos.map((x) => x.id);   // para señalarlos si se publica
   actualizarEntreno(uid, id, { estado: 'terminado', fin, resumen: r });
   sumarAlDia(uid, sesion.fecha, id, r);   // el día guarda el resumen completo: los reportes solo leen días
+  alTerminar(uid, perfil, sesion).catch((e) => console.warn('Perfil social sin actualizar:', e));
   await limpiar(uid);
   return { id, resumen: r, recordsNuevos };
 }

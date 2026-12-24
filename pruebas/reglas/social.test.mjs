@@ -1,0 +1,155 @@
+// Reglas de lo social: solo amigos aceptados, y nadie escribe a nombre de otro (datos de ejemplo).
+import test, { before, after, beforeEach } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails as no, assertSucceeds as si } from '@firebase/rules-unit-testing';
+import { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, query, where, orderBy, limit, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
+
+let entorno;
+before(async () => { entorno = await initializeTestEnvironment({ projectId: 'demo-macros', firestore: { rules: readFileSync('firestore.rules', 'utf8') } }); });
+after(() => entorno.cleanup());
+const db = (uid, claims = { miembro: true }) => entorno.authenticatedContext(uid, claims).firestore();
+const cod = (l) => l.repeat(24);
+const JPG = 'data:image/jpeg;base64,AAAA';
+const social = (u, x = {}) => ({ username: u, nombre: u, records: {}, cal: {}, modificado: serverTimestamp(), ...x });
+const pub = (x = {}) => ({ fecha: '2026-12-01', rutina: 'Jalón', texto: '', ejercicios: [], animos: [], foto: true, ts: 1, ...x });
+
+async function alta(uid, username = uid + '.x') {
+  const d = db(uid), b = writeBatch(d);
+  b.set(doc(d, 'usernames', username), { uid });
+  b.set(doc(d, 'social', uid), social(username));
+  b.set(doc(d, 'codigos', cod(uid[0])), { uid, username });
+  b.set(doc(d, 'users', uid, 'privado', 'social'), { codigo: cod(uid[0]) });
+  await si(b.commit());
+}
+const solicitud = (de, para, x = {}) => ({ de, para, paraUsername: para + '.x', codigo: cod(para[0]), username: de + '.x', nombre: de + '.x', ts: 1, ...x });
+async function amistad(de, para) {
+  await si(setDoc(doc(db(de), 'solicitudes', `${de}_${para}`), solicitud(de, para)));
+  const d = db(para), b = writeBatch(d), uids = [de, para].sort();
+  b.set(doc(d, 'amistades', uids.join('_')), { uids, ts: 1 });
+  b.delete(doc(d, 'solicitudes', `${de}_${para}`));
+  await si(b.commit());
+}
+beforeEach(async () => {
+  await entorno.clearFirestore();
+  for (const u of ['ana', 'beto', 'caro']) await alta(u);
+});
+
+test('nombre de usuario: único, propio, sin listar; el perfil debe usar uno reservado', async () => {
+  const a = db('ana');
+  await no(setDoc(doc(a, 'usernames/beto.x'), { uid: 'ana' }));
+  await no(setDoc(doc(a, 'usernames/otro'), { uid: 'beto' }));
+  await no(setDoc(doc(a, 'usernames/Con Espacio'), { uid: 'ana' }));
+  await no(deleteDoc(doc(a, 'usernames/beto.x')));
+  await no(getDocs(collection(a, 'usernames')));
+  await no(updateDoc(doc(a, 'social/ana'), { username: 'beto.x', modificado: serverTimestamp() }));
+  await no(updateDoc(doc(a, 'social/ana'), { username: 'libre', modificado: serverTimestamp() }));
+  const b = writeBatch(a);
+  b.set(doc(a, 'usernames/nueva'), { uid: 'ana' }); b.delete(doc(a, 'usernames/ana.x'));
+  b.update(doc(a, 'social/ana'), { username: 'nueva', modificado: serverTimestamp() });
+  await si(b.commit());
+});
+test('perfil social: campos, tamaños y solo JPEG incrustado', async () => {
+  const a = doc(db('ana'), 'social/ana'), m = { modificado: serverTimestamp() };
+  await si(updateDoc(a, { bio: 'Hola', foto: JPG, records: { 'b-1': { rm: 1 } }, 'cal.2026-12-01': 'Jalón', ...m }));
+  await no(updateDoc(a, { foto: 'https://ejemplo.com/x.jpg', ...m }));
+  await no(updateDoc(a, { foto: JPG + 'A'.repeat(90000), ...m }));
+  await no(updateDoc(a, { pesoKg: 70, ...m }));
+  await no(updateDoc(a, { bio: 'x'.repeat(161), ...m }));
+});
+test('sin amistad no se ve nada; sin ser miembro tampoco', async () => {
+  await si(setDoc(doc(db('ana'), 'social/ana/publicaciones/p1'), pub()));
+  for (const d of [db('beto'), db('ana', {})]) {
+    await no(getDoc(doc(d, 'social/ana')));
+    await no(getDocs(collection(d, 'social/ana/publicaciones')));
+    await no(getDoc(doc(d, 'social/ana/fotos/p1')));
+  }
+  await no(getDocs(collection(db('beto'), 'social')));
+  await no(getDoc(doc(db('beto'), 'users/ana/privado/social')));
+});
+test('solicitud: exige el código vigente y no se puede suplantar', async () => {
+  const a = db('ana'), id = 'ana_beto';
+  await no(getDocs(collection(a, 'codigos')));
+  await no(setDoc(doc(a, 'solicitudes', id), solicitud('ana', 'beto', { codigo: cod('z') })));
+  await no(setDoc(doc(a, 'solicitudes', id), solicitud('ana', 'beto', { codigo: cod('c') })));   // código de otra persona
+  await no(setDoc(doc(a, 'solicitudes', id), solicitud('ana', 'beto', { username: 'caro.x' })));
+  await no(setDoc(doc(a, 'solicitudes/caro_beto'), solicitud('caro', 'beto')));
+  await no(setDoc(doc(a, 'solicitudes/ana_ana'), solicitud('ana', 'ana')));
+  // beto cambia su código: el viejo deja de servir
+  const b = db('beto'), l = writeBatch(b);
+  l.delete(doc(b, 'codigos', cod('b'))); l.set(doc(b, 'codigos', cod('n')), { uid: 'beto', username: 'beto.x' }); await si(l.commit());
+  await no(setDoc(doc(a, 'solicitudes', id), solicitud('ana', 'beto')));
+  await si(setDoc(doc(a, 'solicitudes', id), solicitud('ana', 'beto', { codigo: cod('n') })));
+  await si(getDocs(query(collection(b, 'solicitudes'), where('para', '==', 'beto'))));
+  await si(getDocs(query(collection(a, 'solicitudes'), where('de', '==', 'ana'))));
+  await no(getDocs(collection(db('caro'), 'solicitudes')));
+  await no(deleteDoc(doc(db('caro'), 'solicitudes', id)));
+  await no(setDoc(doc(b, 'codigos', cod('a')), { uid: 'beto', username: 'beto.x' }));   // no se roba el código de otra
+});
+test('amistad: solo la acepta quien recibió la solicitud, y terminarla corta el acceso', async () => {
+  const nueva = { uids: ['ana', 'beto'], ts: 1 };
+  await no(setDoc(doc(db('ana'), 'amistades/ana_beto'), nueva));
+  await si(setDoc(doc(db('ana'), 'solicitudes/ana_beto'), solicitud('ana', 'beto')));
+  await no(setDoc(doc(db('ana'), 'amistades/ana_beto'), nueva));    // quien la envió no puede aceptarla
+  await no(setDoc(doc(db('caro'), 'amistades/ana_beto'), nueva));
+  await no(setDoc(doc(db('beto'), 'amistades/beto_ana'), { uids: ['beto', 'ana'], ts: 1 }));
+  await si(setDoc(doc(db('beto'), 'amistades/ana_beto'), nueva));
+  await si(getDoc(doc(db('ana'), 'social/beto')));
+  await si(getDoc(doc(db('beto'), 'social/ana')));
+  await no(getDoc(doc(db('ana'), 'users/beto')));                    // el resto sigue privado
+  await no(getDocs(collection(db('ana'), 'users/beto/dias')));
+  await si(getDocs(query(collection(db('ana'), 'amistades'), where('uids', 'array-contains', 'ana'))));
+  await no(getDocs(query(collection(db('caro'), 'amistades'), where('uids', 'array-contains', 'ana'))));
+  await no(deleteDoc(doc(db('caro'), 'amistades/ana_beto')));
+  await si(deleteDoc(doc(db('ana'), 'amistades/ana_beto')));
+  await no(getDoc(doc(db('beto'), 'social/ana')));
+});
+test('publicaciones, fotos y reacciones', async () => {
+  await amistad('ana', 'beto');
+  const a = db('ana'), b = db('beto'), p = 'social/ana/publicaciones/p1';
+  await si(setDoc(doc(a, p), pub()));
+  await si(setDoc(doc(a, 'social/ana/fotos/p1'), { datos: JPG }));
+  await no(setDoc(doc(a, 'social/ana/fotos/p2'), { datos: 'data:text/html;base64,AAAA' }));
+  await no(setDoc(doc(a, 'social/ana/publicaciones/p2'), pub({ animos: ['beto'] })));
+  await no(setDoc(doc(a, 'social/ana/publicaciones/p2'), pub({ notas: 'x' })));
+  await no(setDoc(doc(b, 'social/ana/publicaciones/p2'), pub()));
+  await si(getDocs(query(collection(b, 'social/ana/publicaciones'), orderBy('ts', 'desc'), limit(10))));
+  await si(getDoc(doc(b, 'social/ana/fotos/p1')));
+  await si(updateDoc(doc(b, p), { animos: arrayUnion('beto') }));
+  await no(updateDoc(doc(b, p), { animos: arrayUnion('caro') }));
+  await si(updateDoc(doc(a, p), { animos: arrayUnion('ana') }));
+  await no(updateDoc(doc(b, p), { animos: arrayRemove('ana') }));
+  await no(updateDoc(doc(b, p), { texto: 'x' }));
+  await si(updateDoc(doc(b, p), { animos: arrayRemove('beto') }));
+  await no(updateDoc(doc(db('caro'), p), { animos: arrayUnion('caro') }));
+  await no(deleteDoc(doc(b, p)));
+  await si(deleteDoc(doc(a, p)));
+});
+test('comentarios y avisos: propios, con su nombre real; los borra su autor o el dueño', async () => {
+  await amistad('ana', 'beto');
+  const a = db('ana'), b = db('beto'), c = 'social/ana/publicaciones/p1/comentarios/';
+  const com = (x = {}) => ({ uid: 'beto', username: 'beto.x', texto: 'Bien', ts: 1, ...x });
+  await no(setDoc(doc(b, c + 'c0'), com()));                          // la publicación no existe
+  await si(setDoc(doc(a, 'social/ana/publicaciones/p1'), pub()));
+  await si(setDoc(doc(b, c + 'c1'), com()));
+  await si(setDoc(doc(b, c + 'c2'), com()));
+  await no(setDoc(doc(b, c + 'c3'), com({ username: 'caro.x' })));
+  await no(setDoc(doc(b, c + 'c3'), com({ uid: 'ana' })));
+  await no(setDoc(doc(b, c + 'c3'), com({ texto: 'x'.repeat(301) })));
+  await no(updateDoc(doc(b, c + 'c1'), { texto: 'otra cosa' }));
+  await no(setDoc(doc(db('caro'), c + 'c3'), com({ uid: 'caro', username: 'caro.x' })));
+  await no(getDocs(collection(db('caro'), 'social/ana/publicaciones/p1/comentarios')));
+  await si(deleteDoc(doc(b, c + 'c1')));
+  await si(deleteDoc(doc(a, c + 'c2')));
+  const av = { tipo: 'comentario', uid: 'beto', username: 'beto.x', pub: 'p1', ts: 1 };
+  await si(setDoc(doc(b, 'social/ana/avisos/x'), av));
+  await no(setDoc(doc(b, 'social/ana/avisos/y'), { ...av, username: 'caro.x' }));
+  await no(setDoc(doc(db('caro'), 'social/ana/avisos/y'), { ...av, uid: 'caro', username: 'caro.x' }));
+  await si(getDocs(collection(a, 'social/ana/avisos')));
+  await no(getDocs(collection(b, 'social/ana/avisos')));
+  await si(getDocs(query(collection(b, 'social/ana/avisos'), where('uid', '==', 'beto'))));
+  // Tras terminar la amistad todavía puede retirar lo que escribió
+  await si(setDoc(doc(b, c + 'c4'), com()));
+  await si(deleteDoc(doc(a, 'amistades/ana_beto')));
+  const mios = await si(getDocs(query(collection(b, 'social/ana/publicaciones/p1/comentarios'), where('uid', '==', 'beto'))));
+  for (const d of mios.docs) await si(deleteDoc(d.ref));
+});

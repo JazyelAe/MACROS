@@ -31,7 +31,7 @@ Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), avi
 Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que el aviso de fin de descanso no suena (al volver verás el tiempo real). Una PWA no lee Apple Salud.
 
 ## Uso: comida y macros
-1. **Perfil → Objetivos diarios**: proteína, carbohidratos y grasa. Las calorías son P×4 + C×4 + G×9 (o un valor fijo). Ahí mismo: meta de agua y horas de sueño.
+1. **Perfil → Configuración → Metas de macros, agua y sueño**: proteína, carbohidratos y grasa. Las calorías son P×4 + C×4 + G×9 (o un valor fijo). Ahí mismo: meta de agua y horas de sueño.
 2. **Comida → + Comida**: busca (“tortilla”, “pollo”…), toca el alimento, elige gramos o la porción y **Agregar**. Sigue agregando a la misma comida; **Listo** al terminar.
 3. **Recientes** recuerda la última cantidad: + Comida → alimento → Agregar (3 toques). Marca ☆ para Favoritos.
 4. **Escanear** (en Hoy y en Comida): apunta la cámara a la etiqueta. Si el producto no está en tus alimentos se busca en Open Food Facts y se guarda como tuyo; si no existe, lo capturas una vez (por 100 g o por porción). Sin cámara puedes escribir el código.
@@ -45,9 +45,19 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Peso** (Hoy o Progreso): opcionalmente % de grasa de tu báscula. Se usa la tendencia, no el pesaje suelto.
 - **Metas** (Progreso → Metas): elige tipo, inicio, objetivo y fechas; la app calcula hitos semanales y avisa si el ritmo es arriesgado. *+ Fase siguiente* encadena otra meta que empieza cuando termina la actual. Las habilidades usan plantillas editables por niveles. Cada semana Hoy te muestra la revisión de las metas atrasadas o adelantadas con opciones (mover fecha, replanear, ±100 kcal) o *Ninguna*.
 
-- **Peso, grasa y músculo**: escríbelos en *Perfil → Tu cuerpo* o en *Progreso → Registrar*. Llena solo lo que tengas.
-- **Subir estudio** (*Perfil*): un PDF, un Word (.docx) o una foto. La app busca peso, % de grasa, músculo, grasa visceral y la fecha, te enseña la frase de donde salió cada valor y tú corriges antes de guardar. Se guarda **con la fecha del estudio** y sale como rombo en las gráficas de *Progreso*. El archivo se lee en el teléfono: no se envía ni se guarda. La primera vez necesita internet para bajar el lector (unos 8 MB); después funciona sin conexión. En fotos puede confundir un número: compáralos.
+- **Peso, grasa y músculo**: escríbelos en *Perfil → Configuración (botón de arriba a la derecha) → Tu cuerpo* o en *Progreso → Registrar*. Llena solo lo que tengas.
+- **Subir estudio** (*Perfil → Configuración*): un PDF, un Word (.docx) o una foto. La app busca peso, % de grasa, músculo, grasa visceral y la fecha, te enseña la frase de donde salió cada valor y tú corriges antes de guardar. Se guarda **con la fecha del estudio** y sale como rombo en las gráficas de *Progreso*. El archivo se lee en el teléfono: no se envía ni se guarda. La primera vez necesita internet para bajar el lector (unos 8 MB); después funciona sin conexión. En fotos puede confundir un número: compáralos.
 - *Hoy → Sugerencias* junta el ajuste de calorías, la revisión de metas y el recordatorio de respaldo.
+
+## Uso: calendario, perfil y amigos
+- **Calendario** (Entreno): cada día entrenado lleva el gris y las siglas de su rutina. Toca un día para ver lo que hiciste. Se distinguen seis grises; de la séptima rutina en adelante el día va con borde punteado y sus siglas.
+- **Tu perfil** (Perfil): foto, nombre de usuario único, una frase, lo que publicas, calendario y récords. Se crea la primera vez que entras. Tus ajustes están en el botón de arriba a la derecha.
+- **Publicar**: al terminar un entrenamiento (o desde el historial) toca *Publicar*; el texto y la foto son opcionales. Tus notas no se publican. La foto se reduce en el teléfono y pierde su ubicación antes de subir.
+- **Amigos**: solo se agregan con el QR (*Perfil → Mi QR → Escanear*). Te llega una solicitud y tú decides. *Cambiar mi código* deja inservible el QR anterior; quitar a alguien corta el acceso de los dos.
+- **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario y tus récords. **Nunca** tu peso, comidas, sueño, estudios ni notas.
+- **Comparar**: tabla por ejercicio y duelo uno a uno. *Fuerza total* usa kilos (1RM estimado o mejor peso). *Fuerza relativa* usa puntos DOTS (peso corporal y sexo) y solo aparece quien la activa: con los puntos y los kilos alguien podría calcular su peso aproximado. Solo se comparan los ejercicios de la biblioteca que tengan peso.
+- Las solicitudes, 💪 y comentarios se ven al abrir la app (punto en *Perfil*), no como notificación del teléfono.
+- Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
 
 ## Uso: reportes
 Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana (lunes a domingo), un mes o un año; si corriges un día pasado, ese periodo se recalcula. Cada reporte compara contra el periodo anterior y trae una gráfica de los últimos 8. **Exportar PDF** abre la hoja de impresión de iOS: pellizca la vista previa hacia afuera y comparte/guarda el PDF.
@@ -126,7 +136,7 @@ git push
 1. Instala la app en el iPhone (sección de arriba) y **crea tu cuenta** con el correo de `ADMIN_EMAIL`. Te pedirá un código: déjala en esa pantalla.
 2. En Apps Script elige `hacerAdminInicial` → **Ejecutar**.
 3. En la app toca **"Ya me dieron acceso: comprobar"**. Entrarás como admin.
-4. Para invitar a alguien: **Perfil → Invitaciones (admin) → Crear código**. El código se muestra una sola vez.
+4. Para invitar a alguien: **Perfil → Configuración → Invitaciones (admin) → Crear código**. El código se muestra una sola vez.
 
 ---
 
@@ -156,17 +166,18 @@ node pruebas/e2e/ux.mjs docs/capturas      # selector con dibujos, tabla de seri
 node pruebas/e2e/escaner.mjs docs/capturas # lector con cámara simulada (video con un EAN-13)
 node pruebas/e2e/apariencia.mjs docs/capturas # tema y tamaño de letra
 node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidrio
+node pruebas/e2e/social.mjs docs/capturas   # dos personas: QR con cámara simulada, feed, comparar y borrado
 node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el teléfono y se actualiza sola
 node pruebas/e2e/actualizacion.mjs
 ```
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
-- `js/vendor/zxing.js` es el lector de códigos de barras ZXing (Apache-2.0), se carga solo al abrir el escáner: `npm run vendor:zxing`.
+- `js/vendor/zxing.js` es el lector de códigos de barras y QR (y el generador de QR) ZXing (Apache-2.0), se carga solo al usarlo: `npm run vendor:zxing`.
 - `js/vendor/lector/` son copias sin cambios de PDF.js y Tesseract.js con español (Apache-2.0, licencias en la carpeta); se descargan solo al subir el primer estudio: `npm run vendor:lector`.
 - `datos/alimentos.json` se genera desde el CSV *SR Legacy* de USDA FoodData Central (dominio público) con `node tools/alimentos-usda.mjs <carpeta-del-csv>`; la lista curada en español está en `tools/alimentos-lista.mjs`.
 - **Cada vez que cambies un archivo de la app, sube `VERSION` en `sw.js`.** La app mostrará "Nueva versión disponible" (nunca durante un entrenamiento).
 
 ## Respaldo
-Perfil → **Respaldo** (Hoy te lo recuerda si pasa más de una semana):
+Perfil → Configuración → **Respaldo** (Hoy te lo recuerda si pasa más de una semana):
 - **Respaldo completo (JSON)**: todo (perfil, entrenos, rutinas, días, alimentos, recetas, metas, reportes). En el iPhone se abre *Compartir* → **Guardar en Archivos** (por ejemplo, iCloud Drive).
 - **Tablas (CSV)**: diario, comidas y series, para Excel o Numbers (con acentos correctos).
 - **Restaurar**: elige el JSON; primero ves cuántos datos se recuperan, se reemplazan o ya son iguales. No duplica (cada dato conserva su identificador) y no borra lo que no esté en el respaldo. Sirve también para pasar tus datos a otra cuenta.
@@ -182,10 +193,11 @@ Lo que no se puede probar en un navegador de computadora:
 7. **PDF**: abre un reporte → Exportar PDF → en la vista previa, pellizca hacia afuera → Compartir → Guardar en Archivos.
 8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento).
 9. **Código a mano**: Escanear → Escribir el código. La cámara se oculta y el campo queda arriba, con el teclado debajo.
-10. **Estudio**: Perfil → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
+10. **Estudio**: Perfil → Configuración → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
 11. **Carga**: cierra la app y ábrela: la barra sube, no hay línea blanca y la barra de abajo no brinca.
 12. **Vidrio**: desliza Hoy: el contenido se ve pasar detrás de la barra de abajo. Con *Reducir transparencia* activado en iOS la barra es sólida.
 13. **Preguntas**: en un entrenamiento toca Descartar: sale una tarjeta de la app, no la alerta del sistema. Cancelar o tocar fuera no borra nada.
+14. **Amigos**: con dos teléfonos, uno abre *Perfil → Mi QR* y el otro *Mi QR → Escanear el de un amigo*. Debe sonar el pitido y llegar la solicitud. Acéptala y publiquen un entrenamiento con foto de la cámara y otro con una de la galería.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

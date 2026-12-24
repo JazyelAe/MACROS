@@ -1,4 +1,4 @@
-// Perfil: tu cuerpo (con "Subir estudio"), ajustes por grupos, unidades, datos, sesión y eliminación de cuenta.
+// Configuración: tu cuerpo (con "Subir estudio"), ajustes por grupos, unidades, datos, sesión y eliminación de cuenta.
 import { esc, conCarga, toast, ICONOS } from '../util.js';
 import { confirmar } from './modal.js';
 import { actualizarPerfil } from '../datos.js';
@@ -23,7 +23,7 @@ function resumenRespaldo(p) {
   return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`;
 }
 
-export function pantallaPerfil(main, ctx) {
+export function pantallaConfiguracion(main, ctx) {
   const p = ctx.perfil, u = p.ultimoPeso || {};
   const fechas = [u.fecha, u.fechaGrasa, u.fechaMusculo].filter(Boolean).sort();
   const campo = (k, nombre) => `<div class="campo"><label for="c-${k}">${nombre}</label>
@@ -67,9 +67,9 @@ export function pantallaPerfil(main, ctx) {
     if (!Object.keys(nuevos).length) return;
     registrarComposicion(ctx.usuario.uid, ctx.perfil, fechaLocal(), nuevos);
     toast('Guardado en tu progreso');
-    pantallaPerfil(main, ctx);
+    pantallaConfiguracion(main, ctx);
   });
-  main.querySelector('#subir-estudio').addEventListener('click', () => elegirEstudio(ctx, () => { if (main.isConnected) pantallaPerfil(main, ctx); }));
+  main.querySelector('#subir-estudio').addEventListener('click', () => elegirEstudio(ctx, () => { if (main.isConnected) pantallaConfiguracion(main, ctx); }));
 }
 
 export function pantallaUnidades(main, ctx) {

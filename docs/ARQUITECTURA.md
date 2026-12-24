@@ -44,7 +44,10 @@
 | `borrador.js` | IndexedDB `macros-borrador` para el entreno activo y la sesión de sueño abierta. |
 | `auth.js` | Registro, login, recuperación, invitación, eliminación de cuenta. |
 | `pwa.js` | Registro del SW, aviso de versión, pantalla de instalación, Wake Lock. |
-| `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin. |
+| `social.js` | Usuario, QR, siglas y tonos del calendario, récords públicos, DOTS, tabla y duelo. *(puro)* |
+| `datos-social.js` | Perfil social, amigos, publicaciones, comentarios, avisos y su borrado. |
+| `foto.js` | Reduce fotos a JPEG dentro del límite de un documento. |
+| `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin; social: social, publicacion, calendario, comparar. |
 
 Los módulos *puros* no tocan DOM ni red: se prueban con `node --test`.
 
@@ -97,6 +100,22 @@ users/{uid}/importaciones/{lote}    origen:'hevy', fecha, entrenos[], mapeo{}   
 
 miembros: claim de Auth  token.miembro == true, token.admin == true (los pone Apps Script)
 invitaciones/{hash}                 solo Apps Script (cuenta de servicio) la lee y escribe
+```
+
+Lo social vive aparte, para que las reglas de `users/` no cambien (pensado para unas 10 personas):
+
+```
+social/{uid}                        username, nombre, bio, foto (JPEG ≤80 KB), records:{id:{n,kg,rm,f,pts?}}, cal:{fecha:rutina}
+  /publicaciones/{entreno}          fecha, rutina, texto, ejercicios[], foto:bool, animos:[uid], ts
+    /comentarios/{id}               uid, username, texto, ts
+  /fotos/{entreno}                  datos (JPEG ≤420 KB); aparte, para bajarla solo al verla
+  /avisos/{id}                      quién reaccionó o comentó; solo los lee el dueño
+usernames/{nombre}                  uid (reserva; no se puede listar)
+codigos/{codigo del QR}             uid, username (hay que conocer el código; no se puede listar)
+solicitudes/{de_para}               exige el código vigente de quien la recibe
+amistades/{a_b}                     uids; la crea quien recibió la solicitud y la borra cualquiera de los dos
+users/{uid}/privado/social          codigo, sexo, relativa (nadie más lo ve)
+users/{uid}/huellas/{publicación}   dónde comenté o reaccioné, para borrarlo con la cuenta
 ```
 
 Decisiones:

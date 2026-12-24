@@ -60,3 +60,35 @@ test('Word y PDF: las celdas de una fila quedan en el mismo renglón', () => {
   const it = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y] });
   assert.equal(renglones([it('70.5 kg', 200, 501), it('Peso', 20, 500), it('Título', 20, 700)]), 'Título\nPeso 70.5 kg');
 });
+test('plan de alimentación: ni fechas, ni fracciones, ni porciones pasan por medidas', () => {
+  const plan = 'PLAN PARA UN PESO SALUDABLE 05/10/26\nArroz 1/2 taza Yogur bajo en grasa 1/3 de taza Papaya 1/2 pieza\nCarne con poca grasa 90 g\nPeso 12/10/26';
+  assert.deepEqual(leerEstudio(plan, HOY).valores, {});
+  assert.deepEqual(v(plan + '\nPeso actual 70.5 kg\n% de grasa 18.2 %'), { fecha: '2026-10-12', kg: 70.5, grasaPct: 18.2 });
+});
+test('fecha de nacimiento en el renglón de abajo de su título, o muy antigua: no es la del estudio', () => {
+  assert.equal(v('Nombre Fecha de nacimiento\nPersona de Ejemplo 12/05/2001\nConsulta 10/11/2026').fecha, '2026-11-10');
+  assert.equal(v('Persona de Ejemplo 12/05/2001\nPeso 70 kg').fecha, null);
+});
+const INBODY = (historial = '(kg) 70.5\n(kg) 32.6\n(%) 18.2 301.2 305.8 22.4 281.6 290.3') => `[InBody120]
+ID Altura Edad Sexo Fecha / Hora de la prueba
+101126-1 175cm 25 10.11.2026. 09:30
+(PERSONA DE E...) (12.05.2001.)
+(kg) 11.5 ( 9.8~12.0 ) 82
+(kg) 12.8 ( 8.2~16.4 )
+(kg) 70.5 ( 57.3~77.5 ) 68.0
+- 2.5 kg
+(kg) 55 70 85 100 115 130 145 160 175 190 205 1650 kcal 1621~1904
+70.5
+(kg) 70 80 90 100 110 120 130 140 150 160 170 % 6 1~9
+32.6
+27.1kg 7.2kg
+${historial}`;
+test('hoja InBody con los nombres como imagen: lee el historial y lo confirma con la tabla', () => {
+  assert.deepEqual(v(INBODY()), { fecha: '2026-11-10', kg: 70.5, musculoKg: 32.6, grasaPct: 18.2, visceral: 6 });
+  assert.ok(Object.values(leerEstudio(INBODY(), HOY).valores).every((x) => x.seguro));
+  assert.deepEqual(v(INBODY('(kg) 73.0 70.5\n(kg) 32.0 32.6\n(%) 20.4 18.2 301.2')).kg, 70.5);
+  assert.equal(leerEstudio(INBODY('(kg) 71.9\n(kg) 32.6\n(%) 25.0'), HOY).valores.kg.seguro, false);
+});
+test('la escala de una gráfica y las proteínas no son grasa ni músculo', () => {
+  assert.deepEqual(leerEstudio('Masa Grasa 40 60 80 100 160 220 280 340 400 460 50 %\nPara producir los músculos Proteínas (kg) 11.4\nNivel de grasa visceral 168 m', HOY).valores, {});
+});

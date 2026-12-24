@@ -8,6 +8,9 @@ import { ordenados, NOMBRE_TIPO, marcasDeSeries } from '../entreno.js';
 import { fechaLocal, diaSemana, fechaCorta } from '../fechas.js';
 import { abrirCalculadora } from './calculadora.js';
 import { miniatura } from './ilustracion.js';
+import { calendarioPropio } from './calendario.js';
+import { abrirPublicar } from './publicacion.js';
+import { leerSocial, estaPublicado, sincronizarSocial } from '../datos-social.js';
 
 const DIAS = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const kg = (v) => `${Math.round(v).toLocaleString('es-MX')} kg`;
@@ -58,12 +61,14 @@ export async function pantallaEntreno(main, ctx) {
       ${libre ? `<div class="renglon"><span class="renglon-texto"><b>Entreno libre</b><small>Empieza vacío y agrega ejercicios</small></span>
         <button class="boton redondo" id="libre" aria-label="Entreno libre">${ICONOS.empezar}</button></div>` : ''}
     </section>
+    <section class="tarjeta vidrio" id="calendario" aria-label="Calendario de entrenamientos"></section>
     <nav class="tarjeta vidrio menu">
       <a href="#/historial">Historial <span>›</span></a>
       <a href="#/ejercicios">Ejercicios y récords <span>›</span></a>
       <button id="calc">Calculadora de discos <span>›</span></button>
       <a href="#/ajustes">Ajustes de entrenamiento <span>›</span></a>
     </nav>`;
+  calendarioPropio(main.querySelector('#calendario'), ctx.usuario.uid, lista);
   main.querySelectorAll('.desplegar').forEach((b) => b.addEventListener('click', () => {
     const abrir = b.getAttribute('aria-expanded') !== 'true';
     b.setAttribute('aria-expanded', String(abrir));
@@ -117,13 +122,31 @@ async function detalle(main, ctx, id) {
         <ul class="lista">${ordenados(ej.series).filter(([, s]) => s.hecha).map(([sid, s]) => `
           <li><span class="fila"><span class="marca-serie tipo-${s.tipo}" aria-hidden="true">${marcas[sid]}</span>${NOMBRE_TIPO[s.tipo]}</span><span><b>${s.valor ?? 0}</b> ${esc(s.unidad)} × <b>${s.reps}</b>${s.rir !== null && s.rir !== undefined ? ` · RIR ${s.rir}` : ''}</span></li>`).join('') || '<li class="suave">Sin series marcadas.</li>'}</ul>
       </section>`; }).join('')}
+    <div id="publicar-aqui"></div>
     <button class="boton peligro bloque" id="borrar">Eliminar este entrenamiento</button>
     <p class="suave chico">Eliminarlo no cambia los récords ni la "vez anterior" ya calculados.</p>`;
+  zonaPublicar(main, ctx, e, Boolean(recien)).catch((err) => console.warn('Publicar no disponible:', err));
   main.querySelector('#borrar').addEventListener('click', async () => {
     if (!await confirmar({ titulo: '¿Eliminar este entrenamiento?', texto: 'Sale de tu historial. No se puede deshacer.', si: 'Eliminar', peligro: true })) return;
     borrarEntreno(ctx.usuario.uid, id);
     quitarDelDia(ctx.usuario.uid, e.fecha, id);
+    sincronizarSocial(ctx.usuario.uid, ctx.perfil, { calendario: true }).catch((err) => console.warn(err));
     toast('Eliminado');
     location.hash = '#/historial';
   });
+}
+
+/** Botón «Publicar»: arriba si acabas de terminar; si no, al final del detalle. */
+async function zonaPublicar(main, ctx, e, recien) {
+  const uid = ctx.usuario.uid;
+  if (!navigator.onLine || e.estado !== 'terminado') return;
+  const s = await leerSocial(uid);
+  const zona = recien ? main.querySelector('.destacada') : main.querySelector('#publicar-aqui');
+  const pintar = (publicado) => {
+    zona.querySelector('.zona-publicar')?.remove();
+    zona.insertAdjacentHTML('beforeend', `<div class="zona-publicar">${publicado ? '<a class="boton bloque" href="#/perfil">Publicado: ver en tu perfil</a>'
+      : s ? '<button type="button" class="boton primario bloque" id="publicar">Publicar</button>' : '<a class="boton bloque" href="#/perfil">Crea tu perfil para publicarlo</a>'}</div>`);
+    zona.querySelector('#publicar')?.addEventListener('click', () => abrirPublicar(uid, e, () => pintar(true)));
+  };
+  pintar(Boolean(s) && await estaPublicado(uid, e.id));
 }

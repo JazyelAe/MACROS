@@ -7,7 +7,7 @@ export function pantallaAsistente(main, uid, alTerminar) {
   main.innerHTML = `
     <form class="tarjeta vidrio" id="form" novalidate>
       <h2>Configura tu perfil</h2>
-      <p class="suave chico">Puedes cambiar todo después en Perfil.</p>
+      <p class="suave chico">Puedes cambiar todo después en Perfil › Configuración.</p>
       ${htmlPerfil()}
       <button class="boton primario bloque" type="submit">Guardar y empezar</button>
     </form>`;
