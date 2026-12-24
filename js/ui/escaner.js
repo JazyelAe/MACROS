@@ -4,6 +4,8 @@ import { abrirModal } from './modal.js';
 import { codigoValido } from '../nutricion.js';
 import { pitido, desbloquearAudio } from '../sonido.js';
 
+// Unos 2 de cada 100 QR no se leen con la imagen tal cual, aunque se vean perfectos. Cada intento la mira a otro tamaño y un poco girada.
+export const MIRADAS_QR = [[1, 0], [0.5, 6], [0.75, -8], [0.5, 0]];   // [escala, grados]
 let zx = null;
 async function lector(qr) {
   if (!zx) zx = await import('../vendor/zxing.js');
@@ -101,13 +103,16 @@ export function abrirEscaner(alCodigo, { validarQR = null } = {}) {
     const r = await lector(Boolean(validarQR));
     const lienzo = document.createElement('canvas');
     const g = lienzo.getContext('2d', { willReadFrequently: true });
+    let intento = 0;
     const ciclo = () => {
       if (!activo) return;
       if (video.videoWidth && !escribiendo) {
         // Barras: solo la franja central (más rápido y evita leer otros códigos). QR: el cuadro completo.
         const w = video.videoWidth, h = video.videoHeight, alto = validarQR ? h : Math.round(h * 0.4);
-        lienzo.width = w; lienzo.height = alto;
-        g.drawImage(video, 0, (h - alto) / 2, w, alto, 0, 0, w, alto);
+        const [escala, grados] = validarQR ? MIRADAS_QR[intento++ % MIRADAS_QR.length] : [1, 0];
+        lienzo.width = Math.round(w * escala); lienzo.height = Math.round(alto * escala);
+        g.translate(lienzo.width / 2, lienzo.height / 2); g.rotate(grados * Math.PI / 180); g.scale(escala, escala);
+        g.drawImage(video, 0, (h - alto) / 2, w, alto, -w / 2, -alto / 2, w, alto);
         try {
           const bmp = new zx.BinaryBitmap(new zx.HybridBinarizer(new zx.HTMLCanvasElementLuminanceSource(lienzo)));
           const texto = r.decodeWithState(bmp).getText();

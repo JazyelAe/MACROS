@@ -63,6 +63,7 @@ try {
   ok('Calendario: no se puede ir a meses futuros', await a.locator('#calendario [data-paso="1"]').isDisabled());
   await a.locator('#calendario [data-paso="-1"]').click();
   await a.locator(`[data-fecha="${previo}-10"]`).waitFor();
+  await a.waitForTimeout(600); await a.locator('.cal > button').first().waitFor();   // puede estar refrescándose
   const fondos = await a.locator('.cal > button').evaluateAll((l) => l.map((x) => getComputedStyle(x).backgroundColor));
   ok('Calendario: cada rutina con su gris y la misma rutina con el mismo', new Set(fondos).size === 3 && fondos[0] === fondos[3], fondos.join(' '));
   await a.locator(`[data-fecha="${previo}-10"]`).click();
@@ -76,13 +77,48 @@ try {
   await a.getByRole('button', { name: 'Crear perfil' }).click();
   await a.getByText(/Usa solo letras/).waitFor();
   await capturar(a, carpeta, '91-crear-perfil');
+  // Foto de 1200 × 800, mitad roja y mitad azul: se recorta arrastrando, con dos dedos y con la barra
+  const dos = await a.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 800 }), g = c.getContext('2d'); g.fillStyle = '#d00'; g.fillRect(0, 0, 600, 800); g.fillStyle = '#00d'; g.fillRect(600, 0, 600, 800); return c.toDataURL('image/png').split(',')[1]; });
+  const ponerFoto = () => a.setInputFiles('#archivo-foto', { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(dos, 'base64') });
+  const color = () => a.evaluate(async () => { const i = document.querySelector('#vista-foto img'); await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }), g = c.getContext('2d'); g.drawImage(i, 0, 0); const p = (x) => { const [r, , b] = g.getImageData(Math.round(x * (c.width - 1)), c.height >> 1, 1, 1).data; return r > b ? 'rojo' : 'azul'; }; return [p(0.05), p(0.95), c.width].join(' '); });
+  const abierto = async () => { await a.locator('.recorte canvas').waitFor(); await a.waitForTimeout(150); return a.locator('.recorte').boundingBox(); };
+  await ponerFoto();
+  let q = await abierto();
+  await a.locator('dialog [data-cerrar]').click();
+  ok('Cancelar el recorte no cambia la foto', await a.locator('#vista-foto img').count() === 0);
+  await ponerFoto(); q = await abierto();
+  const cx = q.x + q.width / 2, cy = q.y + q.height / 2;
+  await a.mouse.move(cx, cy); await a.mouse.down(); await a.mouse.move(cx + 60, cy, { steps: 4 }); await a.mouse.move(cx + 2 * q.width, cy, { steps: 6 }); await a.mouse.up();
+  await a.fill('#zoom', '2');
+  await a.locator('#usar-foto').click();
+  await a.locator('#vista-foto img').waitFor();
+  const izq = await color();
+  await ponerFoto(); q = await abierto();
+  const cdp = await a.context().newCDPSession(a), tocar = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x: cx + x[0], y: cy, id: 1 }, { x: cx + x[1], y: cy, id: 2 }] : [] });
+  await tocar('touchStart', [-20, 20]);
+  for (let k = 1; k <= 8; k++) await tocar('touchMove', [-20 - k * 5, 20 + k * 5]);
+  const zoom = Number(await a.locator('#zoom').inputValue());
+  for (let k = 1; k <= 12; k++) await tocar('touchMove', [-60 - k * 20, 60 - k * 20]);
+  await tocar('touchEnd');
+  await a.locator('#usar-foto').click();
+  await a.locator('dialog').waitFor({ state: 'detached' });
+  await a.waitForTimeout(200);
+  const der = await color();
+  ok('Recortar: arrastrar lleva a la mitad roja y con dos dedos a la azul', izq === 'rojo rojo 480' && der === 'azul azul 480', `${izq} / ${der}`);
+  ok('Dos dedos acercan la foto', zoom > 2.5 && zoom < 3.5, `${zoom}`);
   await a.setInputFiles('#archivo-foto', FOTO);
+  await abierto();
+  await a.fill('#zoom', '1.4');
+  await capturar(a, carpeta, '99-recorte');
+  await a.fill('#zoom', '1');
+  await a.locator('#usar-foto').click();
+  await a.locator('dialog').waitFor({ state: 'detached' });
   await a.locator('#vista-foto img').waitFor();
   await crearPerfil(a, '@Ana.Fit', 'Ana Ejemplo');
   await a.getByText('@ana.fit').first().waitFor();
   const social = (await leerFS(`social/${ana}`)).fields;
   ok('Crear perfil: foto comprimida, 3 récords y 5 días, sin datos del cuerpo', val(social.foto).startsWith('data:image/jpeg') && val(social.foto).length < 80000 && Object.keys(val(social.records)).length === 3 && Object.keys(val(social.cal)).length === 5
-    && Object.keys(social).sort().join() === 'bio,cal,foto,modificado,nombre,records,username', Object.keys(social).join());
+    && Object.keys(social).sort().join() .replace(',carga', '').replace(',plan', '') === 'bio,cal,foto,modificado,nombre,records,username', Object.keys(social).join());
   await a.getByRole('link', { name: 'Mi QR' }).click();
   await a.locator('svg.qr').waitFor();
   await capturar(a, carpeta, '92-qr');
@@ -124,7 +160,11 @@ try {
   await a.evaluate(() => dispatchEvent(new CustomEvent('macros-novedades')));
   await a.locator('a[data-ruta=perfil].con-novedad').waitFor();
   ok('Ana ve el punto de novedades en la pestaña Perfil', true);
-  await ir(a, 'amigos');
+  await a.click('a[data-ruta=perfil]');
+  await a.locator('#globo:not([hidden])').waitFor();
+  await capturar(a, carpeta, '99-perfil-aviso');
+  await a.locator('.ir-amigos').click();
+  ok('El número de amigos avisa de la solicitud y abre la lista', await a.evaluate(() => location.hash) === '#/amigos');
   await a.getByRole('button', { name: 'Aceptar' }).waitFor();
   await capturar(a, carpeta, '94-solicitud');
   await a.getByRole('button', { name: 'Aceptar' }).click();
@@ -179,8 +219,14 @@ try {
   await b.getByRole('button', { name: 'Calendario' }).click();
   await b.locator(`[data-fecha="${hoy}"]`).waitFor();
   await b.getByRole('button', { name: 'Récords' }).click();
-  await b.getByText('Sentadilla con barra').waitFor();
+  await b.locator('#contenido').getByText('Sentadilla con barra').waitFor();
   await capturar(b, carpeta, '98-amigo');
+  await b.getByRole('button', { name: /Ver la foto de Ana/ }).click();
+  const grande = await b.locator('.ver-foto img').boundingBox();
+  await b.waitForTimeout(200);
+  ok('Tocar la foto de un amigo la abre en grande', grande.width > 250 && Math.abs(grande.width - grande.height) < 1, `${Math.round(grande.width)} px`);
+  await capturar(b, carpeta, '99-foto-amigo');
+  await b.locator('.ver-foto [data-cerrar]').click();
 
   /* ---------- Ana ve avisos y su perfil ---------- */
   await a.evaluate(() => { location.hash = '#/hoy'; });
@@ -191,7 +237,25 @@ try {
   await a.locator('#leidas').click();
   await a.locator('#avisos').waitFor({ state: 'detached' });
   await a.click('a[data-ruta=perfil]');
+  // Al llegar datos nuevos la pantalla se vuelve a dibujar: no debe saltar hacia arriba
+  await a.locator('.publicacion').first().waitFor();
+  const salto = await a.evaluate(async () => {
+    const espera = (ms) => new Promise((r) => { setTimeout(r, ms); }), vieja = () => document.querySelector('main > .pantalla');
+    scrollTo(0, 1e6); await espera(50);
+    const y = scrollY, antes = vieja();
+    let menor = y;
+    const mirar = () => { menor = Math.min(menor, scrollY); };
+    addEventListener('scroll', mirar);
+    dispatchEvent(new Event('macros-datos-nuevos'));
+    for (let k = 0; k < 40 && vieja() === antes; k++) await espera(50);
+    await espera(2200);
+    return { y, menor, repinto: vieja() !== antes };
+  });
+  ok('Perfil se actualiza sin saltar hacia arriba', salto.repinto && salto.y > 200 && salto.menor >= salto.y - 60, JSON.stringify(salto));
+  await a.waitForFunction(() => { document.querySelector('.publicacion')?.scrollIntoView(); return document.querySelector('.publicacion .foto-pub img'); });   // la foto se carga al llegar a ella
   await a.locator('.publicacion .foto-pub img').waitFor();
+  ok('Mi perfil solo tiene dos botones', (await a.locator('.acciones-perfil .boton').allInnerTexts()).join() === 'Editar perfil,Mi QR');
+  await a.evaluate(() => scrollTo(0, 0));
   await a.waitForFunction(() => document.querySelector('#n-amigos')?.textContent === '1');
   await capturar(a, carpeta, '99-perfil');
   // Claro y con la letra más grande: nada se desborda
@@ -200,7 +264,7 @@ try {
     await ir(a, h);
     await a.locator(espera).first().waitFor();
     await a.waitForTimeout(250);
-    if (h === 'entreno') await a.locator('#calendario').scrollIntoViewIfNeeded();
+    if (h === 'entreno') { await a.locator('#calendario').waitFor(); await a.waitForTimeout(400); await a.evaluate(() => document.querySelector('#calendario').scrollIntoView({ block: 'center' })); }
     await capturar(a, carpeta, `claro-${h.split('/')[0]}`);
   }
   await a.evaluate(() => { window.macrosApariencia.cambiar({ tema: 'oscuro', letra: 15 }); });

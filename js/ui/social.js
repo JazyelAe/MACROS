@@ -4,15 +4,17 @@ import { confirmar } from './modal.js';
 import { htmlCarga } from './carga.js';
 import { abrirEscaner, dibujarQR } from './escaner.js';
 import { montarCalendario, calendarioPropio } from './calendario.js';
-import { avatar, pintarPublicaciones } from './publicacion.js';
+import { avatar, imagenSegura, pintarPublicaciones } from './publicacion.js';
 import { miniatura } from './ilustracion.js';
+import { abrirModal } from './modal.js';
+import { conAro, tarjetaRacha, tarjetaMes, vitrina } from './racha.js';
 import { biblioteca, rutinas } from '../datos-entreno.js';
 import { fechaLocal, fechaCorta } from '../fechas.js';
-import { fotoPerfil } from '../foto.js';
-import { normalizarUsuario, errorUsuario, sugerirUsuario, textoQR, codigoDeQR, hace } from '../social.js';
+import { recortar, verFoto } from './recorte.js';
+import { normalizarUsuario, errorUsuario, sugerirUsuario, textoQR, codigoDeQR, hace, vitrinaDe } from '../social.js';
 import {
   leerSocial, leerPrivado, guardarSocial, sincronizarSocial, amigos, personas, publicaciones, solicitudesRecibidas, solicitudesEnviadas,
-  solicitar, aceptar, quitarSolicitud, quitarAmigo, cambiarCodigo, leerAvisos, borrarAvisos
+  solicitar, aceptar, guardarVitrina, quitarSolicitud, quitarAmigo, cambiarCodigo, leerAvisos, borrarAvisos
 } from '../datos-social.js';
 
 const avisarNovedades = () => dispatchEvent(new CustomEvent('macros-novedades'));
@@ -31,25 +33,50 @@ export async function pantallaPerfil(main, ctx) {
     return;
   }
   if (!s) { crear(main, ctx); return; }
+  const ejs = await porId();
   main.innerHTML = `
     <div class="fila entre cab-perfil"><h2>@${esc(s.username)}</h2>${engrane}</div>
-    ${cabecera(s, `<a href="#/amigos"><b id="n-amigos">–</b><span>amigos</span></a>`)}
-    <div class="fila acciones-perfil"><a class="boton" href="#/editar-perfil">Editar perfil</a><a class="boton primario" href="#/qr">Mi QR</a></div>
-    <nav class="tarjeta vidrio menu"><a href="#/amigos">Amigos y publicaciones <span><b class="globo" id="globo" hidden></b> ›</span></a><a href="#/comparar">Comparar fuerza <span>›</span></a></nav>
-    ${htmlPestanas(uid)}<div id="contenido"></div>`;
-  amigos(uid).then((a) => { const n = main.querySelector('#n-amigos'); n.textContent = a.length; n.nextElementSibling.textContent = a.length === 1 ? 'amigo' : 'amigos'; }).catch(() => {});
-  if (ctx.novedades) { const g = main.querySelector('#globo'); g.textContent = ctx.novedades; g.hidden = false; }
+    <div id="cabecera"></div>
+    <div class="acciones-perfil dos"><a class="boton" href="#/editar-perfil">Editar perfil</a><a class="boton primario" href="#/qr">Mi QR</a></div>
+    <div id="logros"></div>${htmlPestanas(uid)}<div id="contenido"></div>`;
+  let cuantos = null;
+  const pintar = () => {
+    main.querySelector('#cabecera').innerHTML = cabecera(s, `<a class="ir-amigos" href="#/amigos"><b id="n-amigos">${cuantos ?? '–'}</b><span>${cuantos === 1 ? 'amigo' : 'amigos'}</span> ›<i class="globo" id="globo" ${ctx.novedades ? '' : 'hidden'}>${ctx.novedades || ''}</i></a>`);
+    main.querySelector('#logros').innerHTML = vitrina(s, ejs, { propia: true }) + tarjetaRacha(s, { propia: true }) + tarjetaMes(s);
+  };
+  pintar();
+  main.querySelector('#cabecera').addEventListener('click', (ev) => { if (ev.target.closest('[data-ver-foto]')) verFoto(s); });
+  main.querySelector('#logros').addEventListener('click', (ev) => { if (ev.target.closest('#editar-vitrina')) elegirVitrina(uid, s, ejs, pintar); });
+  amigos(uid).then((a) => { cuantos = a.length; const n = main.querySelector('#n-amigos'); n.textContent = cuantos; n.nextElementSibling.textContent = cuantos === 1 ? 'amigo' : 'amigos'; }).catch(() => {});
   sincronizarSocial(uid, ctx.perfil, { calendario: true }).then((n) => {
-    if (n && n !== s) { Object.assign(s, n); const v = document.createElement('div'); v.innerHTML = cabecera(s); [0, 2].forEach((i) => { main.querySelectorAll('.numeros b')[i].textContent = v.querySelectorAll('.numeros b')[i].textContent; }); }
+    if (n && n !== s) { Object.assign(s, n); pintar(); }
   }).catch((e) => console.warn('Perfil social sin actualizar:', e));
   activarPestanas(main, uid, s, {
     calendario: async (c) => calendarioPropio(c, uid, await rutinas(uid, { rapida: true })),
     vacio: 'Aún no publicas nada. Al terminar un entrenamiento, o desde tu historial, toca Publicar.'
   }, { uid, username: s.username });
 }
+const porId = async () => Object.fromEntries((await biblioteca()).ejercicios.map((e) => [e.id, e]));
+/** Elegir hasta 3 récords para la parte de arriba del perfil. */
+function elegirVitrina(uid, s, ejs, alGuardar) {
+  const puestos = new Set(vitrinaDe(s));
+  abrirModal(`<h2>Elige hasta 3 récords</h2><div class="renglones lista-vitrina">${Object.entries(s.records).sort((a, b) => a[1].n.localeCompare(b[1].n)).map(([id, r]) => `<label class="renglon">${miniatura(ejs[id])}
+      <span class="renglon-texto"><b>${esc(r.n)}</b><small>${r.kg} kg</small></span><input type="checkbox" class="palomita" value="${esc(id)}" ${puestos.has(id) ? 'checked' : ''}></label>`).join('')}</div>
+    <button type="button" class="boton primario bloque" id="guardar-vitrina">Guardar</button><button type="button" class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
+    const casillas = [...d.querySelectorAll('.palomita')];
+    const limitar = () => { const lleno = casillas.filter((c) => c.checked).length >= 3; casillas.forEach((c) => { c.disabled = lleno && !c.checked; }); };
+    limitar();
+    d.addEventListener('change', (ev) => { if (ev.target.checked) puestos.add(ev.target.value); else puestos.delete(ev.target.value); limitar(); });
+    d.querySelector('#guardar-vitrina').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => {
+      const ids = [...puestos];   // en el orden en que se eligieron
+      await guardarVitrina(uid, ids);
+      s.vitrina = ids; cerrar(); alGuardar(); toast('Guardado');
+    }));
+  }, 'hoja');
+}
 function cabecera(s, enlace = '') {
   const mes = fechaLocal().slice(0, 7), dias = Object.keys(s.cal || {});
-  return `<div class="fila cab-datos">${avatar(s, 84)}<div class="numeros"><span><b>${dias.filter((f) => f.startsWith(mes)).length}</b>este mes</span>${enlace || `<span><b>${dias.filter((f) => f.startsWith(mes.slice(0, 4))).length}</b>este año</span>`}<span><b>${Object.keys(s.records || {}).length}</b>${Object.keys(s.records || {}).length === 1 ? 'récord' : 'récords'}</span></div></div>
+  return `<div class="fila cab-datos">${imagenSegura(s.foto) ? `<button type="button" class="abrir-foto" data-ver-foto aria-label="Ver la foto de ${esc(s.nombre)} en grande">${conAro(avatar(s, 84), s)}</button>` : conAro(avatar(s, 84), s)}<div class="numeros"><span><b>${dias.filter((f) => f.startsWith(mes)).length}</b>este mes</span>${enlace || `<span><b>${dias.filter((f) => f.startsWith(mes.slice(0, 4))).length}</b>este año</span>`}<span><b>${Object.keys(s.records || {}).length}</b>${Object.keys(s.records || {}).length === 1 ? 'récord' : 'récords'}</span></div></div>
     <b>${esc(s.nombre)}</b>${s.bio ? `<p class="suave bio">${esc(s.bio)}</p>` : ''}`;
 }
 const PESTANAS = { entrenos: 'Entrenos', calendario: 'Calendario', records: 'Récords' };
@@ -96,7 +123,7 @@ function formulario(main, ctx, s, alGuardar) {
   let foto;   // undefined = sin cambio
   const base = s || { nombre: ctx.perfil.nombre, username: sugerirUsuario(ctx.perfil.nombre), bio: '' };
   main.insertAdjacentHTML('beforeend', `<form class="tarjeta vidrio" id="form-social" novalidate>
-    ${s ? '' : '<h2>Crea tu perfil</h2><p class="suave chico">Solo lo ven los amigos que aceptes: tu foto, tu calendario, tus récords y lo que publiques. Tu peso, tus comidas, tu sueño y tus estudios siguen siendo solo tuyos.</p>'}
+    ${s ? '' : '<h2>Crea tu perfil</h2><p class="suave chico">Solo lo ven los amigos que aceptes: tu foto, tu calendario con cuánto entrenaste cada día, tu racha, tus récords y lo que publiques. Tu peso, tus comidas, tu sueño y tus estudios siguen siendo solo tuyos.</p>'}
     <div class="foto-editar"><span id="vista-foto">${avatar(base, 96)}</span><input type="file" accept="image/*" id="archivo-foto" hidden>
       <button type="button" class="boton chico" id="elegir-foto">${base.foto ? 'Cambiar foto' : 'Subir foto'}</button><button type="button" class="enlace chico" id="quitar-foto" ${base.foto ? '' : 'hidden'}>Quitar</button></div>
     <div class="campo"><label for="s-usuario">Nombre de usuario</label><input id="s-usuario" maxlength="21" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${esc(base.username)}"></div>
@@ -110,7 +137,7 @@ function formulario(main, ctx, s, alGuardar) {
   archivo.addEventListener('change', async () => {
     const f = archivo.files[0];
     archivo.value = '';
-    if (f) { await conCarga($('#elegir-foto'), async () => { foto = await fotoPerfil(f); }); pintarFoto(); }
+    if (f) { await conCarga($('#elegir-foto'), async () => { foto = await recortar(f) ?? foto; }); pintarFoto(); }
   });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
@@ -214,13 +241,14 @@ export async function pantallaPersona(main, ctx) {
   const s = (await amigos(uid, { rapida: !navigator.onLine })).includes(id) ? await leerSocial(id, { fresco: navigator.onLine }).catch(() => null) : null;
   if (!s) { main.innerHTML = '<section class="tarjeta vidrio"><p class="suave" style="margin:0">Este perfil solo lo ven sus amigos.</p></section>'; return; }
   main.innerHTML = `<div class="cab-perfil"><h2>@${esc(s.username)}</h2></div>${cabecera(s)}
-    <a class="boton primario bloque acciones-perfil" href="#/comparar/${esc(id)}">Comparar contigo</a>${htmlPestanas(id)}<div id="contenido"></div>
+    <a class="boton primario bloque acciones-perfil" href="#/comparar/${esc(id)}">Comparar contigo</a>${vitrina(s, await porId())}${tarjetaRacha(s)}${tarjetaMes(s)}${htmlPestanas(id)}<div id="contenido"></div>
     <button type="button" class="enlace error-texto chico centro-bloque" id="quitar">Quitar de mis amigos</button>`;
   const orden = [...new Set(Object.keys(s.cal || {}).sort().map((f) => s.cal[f]))];
   activarPestanas(main, id, s, {
     calendario: (c) => montarCalendario(c, { id, orden, cargar: async (mes) => Object.fromEntries(Object.entries(s.cal || {}).filter(([f]) => f.startsWith(mes))), detalle: (f, n) => `<b>${esc(fechaCorta(f))}</b><p class="suave chico" style="margin:2px 0 0">${esc(n)}</p>` }),
     vacio: `@${s.username} aún no publica nada.`
   }, { uid, username: yo.username });
+  main.querySelector('[data-ver-foto]')?.addEventListener('click', () => verFoto(s));
   main.querySelector('#quitar').addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
     if (!await confirmar({ titulo: `¿Quitar a @${s.username}?`, texto: 'Dejan de ver el perfil del otro. No se le avisa.', si: 'Quitar', peligro: true })) return;

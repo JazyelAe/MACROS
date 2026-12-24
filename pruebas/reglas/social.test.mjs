@@ -153,3 +153,15 @@ test('comentarios y avisos: propios, con su nombre real; los borra su autor o el
   const mios = await si(getDocs(query(collection(b, 'social/ana/publicaciones/p1/comentarios'), where('uid', '==', 'beto'))));
   for (const d of mios.docs) await si(deleteDoc(d.ref));
 });
+
+test('racha y récords de arriba: solo el dueño los cambia y con límites', async () => {
+  const a = db('ana'), r = doc(a, 'social/ana'), con = (x) => updateDoc(r, { ...x, modificado: serverTimestamp() });
+  await si(con({ carga: { '2026-12-01': [12, 1000, 50] }, plan: [{ desde: '', d: '135' }], vitrina: ['b-press-banca'] }));
+  await si(con({ 'carga.2026-12-02': [1, 2, 3] }));
+  await no(con({ vitrina: ['1', '2', '3', '4'] }));
+  await no(con({ vitrina: 'b-1' }));
+  await no(con({ plan: Array(41).fill({ desde: '', d: '' }) }));
+  await no(con({ carga: [] }));
+  await no(con({ peso: 70 }));
+  await no(updateDoc(doc(db('beto'), 'social/ana'), { vitrina: [], modificado: serverTimestamp() }));
+});

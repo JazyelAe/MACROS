@@ -19,10 +19,16 @@ function comprimir(img, sx, sy, sw, sh, w, h, max) {
   }
   throw new Error('Esa foto es demasiado grande.');
 }
-export async function fotoPerfil(archivo) {
-  const i = await abrir(archivo), l = Math.min(i.naturalWidth, i.naturalHeight);
-  return comprimir(i, (i.naturalWidth - l) / 2, (i.naturalHeight - l) / 2, l, l, 320, 320, 78000);
+/** La foto elegida en un lienzo de tamaño manejable: las del teléfono pueden traer 48 megapíxeles y moverlas sería lento. */
+export async function lienzoDe(archivo) {
+  const i = await abrir(archivo), e = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight));
+  const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(i.naturalWidth * e)), height: Math.max(1, Math.round(i.naturalHeight * e)) }), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(i, 0, 0, c.width, c.height);
+  return c;
 }
+/** `c` = {x, y, lado} dentro del lienzo. 480 px: se ve bien también en grande. */
+export const recortarPerfil = (lienzo, c) => comprimir(lienzo, c.x, c.y, c.lado, c.lado, 480, 480, 78000);
 export async function fotoPublicacion(archivo) {
   const i = await abrir(archivo), e = Math.min(1, 1080 / Math.max(i.naturalWidth, i.naturalHeight));
   return comprimir(i, 0, 0, i.naturalWidth, i.naturalHeight, i.naturalWidth * e, i.naturalHeight * e, 400000);

@@ -53,8 +53,12 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Calendario** (Entreno): cada día entrenado lleva el gris y las siglas de su rutina. Toca un día para ver lo que hiciste. Se distinguen seis grises; de la séptima rutina en adelante el día va con borde punteado y sus siglas.
 - **Tu perfil** (Perfil): foto, nombre de usuario único, una frase, lo que publicas, calendario y récords. Se crea la primera vez que entras. Tus ajustes están en el botón de arriba a la derecha.
 - **Publicar**: al terminar un entrenamiento (o desde el historial) toca *Publicar*; el texto y la foto son opcionales. Tus notas no se publican. La foto se reduce en el teléfono y pierde su ubicación antes de subir.
-- **Amigos**: solo se agregan con el QR (*Perfil → Mi QR → Escanear*). Te llega una solicitud y tú decides. *Cambiar mi código* deja inservible el QR anterior; quitar a alguien corta el acceso de los dos.
-- **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario y tus récords. **Nunca** tu peso, comidas, sueño, estudios ni notas.
+- **Amigos**: toca el número de *amigos* en tu perfil para ver la lista; al abrir a cada quien puedes compararte. Solo se agregan con el QR (*Perfil → Mi QR → Escanear*). Te llega una solicitud y tú decides. *Cambiar mi código* deja inservible el QR anterior; quitar a alguien corta el acceso de los dos.
+- **Foto de perfil**: al elegirla la mueves y la acercas para recortarla. Toca la tuya o la de un amigo para verla en grande.
+- **Mis récords** (arriba en tu perfil): los 3 que elijas, con lo que subieron en 30 días.
+- **Racha**: cada día que entrenas suma y la llama enciende a los 3 días; crece a los 7, 30 y 100. Los descansos de tus rutinas no la rompen: se rompe si te saltas un día que tocaba, salvo que lo cambies por el de antes o el de después. Sin días asignados puedes descansar hasta 2 seguidos. Abajo están la cuadrícula de 4 meses y el resumen del mes.
+- **Músculos de la semana** (Progreso): cuerpo de frente y de espalda, más verde con más series (1 a 5, 6 a 9, 10 o más). El músculo que ayuda cuenta media serie. Tócalo para ver qué ejercicios lo trabajaron o ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
+- **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario, tu racha, tus récords y cuánto entrenaste cada día (series, volumen y minutos). **Nunca** tu peso, comidas, sueño, estudios, músculos ni notas.
 - **Comparar**: tabla por ejercicio y duelo uno a uno. *Fuerza total* usa kilos (1RM estimado o mejor peso). *Fuerza relativa* usa puntos DOTS (peso corporal y sexo) y solo aparece quien la activa: con los puntos y los kilos alguien podría calcular su peso aproximado. Solo se comparan los ejercicios de la biblioteca que tengan peso.
 - Las solicitudes, 💪 y comentarios se ven al abrir la app (punto en *Perfil*), no como notificación del teléfono.
 - Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
@@ -166,6 +170,7 @@ node pruebas/e2e/ux.mjs docs/capturas      # selector con dibujos, tabla de seri
 node pruebas/e2e/escaner.mjs docs/capturas # lector con cámara simulada (video con un EAN-13)
 node pruebas/e2e/apariencia.mjs docs/capturas # tema y tamaño de letra
 node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidrio
+node pruebas/e2e/musculos.mjs docs/capturas # músculos de la semana, racha y récords del perfil
 node pruebas/e2e/social.mjs docs/capturas   # dos personas: QR con cámara simulada, feed, comparar y borrado
 node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el teléfono y se actualiza sola
 node pruebas/e2e/actualizacion.mjs

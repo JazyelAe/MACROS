@@ -132,7 +132,7 @@ también con daltonismo. Se mide como distancia de color; por debajo de 8 dos co
 Tras ver los renders se eligió un solo diseño en blanco, negro y gris, que sustituye a las paletas anteriores
 (la comparación de arriba queda como registro) y al azul noche.
 
-- **Claro, papel:** fondo blanco, líneas finas en lugar de tarjetas y números sobre un renglón.
+- **Claro:** el mismo diseño que el oscuro con los colores al revés: fondo blanco y tarjetas gris muy claro (desde la v20; antes eran líneas finas sin tarjetas).
 - **Oscuro, negro total:** fondo #000, tarjetas #111 y botones blancos.
 - **Macros:** tres tonos (negro, #5e5e5e y #8f8f8f en claro; blanco, #c4c4c4 y #8f8f8f en oscuro), de 3:1 o más
   contra el fondo y siempre con nombre y valor escritos, porque el tono solo no basta para identificarlos.

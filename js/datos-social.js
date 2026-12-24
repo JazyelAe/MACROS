@@ -5,11 +5,13 @@ import {
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
 import { leerConsulta } from './lectura.js';
-import { catalogo, entrenosEntre } from './datos-entreno.js';
+import { catalogo, entrenosEntre, rutinas } from './datos-entreno.js';
 import { recordsPublicos, idPar } from './social.js';
 import { fechaLocal, sumarDias } from './fechas.js';
+import { diasDeRutinas, planAlDia, cargaDe, sumarCarga, mejoresHasta } from './racha.js';
+import { resumen } from './entreno.js';
 
-const DIAS_CAL = 400;
+const DIAS_CAL = 400, DIAS_CARGA = 130;   // la cuadrícula muestra 18 semanas
 const social = (uid) => doc(db, 'social', uid);
 const privado = (uid) => doc(db, 'users', uid, 'privado', 'social');
 const publicacion = (uid, id) => doc(db, 'social', uid, 'publicaciones', id);
@@ -46,10 +48,26 @@ export async function leerSocial(uid, { fresco = false } = {}) {
 export const olvidarSocial = () => memoria.clear();
 export const leerPrivado = async (uid) => datos(await getDoc(privado(uid)));
 
-async function calendarioDe(uid) {
+/** Lo que sale de los entrenos guardados: calendario, carga por día y el mejor peso de hace 30 días. */
+async function actividad(uid) {
   const hoy = fechaLocal();
   const lista = await entrenosEntre(uid, sumarDias(hoy, -DIAS_CAL), hoy);
-  return Object.fromEntries(lista.map((e) => [e.fecha, String(e.rutinaNombre || 'Entrenamiento').slice(0, 60)]));
+  return { cal: Object.fromEntries(lista.map((e) => [e.fecha, String(e.rutinaNombre || 'Entrenamiento').slice(0, 60)])),
+    carga: cargaDe(lista, sumarDias(hoy, -DIAS_CARGA)), mejores: mejoresHasta(lista, sumarDias(hoy, -30)) };
+}
+/** El peso de hace 30 días: de los entrenos, o el propio récord si ya tiene más tiempo. */
+function pesosAntes(cat, mejores) {
+  const corte = sumarDias(fechaLocal(), -30), r = { ...mejores };
+  for (const e of Object.values(cat)) if (e.records?.pesoKg > 0 && e.records.pesoFecha && e.records.pesoFecha <= corte) r[e.id] = e.records.pesoKg;
+  return r;
+}
+/** Racha, cuadrícula y vitrina: aparte, para que unas reglas de Firebase sin actualizar no detengan lo demás. */
+async function guardarExtra(uid, cambios) {
+  if (!Object.keys(cambios).length) return;
+  try { await updateDoc(social(uid), { ...cambios, modificado: serverTimestamp() }); } catch (e) {
+    if (e.code !== 'permission-denied') throw e;
+    console.warn('Racha sin publicar: faltan las reglas nuevas de Firebase.');
+  }
 }
 const relativaDe = (priv, perfil) => (priv?.relativa && priv.sexo && perfil?.ultimoPeso?.kg ? { sexo: priv.sexo, pesoKg: perfil.ultimoPeso.kg } : null);
 
@@ -74,8 +92,8 @@ export async function guardarSocial(uid, perfil, { username, nombre, bio, foto }
     if (cambiaNombre && p?.codigo) b.set(doc(db, 'codigos', p.codigo), { uid, username });
   } else {
     const codigo = codigoNuevo();
-    const [cat, cal] = await Promise.all([catalogo(uid, perfil), calendarioDe(uid)]);
-    b.set(social(uid), { username, nombre, bio, ...(foto ? { foto } : {}), records: recordsPublicos(cat), cal, modificado: serverTimestamp() });
+    const [cat, act] = await Promise.all([catalogo(uid, perfil), actividad(uid)]);
+    b.set(social(uid), { username, nombre, bio, ...(foto ? { foto } : {}), records: recordsPublicos(cat, null, pesosAntes(cat, act.mejores)), cal: act.cal, modificado: serverTimestamp() });
     b.set(doc(db, 'codigos', codigo), { uid, username });
     b.set(privado(uid), { codigo });
   }
@@ -93,12 +111,21 @@ export async function sincronizarSocial(uid, perfil, { calendario = false } = {}
   if (!s) return null;
   const [cat, priv] = await Promise.all([catalogo(uid, perfil), leerPrivado(uid)]);
   const cambios = {};
-  const records = recordsPublicos(cat, relativaDe(priv, perfil));
+  const act = calendario ? await actividad(uid) : null;
+  const antes = act ? pesosAntes(cat, act.mejores) : Object.fromEntries(Object.entries(s.records || {}).map(([id, r]) => [id, r.a]));
+  const records = recordsPublicos(cat, relativaDe(priv, perfil), antes);
   if (tsJSON(records) !== tsJSON(s.records)) cambios.records = records;
-  if (calendario) { const cal = await calendarioDe(uid); if (tsJSON(cal) !== tsJSON(s.cal)) cambios.cal = cal; }
-  if (!Object.keys(cambios).length) return s;
-  memoria.set(uid, { ...s, ...cambios });
-  await updateDoc(social(uid), { ...cambios, modificado: serverTimestamp() });
+  const extra = {};
+  if (act) {
+    if (tsJSON(act.cal) !== tsJSON(s.cal)) cambios.cal = act.cal;
+    if (!s.carga || tsJSON(act.carga) !== tsJSON(s.carga)) extra.carga = act.carga;
+    const plan = planAlDia(s.plan, diasDeRutinas(await rutinas(uid)), fechaLocal());
+    if (JSON.stringify(plan) !== JSON.stringify(s.plan)) extra.plan = plan;
+  }
+  if (!Object.keys(cambios).length && !Object.keys(extra).length) return s;
+  memoria.set(uid, { ...s, ...cambios, ...extra });
+  if (Object.keys(cambios).length) await updateDoc(social(uid), { ...cambios, modificado: serverTimestamp() });
+  await guardarExtra(uid, extra);
   return memoria.get(uid);
 }
 /** Al terminar un entrenamiento: el día en el calendario y los récords. Sin conexión queda en la cola de Firestore. */
@@ -106,9 +133,19 @@ export async function alTerminar(uid, perfil, sesion) {
   const s = await leerSocial(uid);
   if (!s) return;
   const nombre = String(sesion.rutinaNombre || 'Entrenamiento').slice(0, 60);
-  memoria.set(uid, { ...s, cal: { ...s.cal, [sesion.fecha]: nombre } });
+  const deHoy = sumarCarga(s.carga?.[sesion.fecha], resumen(sesion, Date.now()));
+  memoria.set(uid, { ...s, cal: { ...s.cal, [sesion.fecha]: nombre }, carga: { ...s.carga, [sesion.fecha]: deHoy } });
   updateDoc(social(uid), { [`cal.${sesion.fecha}`]: nombre, modificado: serverTimestamp() }).catch((e) => console.warn('Calendario social:', e));
+  guardarExtra(uid, { [`carga.${sesion.fecha}`]: deHoy }).catch((e) => console.warn('Racha:', e));
   await sincronizarSocial(uid, perfil);
+}
+/** Los récords que se muestran arriba en el perfil (hasta 3). */
+export async function guardarVitrina(uid, ids) {
+  exigirRed();
+  try { await updateDoc(social(uid), { vitrina: ids, modificado: serverTimestamp() }); } catch (e) {
+    throw e.code === 'permission-denied' ? new Error('Falta publicar las reglas nuevas en Firebase.') : e;
+  }
+  memoria.set(uid, { ...memoria.get(uid), vitrina: ids });
 }
 
 /** Participar o no en la tabla de fuerza relativa. */

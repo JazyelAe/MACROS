@@ -306,7 +306,7 @@ service cloud.firestore {
     }
 
     function socialValido(s, uid) {
-      return s.keys().hasOnly(['username', 'nombre', 'bio', 'foto', 'records', 'cal', 'modificado'])
+      return s.keys().hasOnly(['username', 'nombre', 'bio', 'foto', 'records', 'cal', 'carga', 'plan', 'vitrina', 'modificado'])
           && s.keys().hasAll(['username', 'nombre', 'records', 'cal', 'modificado'])
           && s.username is string && s.username.matches('^[a-z0-9._]{3,20}$')
           && getAfter(ruta('usernames', s.username)).data.uid == uid
@@ -315,6 +315,9 @@ service cloud.firestore {
           && (!('foto' in s) || imagen(s.foto, 80000))
           && s.records is map && s.records.size() <= 500
           && s.cal is map && s.cal.size() <= 500
+          && (!('carga' in s) || (s.carga is map && s.carga.size() <= 500))
+          && (!('plan' in s) || (s.plan is list && s.plan.size() <= 40))
+          && (!('vitrina' in s) || (s.vitrina is list && s.vitrina.size() <= 3))
           && s.modificado == request.time;
     }
     match /social/{uid} {

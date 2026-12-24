@@ -45,6 +45,8 @@
 | `auth.js` | Registro, login, recuperación, invitación, eliminación de cuenta. |
 | `pwa.js` | Registro del SW, aviso de versión, pantalla de instalación, Wake Lock. |
 | `social.js` | Usuario, QR, siglas y tonos del calendario, récords públicos, DOTS, tabla y duelo. *(puro)* |
+| `racha.js` | Racha, semanas cumplidas, cuadrícula y resumen del mes. *(puro)* |
+| `musculos.js` | Qué músculos trabaja cada ejercicio (principal y ayuda) y series por semana. Se calcula al vuelo de los entrenos: no se guarda. *(puro)* |
 | `datos-social.js` | Perfil social, amigos, publicaciones, comentarios, avisos y su borrado. |
 | `foto.js` | Reduce fotos a JPEG dentro del límite de un documento. |
 | `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin; social: social, publicacion, calendario, comparar. |
@@ -105,7 +107,8 @@ invitaciones/{hash}                 solo Apps Script (cuenta de servicio) la lee
 Lo social vive aparte, para que las reglas de `users/` no cambien (pensado para unas 10 personas):
 
 ```
-social/{uid}                        username, nombre, bio, foto (JPEG ≤80 KB), records:{id:{n,kg,rm,f,pts?}}, cal:{fecha:rutina}
+social/{uid}                        username, nombre, bio, foto (JPEG ≤80 KB), records:{id:{n,kg,rm,f,a?,pts?}} (a = kg de hace 30 días), cal:{fecha:rutina},
+                                    carga:{fecha:[series,kg,min]}, plan:[{desde,d:'1245'}] (días que tocan), vitrina:[≤3 ids]
   /publicaciones/{entreno}          fecha, rutina, texto, ejercicios[], foto:bool, animos:[uid], ts
     /comentarios/{id}               uid, username, texto, ts
   /fotos/{entreno}                  datos (JPEG ≤420 KB); aparte, para bajarla solo al verla

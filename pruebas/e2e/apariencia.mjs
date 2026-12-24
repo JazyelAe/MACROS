@@ -37,6 +37,21 @@ try {
   await p.locator('[data-tema=claro]').click();
   await capturar(p, carpeta, '80-apariencia');
 
+  // Claro y oscuro: mismas tarjetas, tamaños, márgenes y esquinas; solo cambia el color
+  const distintas = [];
+  for (const h of ['hoy', 'entreno', 'comida', 'progreso', 'musculos', 'reportes', 'perfil', 'agua', 'sueno', 'configuracion', 'apariencia', 'metas', 'objetivos', 'ejercicios']) {
+    await p.evaluate((x) => { location.hash = '#/' + x; }, h);
+    await p.waitForTimeout(500);
+    const [osc, cla] = await p.evaluate(() => ['oscuro', 'claro'].map((tema) => {
+      window.macrosApariencia.cambiar({ tema });
+      return JSON.stringify([...document.querySelectorAll('main *')].map((x) => { const r = x.getBoundingClientRect(), c = getComputedStyle(x); return [x.className?.baseVal ?? x.className, r.x, r.y, r.width, r.height, c.borderRadius, c.borderWidth, c.padding, c.margin].join(' '); }));
+    }));
+    if (osc !== cla) distintas.push(h);
+  }
+  const col = await p.evaluate(() => { const t = document.querySelector('main .tarjeta'); return [getComputedStyle(document.body).backgroundColor, t && getComputedStyle(t).backgroundColor]; });
+  ok('Claro y oscuro tienen la misma distribución en 14 pantallas', !distintas.length, distintas.join(', '));
+  ok('En claro las tarjetas se distinguen del fondo', col[1] && col[0] !== col[1], col.join(' / '));
+
   // Con la letra más grande y la más chica: ninguna pantalla se desborda y los campos no bajan de 16 px
   for (const t of [20, 14]) {
     await p.evaluate(() => { location.hash = '#/apariencia'; });

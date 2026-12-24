@@ -8,6 +8,7 @@ import { estadoMeta, TIPOS_META, UNIDAD_META } from '../metas.js';
 import { catalogo } from '../datos-entreno.js';
 import { graficaLinea } from './grafica.js';
 import { abrirModal, confirmar } from './modal.js';
+import { tarjetaMusculos } from './musculos.js';
 
 const kg = (x) => (x === null || x === undefined ? '–' : `${(Math.round(x * 10) / 10).toLocaleString('es-MX')}`);
 
@@ -91,11 +92,12 @@ export async function pantallaProgreso(main, ctx) {
   const uid = ctx.usuario.uid;
   main.innerHTML = htmlCarga('Cargando');
   const dias = diasRecientes(uid, { rapida: '90' });
-  const [registros, metas] = await Promise.all([composicion(uid, { dias, rapida: true }), listarMetas(uid, { rapida: true })]);
+  const [registros, metas, musculos] = await Promise.all([composicion(uid, { dias, rapida: true }), listarMetas(uid, { rapida: true }),
+    tarjetaMusculos(uid).catch((e) => { console.warn('Músculos:', e); return ''; })]);
   const activas = metas.filter((m) => m.estado === 'activa');
   const cm = await contextoMetas(ctx, activas, { dias, rapida: true });
   const estudios = registros.filter((r) => r.estudio).reverse();
-  main.innerHTML = `
+  main.innerHTML = `${musculos}
     <section class="tarjeta vidrio" id="composicion">
       <div class="segmentado tres" role="group" aria-label="Medida">${Object.entries(MEDIDAS).map(([k, m]) => `<button type="button" data-ver="${k}" aria-pressed="${k === medida}">${m.nombre}</button>`).join('')}</div>
       <div class="fila entre" style="margin:14px 0 6px"><div id="medida-actual"></div><button class="boton chico primario" id="pesar">Registrar</button></div>

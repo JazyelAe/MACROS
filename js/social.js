@@ -63,15 +63,24 @@ export function dots(kg, pesoKg, sexo) {
 }
 
 /** Récords que ven los amigos: nombre, 1RM estimado, mejor peso, fecha y, solo si se activó, los puntos relativos. */
-export function recordsPublicos(catalogo, relativa = null) {
+export function recordsPublicos(catalogo, relativa = null, antes = {}) {
   const r = {};
   for (const e of Object.values(catalogo)) {
     if (!(e.records?.pesoKg > 0)) continue;
     const rm = e.records.unoRMKg || e.records.pesoKg;
     const pts = relativa ? dots(rm, relativa.pesoKg, relativa.sexo) : null;
-    r[e.id] = { n: String(e.nombre).slice(0, 60), kg: e.records.pesoKg, rm, f: e.records.unoRMFecha || e.records.pesoFecha || '', ...(pts ? { pts } : {}) };
+    r[e.id] = { n: String(e.nombre).slice(0, 60), kg: e.records.pesoKg, rm, f: e.records.unoRMFecha || e.records.pesoFecha || '', ...(antes[e.id] > 0 ? { a: antes[e.id] } : {}), ...(pts ? { pts } : {}) };
   }
   return r;
+}
+/** Lo que subió el mejor peso en 30 días: kg, 0 si sigue igual, o null si no hay con qué comparar. */
+export const subida = (r) => (r?.a > 0 ? Math.max(0, Math.round((r.kg - r.a) * 100) / 100) : null);
+const CLASICOS = ['b-sentadilla-barra', 'b-press-banca', 'b-peso-muerto'];
+/** Los 3 récords que van arriba: los elegidos o, si no ha elegido, los clásicos y después los de más peso. */
+export function vitrinaDe(s) {
+  const r = s.records || {};
+  if (Array.isArray(s.vitrina)) return s.vitrina.filter((id) => r[id]).slice(0, 3);
+  return [...CLASICOS.filter((id) => r[id]), ...Object.keys(r).filter((id) => !CLASICOS.includes(id)).sort((a, b) => r[b].kg - r[a].kg)].slice(0, 3);
 }
 const MEDIDA = { rm: 'rm', kg: 'kg', pts: 'pts' };
 /** Tabla de un ejercicio, del más fuerte al menos. Con empate comparten lugar. personas: [{uid, records}] */

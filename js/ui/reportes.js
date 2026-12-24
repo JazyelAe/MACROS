@@ -4,6 +4,7 @@ import { listarReportes, leerReporte } from '../datos-progreso.js';
 import { indicadores, comparar, periodoAnterior, nombrePeriodo } from '../reportes.js';
 import { formatoHM } from '../sueno.js';
 import { graficaBarras } from './grafica.js';
+import { reporteMusculos } from './musculos.js';
 
 const GRUPOS = { cuadriceps: 'Cuádriceps', isquios: 'Isquios', gluteo: 'Glúteo', pantorrilla: 'Pantorrilla', pecho: 'Pecho', espalda: 'Espalda', hombro: 'Hombro',
   trapecio: 'Trapecio', biceps: 'Bíceps', triceps: 'Tríceps', abdomen: 'Abdomen', antebrazo: 'Antebrazo', otro: 'Otro' };
@@ -43,7 +44,8 @@ function fila(nombre, valor, delta, unidad = '', mejorSube = true, dec = 0) {
 
 async function detalle(main, ctx, id) {
   const uid = ctx.usuario.uid;
-  const [r, previo, todos] = await Promise.all([leerReporte(uid, id), leerReporte(uid, periodoAnterior(id)), listarReportes(uid)]);
+  const [r, previo, todos, cuerpos] = await Promise.all([leerReporte(uid, id), leerReporte(uid, periodoAnterior(id)), listarReportes(uid),
+    id.startsWith('S-') ? reporteMusculos(uid, id).catch((e) => { console.warn('Músculos:', e); return ''; }) : '']);
   if (!r) { main.innerHTML = '<section class="tarjeta vidrio"><p>Ese reporte no existe.</p></section>'; return; }
   const i = indicadores(r.datos);
   const c = comparar(r.datos, previo?.datos);
@@ -60,7 +62,7 @@ async function detalle(main, ctx, id) {
       ${fila('Volumen', n0(i.volumenKg), c.volumenKg, 'kg')}${fila('Series efectivas', i.series, c.series)}
       ${fila('Récords nuevos', i.records)}${fila('Cardio', `${i.cardioMin}`, c.cardioMin, 'min')}
     </tbody></table>
-    ${grupos.length ? `<h3>Series por músculo</h3><table class="tabla"><tbody>${grupos.map(([g, n]) => `<tr><td>${esc(GRUPOS[g] || g)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : ''}</section>
+    ${grupos.length ? `<h3>Series por músculo</h3>${cuerpos || `<table class="tabla"><tbody>${grupos.map(([g, n]) => `<tr><td>${esc(GRUPOS[g] || g)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>`}` : ''}</section>
     <section class="tarjeta vidrio"><h2>Alimentación</h2><table class="tabla"><tbody>
       ${fila('Calorías por día', n0(i.kcal), c.kcal, 'kcal', true)}${fila('Proteína por día', n0(i.proteina), c.proteina, 'g')}
       ${fila('Carbohidratos por día', n0(i.carbohidratos), null, 'g')}${fila('Grasa por día', n0(i.grasa), null, 'g')}

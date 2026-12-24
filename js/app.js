@@ -21,6 +21,7 @@ import { pantallaComida, pantallaAgregar, pantallaAlimentos, pantallaReceta } fr
 import { pantallaObjetivos } from './ui/objetivos.js';
 import { pantallaAgua, pantallaSueno } from './ui/agua-sueno.js';
 import { pantallaProgreso } from './ui/progreso.js';
+import { pantallaMusculos } from './ui/musculos.js';
 import { pantallaMetas, pantallaMeta } from './ui/metas-ui.js';
 import { pantallaReportes } from './ui/reportes.js';
 import { pantallaRespaldo } from './ui/respaldo.js';
@@ -52,6 +53,7 @@ const RUTAS = {
   objetivos: { titulo: 'Objetivos diarios', pantalla: pantallaObjetivos, pestanaDe: 'perfil' },
   agua: { titulo: 'Agua', pantalla: pantallaAgua, pestanaDe: 'hoy' },
   sueno: { titulo: 'Sueño', pantalla: pantallaSueno, pestanaDe: 'hoy' },
+  musculos: { titulo: 'Músculos', pantalla: pantallaMusculos, pestanaDe: 'progreso' },
   metas: { titulo: 'Metas', pantalla: pantallaMetas, pestanaDe: 'progreso' },
   meta: { titulo: 'Meta', pantalla: pantallaMeta, pestanaDe: 'progreso' },
   reportes: { titulo: 'Reportes', pantalla: pantallaReportes, pestanaDe: 'progreso' },
@@ -156,7 +158,7 @@ function irA() {
 }
 
 /* ---------- Datos nuevos: la pantalla se pintó con lo guardado y el servidor trajo algo distinto ---------- */
-const REPINTABLES = ['hoy', 'entreno', 'comida', 'progreso', 'agua', 'sueno', 'perfil'];
+const REPINTABLES = ['hoy', 'entreno', 'comida', 'progreso', 'musculos', 'agua', 'sueno', 'perfil'];
 let visita = { ruta: '', repintados: 0 }, turno = 0;
 // No se repinta mientras hay algo a medias: una ventana, un campo activo, un detalle abierto o la carga inicial.
 const ocupada = () => document.querySelector('dialog[open], .modal, press-carga') || main.querySelector('details[open]')
@@ -174,8 +176,10 @@ async function repintar() {
   if (visita !== esta) return;          // ya se cambió de pantalla
   if (ocupada()) { esta.repintados--; turno = setTimeout(repintar, 1000); return; }
   const y = scrollY;
+  cont.style.minHeight = `${main.offsetHeight}px`;   // lo que termina de cargar después no debe hacer saltar la pantalla
   main.replaceChildren(cont);
   scrollTo(0, y);
+  setTimeout(() => { cont.style.minHeight = ''; }, 1500);
 }
 addEventListener('hashchange', (ev) => { if (ev.newURL && ev.newURL !== ev.oldURL) { recorrido++; anterior = new URL(ev.oldURL).hash; } irA(); });
 
