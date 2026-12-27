@@ -1,5 +1,5 @@
 // Reportes sin servidor: periodos cerrados que faltan, agregación de días, combinación y comparación. Módulo puro.
-import { sumarDias, idSemana, idMes, idAnio, rangoSemana, diaSemana } from './fechas.js';
+import { sumarDias, idSemana, idMes, idAnio, rangoSemana, diaSemana, rangoTexto } from './fechas.js';
 import { totalesDia, metaKcal } from './nutricion.js';
 import { totalAgua } from './agua.js';
 import { minutosDia } from './sueno.js';
@@ -173,7 +173,7 @@ export function fechasDe({ inicio, fin }) {
 
 export const nombrePeriodo = (id) => {
   const { inicio, fin } = rangoPeriodo(id);
-  if (id.startsWith('S-')) return `Semana ${Number(id.slice(-2))} · ${inicio} a ${fin}`;
+  if (id.startsWith('S-')) return `Semana ${Number(id.slice(-2))} · ${rangoTexto(inicio, fin)} ${fin.slice(0, 4)}`;
   if (id.startsWith('M-')) {
     const n = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(Date.UTC(+id.slice(2, 6), +id.slice(7) - 1, 1)));
     return n.charAt(0).toUpperCase() + n.slice(1);

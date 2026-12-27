@@ -10,6 +10,9 @@ const FS = `https://firestore.googleapis.com/v1/projects/${PROYECTO}/databases/(
 const resp = (codigo, cuerpo) => ({ getResponseCode: () => codigo, getContentText: () => JSON.stringify(cuerpo ?? {}) });
 const firmados = (buf) => [...buf].map((b) => (b > 127 ? b - 256 : b));   // Apps Script devuelve bytes con signo
 
+/** Token con la forma de los de Firebase (sin firma válida: aquí la comprueba el simulador). */
+const token = (x) => ['x', Buffer.from(JSON.stringify({ aud: PROYECTO, iss: 'https://securetoken.google.com/' + PROYECTO, exp: 4102444800, ...x })).toString('base64url'), 'x'].join('.');
+
 export function crearEntorno() {
   const docs = new Map();         // ruta → {fields, updateTime}
   const usuarios = new Map();     // uid → {localId, email, customAttributes}
@@ -21,11 +24,14 @@ export function crearEntorno() {
   const cache = new Map();
   let reloj = 1;
   const ahora = () => new Date(Date.UTC(2026, 0, 1) + reloj++ * 1000).toISOString();
-  let fallarClaims = false;
+  let fallarClaims = false, sinRed = false;
   const groq = [], avisos = [], disparadores = [];   // peticiones recibidas
   let responderIA = () => resp(500), responderAviso = () => 200, hoy = '2026-03-08';
 
+  let llamadas = 0;
   function fetch(url, o = {}) {
+    llamadas++;
+    if (sinRed) throw Object.assign(new Error(`Address unavailable: ${url}`), { name: 'Exception' });
     const metodo = (o.method || 'get').toLowerCase();
     const cuerpo = o.payload && typeof o.payload === 'string' ? JSON.parse(o.payload) : null;
     const servicio = (o.headers || {}).Authorization === 'Bearer token-servicio';
@@ -110,6 +116,8 @@ export function crearEntorno() {
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, texto) => firmados(createHash(alg).update(String(texto), 'utf8').digest()),
       getUuid: () => randomUUID(),
+      base64DecodeWebSafe: (t) => firmados(Buffer.from(t, 'base64url')),
+      newBlob: (b) => ({ getDataAsString: () => Buffer.from(b).toString('utf8') }),
       base64EncodeWebSafe: (x) => Buffer.from(typeof x === 'string' ? x : Buffer.from(x)).toString('base64url'),
       computeRsaSha256Signature: () => [1, 2, 3]
     },
@@ -125,15 +133,18 @@ export function crearEntorno() {
     poner(ruta, datos) { docs.set(ruta, { fields: JSON.parse(JSON.stringify(contexto.aCampos_(datos))), updateTime: ahora() }); },
     leer: (ruta) => (docs.has(ruta) ? JSON.parse(JSON.stringify(contexto.aObjeto_(docs.get(ruta).fields))) : null),
     set fallarClaims(v) { fallarClaims = v; },
+    set sinRed(v) { sinRed = v; },
+    get llamadas() { return llamadas; },
     usuario(uid, email, claims) {
       usuarios.set(uid, { localId: uid, email, customAttributes: claims ? JSON.stringify(claims) : undefined });
-      tokens.set('tok.' + uid + '.x', uid);
-      return 'tok.' + uid + '.x';
+      const t = token({ sub: uid });
+      tokens.set(t, uid);
+      return t;
     },
+    token,
     claims: (uid) => JSON.parse(usuarios.get(uid).customAttributes || '{}'),
-    post(datos) {
-      return JSON.parse(contexto.doPost({ postData: { contents: JSON.stringify(datos) } }).contenido);
-    },
+    post(datos) { return this.crudo(JSON.stringify(datos)); },
+    crudo(contents) { return JSON.parse(contexto.doPost({ postData: { contents } }).contenido); },
     caducar(id) { docs.get('invitaciones/' + id).fields.caduca = { timestampValue: '2000-01-01T00:00:00.000Z' }; }
   };
 }

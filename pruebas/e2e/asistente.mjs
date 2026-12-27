@@ -38,17 +38,70 @@ try {
 
   // --- Botón ---
   const b = await boton.boundingBox();
-  ok('Botón de 60 px abajo a la derecha, sobre la barra', b.width === 60 && b.height === 60 && b.x + b.width <= 390 - 14 && b.y < (await p.locator('nav').last().boundingBox()).y);
+  ok('Botón de 60 px abajo a la izquierda, sobre la barra', b.width === 60 && b.height === 60 && b.x === 16 && b.y + 60 < (await p.locator('nav').last().boundingBox()).y);
   await p.locator('#asistente .numero-ia:not([hidden])').waitFor();
   ok('Muestra el número de novedades', /^[1-9]$/.test(await p.locator('#asistente .numero-ia').innerText()));
   await p.waitForTimeout(400);
   await capturar(p, carpeta, '90-boton');
   await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('main').style.minHeight = '2400px'; });
-  await p.evaluate(() => scrollTo(0, 500)); await p.waitForTimeout(350);
-  ok('Se esconde al bajar', await boton.evaluate((x) => getComputedStyle(x).visibility) === 'hidden');
-  await p.evaluate(() => scrollTo(0, 400)); await p.waitForTimeout(350);
-  ok('Vuelve al subir', await boton.evaluate((x) => getComputedStyle(x).visibility) === 'visible');
-  await p.evaluate(() => { document.querySelector('main').style.minHeight = ''; });
+  const cuando = (f) => p.waitForFunction(f, null, { timeout: 4000 }).then(() => true, () => false), enX = () => p.evaluate(() => Math.round(document.querySelector('#asistente').getBoundingClientRect().x));
+  const recogido = () => cuando(() => document.querySelector('#asistente').getBoundingClientRect().x <= -60 && getComputedStyle(document.querySelector('#asistente-asa')).opacity === '1');
+  const afuera = () => cuando(() => Math.round(document.querySelector('#asistente').getBoundingClientRect().x) === 16 && getComputedStyle(document.querySelector('#asistente-asa')).visibility === 'hidden');
+  await p.evaluate(() => scrollTo(0, 500));
+  ok('Al bajar se recoge a la pestañita', await recogido());
+  await p.evaluate(() => scrollTo(0, 400));
+  ok('Vuelve al subir', await afuera());
+  await p.evaluate(() => { document.querySelector('main').style.minHeight = ''; scrollTo(0, 0); }); await afuera(); await p.waitForTimeout(300);
+
+  // --- A un lado: se desliza con el dedo ---
+  const cdp = await contexto.newCDPSession(p), asa = p.locator('#asistente-asa'), y = b.y + 30;
+  const jalar = async (x0, x1, pasos = 8) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+    for (let i = 1; i <= pasos; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / pasos, y }] }); await p.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await jalar(b.x + 40, b.x - 5);
+  ok('Deslizarlo a la izquierda lo esconde y no abre el chat', await recogido() && (await p.locator('dialog.ia').count()) === 0, String(await enX()));
+  const ceja = await asa.locator('i').boundingBox();
+  ok('Solo queda una pestañita delgada en el borde izquierdo', ceja.x === 0 && ceja.width === 5 && ceja.height < 50 && await asa.isVisible());
+  ok('Escondido no se puede tocar por error', await boton.evaluate((x) => x.inert));
+  await capturar(p, carpeta, '90-pestanita');
+  await p.reload(); await p.locator('#tarjeta-agua button').first().waitFor(); await asa.waitFor();
+  ok('Sigue escondido al volver a abrir', await recogido());
+  await jalar(3, 60);
+  ok('Jalar la pestañita de izquierda a derecha lo saca', await afuera(), String(await enX()));
+  await jalar(b.x + 40, b.x + 24, 12); await p.waitForTimeout(500);
+  ok('Un movimiento corto no lo esconde ni abre el chat', await afuera() && (await p.locator('dialog.ia').count()) === 0, String(await enX()));
+  await jalar(b.x + 40, b.x - 5); await recogido(); await asa.tap();
+  ok('Tocar la pestañita también lo saca', await afuera() && (await p.locator('dialog.ia').count()) === 0);
+  await p.evaluate(() => { location.hash = '#/apariencia'; });
+  await p.getByRole('button', { name: 'A un lado' }).click();
+  const ap = await recogido();
+  await p.getByRole('button', { name: 'A la vista' }).click();
+  ok('Apariencia también lo esconde y lo saca', ap && await afuera());
+  await p.evaluate(() => { location.hash = '#/hoy'; }); await p.locator('#tarjeta-agua button').first().waitFor();
+
+  // --- Durante el entrenamiento ---
+  await p.evaluate(() => { location.hash = '#/entreno'; });
+  await p.locator('#libre').click(); await p.locator('#agregar-ej').click();
+  await p.locator('dialog .elegir').first().click(); await p.click('#agregar-elegidos'); await p.locator('.serie').first().waitFor();
+  await p.locator('.serie [data-campo=valor]').first().fill('40'); await p.locator('.serie [data-campo=reps]').first().fill('10');
+  await p.locator('.serie .check').first().click(); await p.locator('#descanso').waitFor(); await p.evaluate(() => scrollTo(0, 0)); await afuera();
+  const enSesion = await boton.boundingBox(), des0 = await p.locator('#descanso').boundingBox();
+  ok('Al entrenar también está, arriba del descanso', Math.round(enSesion.x) === 16 && enSesion.y + 60 <= des0.y, JSON.stringify([enSesion, des0]));
+  await capturar(p, carpeta, '90-entrenando');
+  await boton.click(); await p.locator('.ia-hola').waitFor();
+  ok('Ofrece preguntas del entrenamiento', (await p.locator('.ia-sugerencias').innerText()).includes('¿Subo el peso en la siguiente serie?') && (await caja.getAttribute('placeholder')).startsWith('Pregunta'));
+  responder = () => ({ ...nada, respuesta: 'Sube a 42.5 kg y busca 8 repeticiones.' });
+  await enviar('¿subo el peso?');
+  const ses = peticiones.filter((x) => x.accion === 'asistente').at(-1).contexto;
+  ok('La IA recibe la serie recién hecha', /Entrenando ahora.*1 de \d series \(40 kg×10/.test(ses), ses.split('\n')[1]);
+  await p.locator('.ia-x').click(); await p.locator('dialog.ia').waitFor({ state: 'detached' });
+  ok('Al cerrar el chat el entrenamiento sigue igual', await p.locator('.serie.hecha').count() === 1);
+  await p.locator('#descartar').click(); await p.locator('dialog.confirma [data-si]').click();
+  await p.waitForFunction(() => location.hash === '#/entreno');
+  await p.reload(); await p.evaluate(() => { location.hash = '#/hoy'; }); await p.locator('#tarjeta-agua button').first().waitFor();
+  peticiones = []; quedan = 15;
 
   // --- Bienvenida ---
   await boton.click();

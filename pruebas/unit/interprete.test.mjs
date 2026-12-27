@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { catalogoTexto, contextoTexto, por100Seguro, resolverAlimento, horasHabituales, prepararComidas, prepararCambios, prepararEtapas, kcalDeEtapa, totalComida } from '../../js/interprete.js';
+import { catalogoTexto, contextoTexto, entrenoTexto, por100Seguro, resolverAlimento, horasHabituales, prepararComidas, prepararCambios, prepararEtapas, kcalDeEtapa, totalComida } from '../../js/interprete.js';
 import { metaKcal } from '../../js/nutricion.js';
 
 const base = JSON.parse(readFileSync(new URL('../../datos/alimentos.json', import.meta.url), 'utf8')).alimentos;
@@ -18,6 +18,21 @@ test('catálogo: cabe en lo que acepta el servidor y pone los propios', () => {
   assert.ok(t.length <= 9000, String(t.length));
   assert.match(t, /Arroz blanco cocido \(1 taza 158 g\)/);
   assert.match(t, /\nPropios: Producto propio/);
+});
+
+test('entrenamiento en curso: series hechas, lo que pide la rutina y la vez pasada', () => {
+  const serie = (orden, o) => ({ orden, tipo: 'normal', valor: 80, unidad: 'kg', kg: 80, reps: 8, rir: null, hecha: false, ...o });
+  const sesion = { rutinaNombre: 'Empuje', inicio: 0, ejercicios: {
+    b: { orden: 1, ejercicioId: 'mil', nombre: 'Press militar', unidad: 'kg', indicado: { plan: [{ reps: 8, max: 10 }], series: 3, descanso: 90 }, series: { s1: serie(0, { valor: 45, kg: 45 }) } },
+    a: { orden: 0, ejercicioId: 'ban', nombre: 'Press de banca', unidad: 'kg', series: { s1: serie(0, { tipo: 'calentamiento', valor: 40, reps: 10, hecha: true }), s2: serie(1, { hecha: true, rir: 1 }), s3: serie(2) } }
+  } };
+  const t = entrenoTexto(sesion, { ban: { ultima: { series: [{ valor: 77.5, unidad: 'kg', reps: 9 }] } } }, 34 * 60000);
+  assert.match(t, /^Entrenando ahora \(Empuje\), lleva 34 min\. Press de banca: 2 de 3 series \(40 kg×10 aprox, 80 kg×8 RIR 1\); la vez pasada 77\.5 kg×9\. Press militar: 0 de 1 series; la rutina pide /);
+  assert.equal(entrenoTexto(null), null);
+  const larga = { inicio: 0, ejercicios: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i, { orden: i, nombre: 'Ejercicio con un nombre muy largo', unidad: 'kg', series: { a: serie(0, { hecha: true }) } }])) };
+  assert.ok(entrenoTexto(larga, {}).length <= 1000);
+  const perfil = { metasMacro: { p: 150, c: 200, g: 60 } }, c = contextoTexto({ perfil, dia: {}, entreno: t, hoy: '2026-12-15', hora: '18:40' });
+  assert.ok(c.indexOf('Entrenando ahora') < c.indexOf('Comido hoy') && c.length < 2500);
 });
 
 test('los macros salen de la tabla, no de lo que diga la IA', () => {

@@ -1,7 +1,7 @@
 // Configuración: tu cuerpo (con "Subir estudio"), ajustes por grupos, unidades, datos, sesión y eliminación de cuenta.
 import { esc, conCarga, toast, ICONOS } from '../util.js';
 import { confirmar } from './modal.js';
-import { actualizarPerfil } from '../datos.js';
+import { actualizarPerfil, todoSubido } from '../datos.js';
 import { quitarCampo } from '../datos-entreno.js';
 import { registrarComposicion } from '../datos-progreso.js';
 import { fechaLocal, fechaCorta } from '../fechas.js';
@@ -55,7 +55,7 @@ export function pantallaConfiguracion(main, ctx) {
       ${ctx.claims.admin ? '<a href="#/admin">Invitaciones (admin) <span>›</span></a>' : ''}
       <a href="#/cuenta">Sesión y cuenta <span>cerrar, eliminar ›</span></a>
     </nav>
-    <p class="suave chico centro">Macros ${esc(VERSION_APP)}</p>`;
+    <p class="suave chico centro">Macros, versión ${esc(VERSION_APP)}</p>`;
 
   main.querySelector('#ir-avisos').addEventListener('click', () => abrirAsistente('semana'));
   const cuerpo = main.querySelector('#cuerpo');
@@ -119,16 +119,16 @@ export function pantallaCuenta(main, ctx) {
         <input id="clave-borrar" type="password" autocomplete="current-password"></div>
       <button class="boton peligro bloque" id="borrar" type="button">Eliminar mi cuenta y mis datos</button>
     </section>`;
-  main.querySelector('#salir').addEventListener('click', () => salir());
+  main.querySelector('#salir').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => {
+    if (!await todoSubido() && !await confirmar({ titulo: 'Hay cambios sin subir', texto: 'Este teléfono tiene cambios que todavía no llegan a tu cuenta. Si cierras sesión ahora, se pierden.', si: 'Cerrar de todos modos', peligro: true })) return;
+    await salir();
+  }));
   main.querySelector('#borrar').addEventListener('click', async (ev) => {
     const boton = ev.currentTarget;   // después de esperar la respuesta ya no está en el evento
     const clave = main.querySelector('#clave-borrar').value;
     if (!clave) { toast('Escribe tu contraseña.', 'error'); return; }
     if (!navigator.onLine) { toast('Necesitas conexión para eliminar la cuenta.', 'error'); return; }
     if (!await confirmar({ titulo: '¿Eliminar tu cuenta?', texto: 'Se borran todos tus datos. No se puede deshacer.', si: 'Eliminar', peligro: true })) return;
-    conCarga(boton, async () => {
-      await eliminarCuenta(clave);
-      toast('Cuenta eliminada.');
-    });
+    conCarga(boton, () => eliminarCuenta(clave));
   });
 }

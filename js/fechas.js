@@ -22,6 +22,8 @@ const aUTC = (f) => {
   return Date.UTC(a, m - 1, d);
 };
 const deUTC = (ms) => new Date(ms).toISOString().slice(0, 10);
+/** ¿Es un día que existe, escrito 'AAAA-MM-DD'? Para lo que llega de fuera: la dirección, un respaldo o un amigo. */
+export const esFecha = (f) => typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) && deUTC(aUTC(f)) === f;
 const DIA = 86400000;
 
 export function sumarDias(fecha, n) {
@@ -71,6 +73,12 @@ export function fechaCorta(fecha) {
   const d = new Date(aUTC(fecha));
   return new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
     .format(d).replace(/\./g, '');
+}
+
+/** Periodo como se dice: '14 al 20 dic', '28 dic al 3 ene'. */
+export function rangoTexto(a, b) {
+  const partes = (f) => [Number(f.slice(8)), fechaCorta(f).split(' ').pop()], [d1, m1] = partes(a), [d2, m2] = partes(b);
+  return m1 === m2 ? `${d1} al ${d2} ${m2}` : `${d1} ${m1} al ${d2} ${m2}`;
 }
 
 /** Texto largo en español: 'martes 15 de diciembre'. */

@@ -112,3 +112,9 @@ test('búsqueda sin acentos, todas las palabras, mejor coincidencia primero', as
   assert.deepEqual(buscarAlimentos(lista, 'macho PLÁT').map((a) => a.nombre), ['Plátano macho cocido']);
   assert.deepEqual(buscarAlimentos(lista, '  '), []);
 });
+test('Open Food Facts: una ficha imposible se descarta para pedir la etiqueta', () => {
+  const ficha = (n) => ({ status: 1, product: { product_name: 'X', nutriments: n } });
+  assert.equal(desdeOpenFoodFacts(ficha({ 'energy-kcal_100g': 1600, proteins_100g: 5, carbohydrates_100g: 60, fat_100g: 10 }), '1'), null);
+  assert.equal(desdeOpenFoodFacts(ficha({ 'energy-kcal_100g': 300, proteins_100g: 50, carbohydrates_100g: 80, fat_100g: 10 }), '1'), null);
+  assert.equal(desdeOpenFoodFacts(ficha({ 'energy-kcal_100g': 884, proteins_100g: 0, carbohydrates_100g: 0, fat_100g: 100 }), '1').por100g.kcal, 884);
+});

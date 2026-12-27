@@ -39,6 +39,7 @@ test('nombre de usuario: único, propio, sin listar; el perfil debe usar uno res
   await no(setDoc(doc(a, 'usernames/beto.x'), { uid: 'ana' }));
   await no(setDoc(doc(a, 'usernames/otro'), { uid: 'beto' }));
   await no(setDoc(doc(a, 'usernames/Con Espacio'), { uid: 'ana' }));
+  await no(setDoc(doc(a, 'usernames/acaparado'), { uid: 'ana' }));   // solo el que usa en su perfil: nadie aparta nombres
   await no(deleteDoc(doc(a, 'usernames/beto.x')));
   await no(getDocs(collection(a, 'usernames')));
   await no(updateDoc(doc(a, 'social/ana'), { username: 'beto.x', modificado: serverTimestamp() }));
@@ -92,7 +93,10 @@ test('amistad: solo la acepta quien recibió la solicitud, y terminarla corta el
   await no(setDoc(doc(db('ana'), 'amistades/ana_beto'), nueva));    // quien la envió no puede aceptarla
   await no(setDoc(doc(db('caro'), 'amistades/ana_beto'), nueva));
   await no(setDoc(doc(db('beto'), 'amistades/beto_ana'), { uids: ['beto', 'ana'], ts: 1 }));
-  await si(setDoc(doc(db('beto'), 'amistades/ana_beto'), nueva));
+  await no(setDoc(doc(db('beto'), 'amistades/ana_beto'), nueva));    // la solicitud tiene que gastarse en el mismo paso
+  const bt = db('beto'), acepta = writeBatch(bt);
+  acepta.set(doc(bt, 'amistades/ana_beto'), nueva); acepta.delete(doc(bt, 'solicitudes/ana_beto'));
+  await si(acepta.commit());
   await si(getDoc(doc(db('ana'), 'social/beto')));
   await si(getDoc(doc(db('beto'), 'social/ana')));
   await no(getDoc(doc(db('ana'), 'users/beto')));                    // el resto sigue privado
@@ -102,6 +106,7 @@ test('amistad: solo la acepta quien recibió la solicitud, y terminarla corta el
   await no(deleteDoc(doc(db('caro'), 'amistades/ana_beto')));
   await si(deleteDoc(doc(db('ana'), 'amistades/ana_beto')));
   await no(getDoc(doc(db('beto'), 'social/ana')));
+  await no(setDoc(doc(db('beto'), 'amistades/ana_beto'), nueva));    // y no puede volver por su cuenta
 });
 test('publicaciones, fotos y reacciones', async () => {
   await amistad('ana', 'beto');

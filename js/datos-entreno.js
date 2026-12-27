@@ -1,6 +1,6 @@
 // Datos de entrenamiento en Firestore: ejercicios, rutinas, entrenos y resumen del día.
 import {
-  doc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, startAfter, getDocs, getDoc,
+  doc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, startAfter, getDocs, getDocsFromCache, getDoc,
   serverTimestamp, deleteField
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
@@ -49,6 +49,7 @@ export async function rutinas(uid, { rapida = false } = {}) {
   const s = await leerConsulta(col(uid, 'rutinas'), rapida && `${uid}/rutinas`);
   return s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre));
 }
+export const ordenarRutina = (uid, id, orden) => escribir(updateDoc(ref(uid, 'rutinas', id), { orden, modificado: serverTimestamp() }));
 export function guardarRutina(uid, id, r) {
   return escribir(setDoc(ref(uid, 'rutinas', id), {
     nombre: r.nombre, dias: r.dias, ejercicios: r.ejercicios, orden: r.orden ?? 0, modificado: serverTimestamp()
@@ -69,8 +70,9 @@ export const quitarCampo = () => deleteField();
 
 export const borrarEntreno = (uid, id) => escribir(deleteDoc(ref(uid, 'entrenos', id)));
 
-export async function entrenoActivo(uid) {
-  const s = await getDocs(query(col(uid, 'entrenos'), where('estado', '==', 'activo'), limit(1)));
+/** `local`: solo lo guardado en el teléfono, sin esperar a internet. */
+export async function entrenoActivo(uid, { local = false } = {}) {
+  const s = await (local ? getDocsFromCache : getDocs)(query(col(uid, 'entrenos'), where('estado', '==', 'activo'), limit(1)));
   return s.empty ? null : { id: s.docs[0].id, ...s.docs[0].data() };
 }
 

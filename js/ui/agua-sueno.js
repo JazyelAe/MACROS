@@ -120,12 +120,14 @@ export function activarSueno(cont, ctx, alCambiar) {
   });
 }
 
+/** La calidad es opcional: cerrar la ventana es omitirla, porque «Desperté» ya se tocó. */
 function elegirCalidad(alElegir) {
+  let calidad = null;
   abrirModal(`<h2>¿Cómo dormiste?</h2><p class="suave chico">1 = muy mal · 5 = excelente</p>
     <div class="estrellas">${[1, 2, 3, 4, 5].map((n) => `<button class="boton" style="flex:1" data-q="${n}">${n}</button>`).join('')}</div>
     <button class="enlace" data-q="">Omitir</button>`, (d, cerrar) => {
-    d.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { cerrar(); alElegir(b.dataset.q ? Number(b.dataset.q) : null); }));
-  });
+    d.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { calidad = Number(b.dataset.q) || null; cerrar(); }));
+  }, '', () => alElegir(calidad));
 }
 
 const aMs = (fecha, hora) => Date.parse(`${fecha}T${hora}:00-06:00`);   // América/México sin horario de verano desde 2022
@@ -159,7 +161,7 @@ export async function pantallaSueno(main, ctx) {
     <section class="tarjeta vidrio"><h2>Últimos 14 días</h2>
       <table class="tabla"><thead><tr><th>Día</th><th class="num">Dormido</th><th class="num">Calidad</th></tr></thead><tbody>
       ${ult14.map((f) => { const s = porFecha[f]?.sueno; const m = minutos[f];
-        return `<tr><td><button class="enlace" style="padding:4px 0;min-height:0" data-editar="${f}">${esc(fechaCorta(f))}</button></td>
+        return `<tr><td><button class="enlace dia-tabla" data-editar="${f}">${esc(fechaCorta(f))}</button></td>
           <td class="num">${m ? formatoHM(m) : 'Sin registro'}${Object.keys(s?.siestas || {}).length ? ' (con siesta)' : ''}</td><td class="num">${s?.calidad ? s.calidad + '/5' : '–'}</td></tr>`; }).join('')}
       </tbody></table>
       <p class="suave chico">La noche cuenta para el día en que despiertas. Toca un día para editarlo.</p></section>`;

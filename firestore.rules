@@ -286,11 +286,12 @@ service cloud.firestore {
       allow create, update: if dueno(uid) && request.resource.data.keys().hasOnly(['de']) && textoCorto(request.resource.data.de, 128);
     }
 
-    // Un nombre de usuario es de quien lo reserva primero. No se puede listar.
+    // Un nombre de usuario es de quien lo reserva primero, y solo el que usa en su perfil: nadie aparta otros. No se puede listar.
     match /usernames/{nombre} {
       allow get: if miembro();
       allow create: if miembro() && nombre.matches('^[a-z0-9._]{3,20}$')
-        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == yo();
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == yo()
+        && getAfter(ruta('social', yo())).data.username == nombre;
       allow delete: if miembro() && resource.data.uid == yo();
     }
     // Código del QR → persona. Solo sirve si ya se conoce el código: no se puede listar.
@@ -396,7 +397,7 @@ service cloud.firestore {
           && !exists(ruta('amistades', par(s.de, s.para)))
           && s.ts is number;
     }
-    // Amistad: la crea quien recibió la solicitud. Cualquiera de los dos la termina.
+    // Amistad: la crea quien recibió la solicitud, que se borra en el mismo paso: si alguno la termina, el otro no puede volver sin una nueva.
     match /amistades/{id} {
       allow read: if miembro() && yo() in resource.data.uids;
       allow delete: if miembro() && yo() in resource.data.uids;
@@ -406,8 +407,9 @@ service cloud.firestore {
         && id == request.resource.data.uids[0] + '_' + request.resource.data.uids[1]
         && yo() in request.resource.data.uids
         && request.resource.data.ts is number
-        && exists(ruta('solicitudes', (request.resource.data.uids[0] == yo() ? request.resource.data.uids[1] : request.resource.data.uids[0]) + '_' + yo()));
+        && gastaSolicitud((request.resource.data.uids[0] == yo() ? request.resource.data.uids[1] : request.resource.data.uids[0]) + '_' + yo());
     }
+    function gastaSolicitud(id) { return exists(ruta('solicitudes', id)) && !existsAfter(ruta('solicitudes', id)); }
 
     // Todo lo demás: cerrado.
     match /{ruta=**} {

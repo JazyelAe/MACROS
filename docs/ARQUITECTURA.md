@@ -32,8 +32,12 @@
 | `fechas.js` | Fecha local MX, semana ISO lunes–domingo, IDs de periodo. *(puro, con pruebas)* |
 | `unidades.js` | kg↔lb, redondeo por incremento, calculadora de discos. *(puro)* |
 | `fuerza.js` | 1RM Epley, plantilla heavy duty, doble progresión, récords. *(puro)* |
+| `rutina.js` | Renglones de una rutina → rutinas con ejercicios, series, repeticiones, peso, descanso, superseries y dudas; también arma y valida lo que va y viene de la IA. *(puro)* |
+| `nombres-ejercicio.js` | Nombre escrito como sea (español, inglés, abreviado) → ejercicio de la biblioteca, o músculo y equipo para crearlo. *(puro)* |
+| `plan.js` | Lo que una rutina indica por serie y cómo se dice en texto. *(puro)* |
+| `lectura.js` | Lecturas para mostrar: primero lo guardado en el teléfono; si el servidor trae algo distinto, la pantalla se repinta. |
 | `estudio.js` | Texto de un estudio → peso, grasa, músculo, visceral y fecha, con la frase de origen y si es seguro. *(puro)* |
-| `leer-archivo.js` | PDF, .docx, foto o texto → texto, en el teléfono. Las fotos se leen dos veces a distinto tamaño; un número que no coincide queda como dudoso. |
+| `leer-archivo.js` | PDF, .docx, foto o texto → texto, en el teléfono (para rutinas, con columnas y varias fotos). Las fotos se leen dos veces a distinto tamaño; un número que no coincide queda como dudoso. |
 | `nutricion.js` | Sumas de macros, meta kcal, recetas por porción, gasto adaptativo, tendencia de peso. *(puro)* |
 | `sueno.js` | Asignación de noche al día de despertar, deuda 14 días, regularidad. *(puro)* |
 | `agua.js` | Meta diaria, ritmo, racha. *(puro)* |
@@ -92,7 +96,8 @@ users/{uid}/ejercicios/{id}         propios y ajustes de los de la base
   nombre, grupo, secundarios[], equipo, unidad, incremento, rango:[min,max],
   descanso?:{...}, base?:'id-base', records:{pesoKg, unoRMKg, volumenKg, fecha}
 
-users/{uid}/rutinas/{id}            nombre, dias:[1..7], ejercicios:[{ejercicioId, plantilla, superserie?}]
+users/{uid}/rutinas/{id}            nombre, dias:[1..7], orden, ejercicios:[{ejercicioId, plantilla, series?, superserie?, descanso? (s), tiempo?:'s'|'min', nota?,
+                                    plan?:[{tipo?,reps?,max?,valor?,unidad?,pct?,rir?,rirMax?}]}]   (una por serie; la última se repite)
 users/{uid}/alimentos/{id}          nombre, codigo?, por100g:{kcal,p,c,g}, porcion?, fuente
 users/{uid}/recetas/{id}            nombre, ingredientes[{ref,g}], porciones, por100g
 users/{uid}/favoritos/{id}          ref, tipo, usos, ultimoUso     (recientes = orden por ultimoUso)
@@ -158,7 +163,7 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 ## 6. Flujo offline y sincronización
 - Firestore con `persistentLocalCache` (IndexedDB). Su **cola de escrituras pendientes sobrevive** si iOS cierra la app y se envía al reconectar.
 - **Borrador propio** (`macros-borrador`, IndexedDB): entreno activo (serie actual, hora de fin del descanso) y sesión de sueño abierta. Se escribe antes que Firestore; al abrir la app se compara y se reanuda. Si el sitio pierde la caché de Firestore, el borrador re-envía lo que falte.
-- **Indicador**: `hasPendingWrites` de los snapshots + `waitForPendingWrites` + `navigator.onLine` → "Al día", "3 pendientes", "Sin conexión", "Error (toca para ver)".
+- **Indicador**: `hasPendingWrites` de los snapshots + `waitForPendingWrites` + `navigator.onLine` → "En línea", "3 pendientes", "Sin conexión", "Error (toca para ver)".
 - **Conflictos**: fusión por campo (mapas con ID: series, comidas, tomas de agua, siestas). Si el mismo campo cambió en dos dispositivos, gana el último que llega al servidor. No hay colección `conflictos/`: con un solo usuario y mapas con ID el caso es raro, y el respaldo semanal cubre el resto.
 
 ## 7. Service worker y actualización
@@ -167,8 +172,18 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 - Open Food Facts no se cachea en el service worker: cada producto consultado se **guarda como alimento propio** (`fuente:'off'`) con su código, así que el segundo escaneo no usa red y funciona sin conexión.
 - En la primera instalación no se recarga la página al tomar control (`controllerchange` solo recarga si ya había una versión anterior), para no borrar lo que el usuario está escribiendo.
 - Revisado: los SW de AlertaVecinal (`alertavecinal-*`) y MiRecetario (`recetario-*`) solo borran sus propios prefijos y tienen otro scope: no afectan a esta app.
-- Estrategias: navegación → red primero con respaldo; estáticos propios → caché primero (solo la caché de Macros) con respuesta controlada sin conexión; otros orígenes (Firestore, Auth, Apps Script, Open Food Facts) → sin intervenir.
+- Estrategias: la página de la app y los estáticos propios → caché primero (solo la caché de Macros), así todo es de la misma versión; el navegador revisa `sw.js` en cada apertura y lo nuevo se instala aparte; otros orígenes (Firestore, Auth, Apps Script, Open Food Facts) → sin intervenir.
 - **Sin `skipWaiting` automático**: la versión nueva queda en espera; la app muestra "Nueva versión disponible" solo si no hay entreno activo; al aceptar → `postMessage('activar')` → `controllerchange` → recarga.
+
+### Arranque: primero lo que ya está en el teléfono
+Nada de lo que se ve al abrir espera a internet; se comprueba después y, si cambió algo, la pantalla se actualiza sola.
+
+1. **Archivos**: todos salen del teléfono, también la página. Lo pesado que no se usa al abrir (lector de rutinas, de códigos, de avisos) se baja al tocarlo. Si uno llega cortado, la app no arrancaría: `rescate.js` la recarga sola (hasta dos veces seguidas) y después ofrece *Reintentar*.
+2. **Cuenta**: Firebase Auth pregunta por la cuenta guardada antes de soltarla. `servicios.js` contesta esa primera pregunta «sin red» (el mismo camino que sin conexión) y `comprobarCuenta()` la hace de verdad con la app a la vista: si la cuenta se deshabilitó o ya no es miembro, se cierra.
+3. **Perfil y permisos**: los últimos conocidos; `ctx.alDia` se cumple cuando llega el perfil del servidor. Lo que calcula y guarda (reportes, ajuste semanal) la espera.
+4. **Entrenamiento en curso**: el borrador local. Si se empezó en otro teléfono, aparece cuando el servidor contesta; si la copia local dice que hay uno sin borrador, se pregunta antes de reanudarlo.
+
+Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con buena señal 1.0 → 0.4 s; con 1 s por respuesta 7.5 → 0.9 s; con 3 s por respuesta 19 → 0.9 s; con el procesador 4 veces más lento 2.0 → 1.9 s.
 
 ## 8. Temporizador y pantalla bloqueada (honesto)
 - Se guarda `finDescanso = ahora + segundos`; la pantalla calcula `finDescanso − Date.now()` en cada cuadro y al volver de segundo plano. No se usa `setInterval` como fuente de verdad.
@@ -205,6 +220,9 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 ## 13. Asistente y avisos
 - **Flujo**: `ui/chat.js` arma catálogo y contexto (`interprete.js`) → Apps Script (`asistente`) → Groq → JSON con esquema estricto → `interprete.js` lo valida y calcula → tarjeta → al confirmar, `datos-asistente.js` escribe con las mismas funciones del resto de la app y devuelve cómo deshacer.
 - **La IA no calcula ni decide**: propone alimento y gramos; los macros salen de `alimentos.json`, los propios y las recetas. Un parecido de nombre solo se acepta si las calorías por 100 g también se parecen. Lo demás queda como `ref: 'ia'`, *estimado*, con valores acotados a lo posible. Metas y ritmos pasan por los mismos límites (≥ 1,500 kcal, bajar ≤ 1 % y subir ≤ 0.5 % por semana).
+- **Botón** (`ui/chat.js`): en el borde izquierdo y en todas las pantallas. Sigue al dedo y al soltar decide por distancia (30 px) o velocidad; la pestañita se agarra en 26 px y cancela el gesto de iOS de volver desde el borde. Se guarda en `macros-asistente-lado`, en el teléfono.
+- **Entrenando**, el contexto lleva las series hechas, lo que indica la rutina y la vez pasada (`entrenoTexto`, hasta 1,000 letras).
+- **Rutinas**: `ui/subir-rutina.js` lee el archivo en el teléfono (`leer-archivo.js` → `rutina.js`). Si la persona lo permite y hace falta, manda el texto sin datos personales o hasta 3 fotos reducidas a la acción `rutina` (8 al día). La respuesta se compara con el archivo: lo que la IA agregue o cambie sale como duda, y nada se guarda sin revisar.
 - **Servidor**: solo miembros, 15 mensajes al día (`asistente/{uid}`, que las reglas no dejan leer ni escribir desde la app), tres modelos en orden si uno falla o llega a su límite, lo fallido no gasta mensaje y fuera de tema devuelve un texto fijo.
 - **Mi semana** (`semana.js`): reglas puras, sin IA. Se calcula una vez al día y lo visto se guarda en `localStorage` (`macros-semana-{uid}`).
 - **Etapas**: metas de peso encadenadas con `siguienteId`; *mantener* es `inicio = objetivo`. Al activar una se conserva su duración y empieza en la tendencia actual. Calorías = gasto adaptativo + ritmo × 7700 / 7; sin gasto calculado, se quita el déficit de la etapa que termina.

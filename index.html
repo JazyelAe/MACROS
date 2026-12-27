@@ -2,6 +2,8 @@
 <html lang="es-MX">
 <head>
   <meta charset="utf-8">
+  <!-- Solo corre código de esta app y solo se conecta a estos servicios: aunque algo se colara en un texto, el navegador no lo ejecuta. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google.com/images/cleardot.gif; font-src 'self' data:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://script.google.com https://script.googleusercontent.com https://world.openfoodfacts.org; form-action 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Macros</title>
   <meta name="description" content="Entrenamiento, macros, agua, sueño y metas.">
@@ -17,6 +19,7 @@
   <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
   <link rel="stylesheet" href="css/temas.css">
   <script src="js/apariencia.js"></script>
+  <script src="js/rescate.js"></script>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>

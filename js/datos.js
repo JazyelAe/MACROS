@@ -1,6 +1,6 @@
 // Única capa que habla con Firestore. Lleva la cuenta de escrituras pendientes para el indicador de sincronización.
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, limit, getDocs, writeBatch,
+  doc, getDoc, getDocFromCache, setDoc, updateDoc, deleteDoc, collection, query, limit, getDocs, writeBatch,
   serverTimestamp, waitForPendingWrites
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
@@ -17,7 +17,7 @@ export function resumenSync() {
   if (estado.pendientes > 0) return { estado: enLinea ? 'pendiente' : 'offline', texto: `${estado.pendientes} pendiente${estado.pendientes > 1 ? 's' : ''}` };
   if (!enLinea) return { estado: 'offline', texto: 'Sin conexión' };
   if (estado.desconocido) return { estado: 'pendiente', texto: 'Sincronizando' };
-  return { estado: 'ok', texto: 'Al día' };
+  return { estado: 'ok', texto: 'En línea' };
 }
 addEventListener('online', avisar);
 addEventListener('offline', avisar);
@@ -29,6 +29,10 @@ export function vigilarPendientesAlAbrir() {
     .then(() => { estado.desconocido = false; avisar(); })
     .catch((e) => { estado.error = e.message; avisar(); });
 }
+/** ¿Ya subió todo lo que se guardó en este teléfono? Espera un poco si hay red. */
+export const todoSubido = () => Promise.race([
+  waitForPendingWrites(db).then(() => true, () => false), new Promise((si) => setTimeout(si, navigator.onLine ? 6000 : 400, false))
+]);
 export function limpiarErrorSync() { estado.error = null; avisar(); }
 
 /**
@@ -48,9 +52,13 @@ export function escribir(promesa) {
 /* ---------- Perfil ---------- */
 export const refPerfil = (uid) => doc(db, 'users', uid);
 
-export async function leerPerfil(uid) {
-  const s = await getDoc(refPerfil(uid));
-  return s.exists() ? s.data() : null;
+/** El perfil guardado en este teléfono, para abrir sin esperar, y el del servidor en cuanto llegue. → { perfil, fresco: promesa o null } */
+export async function abrirPerfil(uid) {
+  const datos = (s) => (s.exists() ? s.data() : null), servidor = getDoc(refPerfil(uid)).then(datos);
+  const local = await getDocFromCache(refPerfil(uid)).then(datos).catch(() => null);
+  if (!local) return { perfil: await servidor, fresco: null };
+  servidor.catch(() => {});
+  return { perfil: local, fresco: servidor };
 }
 
 export function crearPerfil(uid, datos) {

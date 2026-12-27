@@ -183,13 +183,22 @@ export async function restaurar(uid, respaldo, plan, perfilActual) {
   for (const [n, p] of Object.entries(plan.colecciones)) {
     for (const id of [...p.nuevos, ...p.cambian]) pendientes.push([n, id, revivir(datosParaRestaurar(respaldo.colecciones[n][id]), aTs)]);
   }
-  for (let i = 0; i < pendientes.length; i += 400) {
+  // Un lote se guarda completo o nada: si el servidor rechaza alguno, sus documentos se intentan de uno en uno para no perder los buenos.
+  const rechazado = (e) => { if (e.code === 'permission-denied' || e.code === 'invalid-argument') return true; throw e; };
+  const guardar = async (grupo) => {
     const b = writeBatch(db);
-    for (const [n, id, datos] of pendientes.slice(i, i + 400)) b.set(ref(uid, n, id), { ...datos, modificado: serverTimestamp() });
-    escribir(b.commit());
-  }
+    for (const [n, id, datos] of grupo) b.set(ref(uid, n, id), { ...datos, modificado: serverTimestamp() });
+    try { await b.commit(); return 0; } catch (e) { if (rechazado(e) && grupo.length === 1) return 1; }
+    let malos = 0;
+    for (let i = 0; i < grupo.length; i += 20) malos += (await Promise.all(grupo.slice(i, i + 20).map((x) => guardar([x])))).reduce((s, x) => s + x, 0);
+    return malos;
+  };
+  const lotes = [];
+  for (let i = 0; i < pendientes.length; i += 400) lotes.push(guardar(pendientes.slice(i, i + 400)));
+  const todo = escribir(Promise.all(lotes).then((l) => l.reduce((s, x) => s + x, 0)));
+  const fallidos = navigator.onLine ? await Promise.race([todo, new Promise((si) => setTimeout(si, 20000, 0))]) : 0;   // sin conexión queda en cola y se sube después
   const cambios = {};
   for (const k of PERFIL_RESTAURABLE) if (respaldo.perfil?.[k] !== undefined) cambios[k] = revivir(respaldo.perfil[k], aTs);
   if (Object.keys(cambios).length) { Object.assign(perfilActual, cambios); actualizarPerfil(uid, cambios); }
-  return pendientes.length;
+  return { guardados: pendientes.length - fallidos, fallidos };
 }

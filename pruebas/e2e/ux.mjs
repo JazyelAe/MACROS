@@ -113,7 +113,7 @@ try {
   ok('Reemplazar conserva el lugar', (await p.locator('.nombre-ej').allInnerTexts()).join('|') === 'Jalón al pecho|Remo con barra');
 
   // Todo eso llegó a Firestore
-  await p.getByText('Al día').waitFor({ timeout: 20000 });
+  await p.getByText('En línea').waitFor({ timeout: 20000 });
   await p.waitForTimeout(3500);
   const docs = (await leerFS(`users/${uid}/entrenos`)).documents;
   const ejs = Object.values(val({ mapValue: { fields: docs[0].fields } }).ejercicios).sort((a, b) => a.orden - b.orden);

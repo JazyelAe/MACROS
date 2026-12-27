@@ -1,10 +1,10 @@
 // Pestaña Entreno: rutina de hoy, rutinas, historial y detalle de una sesión.
 import { htmlCarga } from './carga.js';
-import { esc, conCarga, toast, ICONOS } from '../util.js';
+import { esc, conCarga, toast, plural, ICONOS } from '../util.js';
 import { confirmar } from './modal.js';
-import { rutinas, historial, leerEntreno, borrarEntreno, quitarDelDia, biblioteca, catalogo } from '../datos-entreno.js';
+import { rutinas, ordenarRutina, historial, leerEntreno, borrarEntreno, quitarDelDia, biblioteca, catalogo } from '../datos-entreno.js';
 import { activa, iniciar } from '../sesion-estado.js';
-import { ordenados, NOMBRE_TIPO, marcasDeSeries } from '../entreno.js';
+import { ordenados, NOMBRE_TIPO, marcasDeSeries, reordenar } from '../entreno.js';
 import { fechaLocal, diaSemana, fechaCorta } from '../fechas.js';
 import { abrirCalculadora } from './calculadora.js';
 import { miniatura } from './ilustracion.js';
@@ -48,16 +48,17 @@ export async function pantallaEntreno(main, ctx) {
           ${dibujos(ejsDe(r))}</a>
         <button class="boton primario bloque" data-empezar="${esc(r.id)}" aria-label="Empezar ${esc(r.nombre)}">Empezar rutina</button>
       </section>`).join('')}
-    <div class="fila entre cab-seccion"><h2 class="titulo-seccion">Mis rutinas</h2><a class="boton chico" href="#/rutina/nueva">+ Nueva</a></div>
+    <div class="fila entre cab-seccion"><h2 class="titulo-seccion">Mis rutinas</h2><span class="fila" style="gap:8px"><button type="button" class="boton chico" id="subir-rutina">${ICONOS.subir} Subir</button><a class="boton chico" href="#/rutina/nueva">+ Nueva</a></span></div>
     <section class="tarjeta vidrio renglones">
       ${otras.map((r) => { const ejs = ejsDe(r); return `<div class="rutina">
         <div class="renglon"><button class="desplegar" aria-expanded="false" aria-controls="rutina-${esc(r.id)}">
-            <span class="renglon-texto"><b class="rutina-nombre">${esc(r.nombre)}</b><small>${tocaHoy(r) ? 'Hoy' : r.dias?.length ? r.dias.map((d) => DIAS[d]).join(', ') : 'Sin día'}, ${r.ejercicios.length} ejercicios</small></span>${ICONOS.abrir}</button>
+            <span class="renglon-texto"><b class="rutina-nombre">${esc(r.nombre)}</b><small>${tocaHoy(r) ? 'Hoy' : r.dias?.length ? r.dias.map((d) => DIAS[d]).join(', ') : 'Sin día'}, ${plural(r.ejercicios.length, 'ejercicio', 'ejercicios')}</small></span>${ICONOS.abrir}</button>
           ${libre ? `<button class="boton redondo" data-empezar="${esc(r.id)}" aria-label="Empezar ${esc(r.nombre)}">${ICONOS.empezar}</button>` : ''}</div>
-        <div class="panel" id="rutina-${esc(r.id)}" hidden>${dibujos(ejs)}
+        <div class="panel" id="rutina-${esc(r.id)}" data-id="${esc(r.id)}" hidden>${dibujos(ejs)}
           <p class="suave chico" style="margin:6px 0 0">${ejs.map((e) => esc(e.nombre)).join(', ')}</p>
-          <a class="enlace subrayado chico" href="#/rutina/${esc(r.id)}">Editar rutina</a></div></div>`; }).join('')}
-      ${!lista.length ? '<p class="suave" style="margin:14px 0">Aún no tienes rutinas. Crea la primera y aquí la empiezas con un toque.</p>' : ''}
+          <div class="fila entre"><a class="enlace subrayado chico" href="#/rutina/${esc(r.id)}">Editar rutina</a>
+            ${otras.length > 1 ? `<span class="fila mover" role="group" aria-label="Mover ${esc(r.nombre)}"><span class="suave chico" aria-hidden="true">Mover</span><button type="button" class="boton redondo" data-mover="-1" aria-label="Subir">↑</button><button type="button" class="boton redondo" data-mover="1" aria-label="Bajar">↓</button></span>` : ''}</div></div></div>`; }).join('')}
+      ${!lista.length ? '<p class="suave" style="margin:14px 0">Aún no tienes rutinas. Crea la primera o sube la que ya tengas en PDF, Word o foto.</p>' : ''}
       ${libre ? `<div class="renglon"><span class="renglon-texto"><b>Entreno libre</b><small>Empieza vacío y agrega ejercicios</small></span>
         <button class="boton redondo" id="libre" aria-label="Entreno libre">${ICONOS.empezar}</button></div>` : ''}
     </section>
@@ -74,10 +75,33 @@ export async function pantallaEntreno(main, ctx) {
     b.setAttribute('aria-expanded', String(abrir));
     document.getElementById(b.getAttribute('aria-controls')).hidden = !abrir;
   }));
+  moverRutinas(main, ctx.usuario.uid, lista);
   main.querySelectorAll('[data-empezar]').forEach((b) => b.addEventListener('click', () =>
     conCarga(b, () => empezar(ctx, lista.find((r) => r.id === b.dataset.empezar)))));
   main.querySelector('#libre')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, () => empezar(ctx, null)));
+  main.querySelector('#subir-rutina').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => {
+    const { subirRutina } = await import('./subir-rutina.js');   // solo quien sube una rutina carga el lector
+    subirRutina(ctx, () => { if (main.isConnected) pantallaEntreno(main, ctx); else location.hash = '#/entreno'; });
+  }));
   main.querySelector('#calc').addEventListener('click', () => abrirCalculadora(ctx.perfil));
+}
+
+/** Flechas para ordenar «Mis rutinas». Se mueve en su lugar, con el panel abierto, y se guarda solo el número de las que cambiaron. */
+function moverRutinas(main, uid, lista) {
+  const filas = () => [...main.querySelectorAll('.renglones > .rutina')], id = (f) => f.querySelector('.panel').dataset.id;
+  const topes = () => filas().forEach((f, i, l) => { const [sube, baja] = f.querySelectorAll('[data-mover]'); if (sube) { sube.disabled = i === 0; baja.disabled = i === l.length - 1; } });
+  topes();
+  main.querySelector('.renglones').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-mover]');
+    if (!b) return;
+    const fila = b.closest('.rutina'), l = filas(), paso = Number(b.dataset.mover), vecina = l[l.indexOf(fila) + paso];
+    if (!vecina) return;
+    for (const x of reordenar(lista, id(fila), id(vecina), paso)) { lista.find((r) => r.id === x.id).orden = x.orden; ordenarRutina(uid, x.id, x.orden); }
+    lista.sort((a, z) => a.orden - z.orden);
+    if (paso < 0) vecina.before(fila); else vecina.after(fila);
+    topes();
+    (b.disabled ? fila.querySelector('[data-mover]:not(:disabled)') : b)?.focus({ preventScroll: true });
+  });
 }
 
 export async function pantallaHistorial(main, ctx) {
@@ -91,7 +115,7 @@ export async function pantallaHistorial(main, ctx) {
     if (primero) { ul.innerHTML = ''; primero = false; }
     ul.insertAdjacentHTML('beforeend', items.map((e) => `
       <li><a class="elegir" href="#/historial/${esc(e.id)}"><span>${esc(e.rutinaNombre || 'Entrenamiento')}</span>
-        <span class="suave chico">${esc(fechaCorta(e.fecha))} · ${e.resumen?.minutos ?? '–'} min · ${e.resumen ? kg(e.resumen.volumenKg) : ''} · ${e.resumen?.series ?? 0} series</span></a></li>`).join(''));
+        <span class="suave chico">${esc(fechaCorta(e.fecha))} · ${e.resumen?.minutos ?? '–'} min · ${e.resumen ? kg(e.resumen.volumenKg) : ''} · ${plural(e.resumen?.series ?? 0, 'serie', 'series')}</span></a></li>`).join(''));
     if (!ul.children.length) ul.innerHTML = '<li class="suave">Aún no hay entrenamientos terminados.</li>';
     cursor = ultimo;
     main.querySelector('#mas').hidden = !ultimo;
@@ -112,7 +136,7 @@ async function detalle(main, ctx, id) {
     </section>` : ''}
     <section class="tarjeta vidrio">
       <h2>${esc(e.rutinaNombre)}</h2>
-      <p class="suave">${esc(fechaCorta(e.fecha))} · ${r.minutos ?? '–'} min · ${r.volumenKg !== undefined ? kg(r.volumenKg) : ''} · ${r.series ?? 0} series efectivas</p>
+      <p class="suave">${esc(fechaCorta(e.fecha))} · ${r.minutos ?? '–'} min · ${r.volumenKg !== undefined ? kg(r.volumenKg) : ''} · ${plural(r.series ?? 0, 'serie efectiva', 'series efectivas')}</p>
       ${r.porGrupo ? `<p class="chico">${Object.entries(r.porGrupo).map(([g, n]) => `${esc(b.grupos[g] || g)} ${n}`).join(' · ')}</p>` : ''}
       ${e.notas ? `<p class="chico nota">📝 ${esc(e.notas)}</p>` : ''}
     </section>
@@ -120,7 +144,7 @@ async function detalle(main, ctx, id) {
       <section class="tarjeta vidrio"><h2>${esc(ej.nombre)}</h2>
         ${ej.notas ? `<p class="chico nota">📝 ${esc(ej.notas)}</p>` : ''}
         <ul class="lista">${ordenados(ej.series).filter(([, s]) => s.hecha).map(([sid, s]) => `
-          <li><span class="fila"><span class="marca-serie tipo-${s.tipo}" aria-hidden="true">${marcas[sid]}</span>${NOMBRE_TIPO[s.tipo]}</span><span><b>${s.valor ?? 0}</b> ${esc(s.unidad)} × <b>${s.reps}</b>${s.rir !== null && s.rir !== undefined ? ` · RIR ${s.rir}` : ''}</span></li>`).join('') || '<li class="suave">Sin series marcadas.</li>'}</ul>
+          <li><span class="fila"><span class="marca-serie tipo-${s.tipo}" aria-hidden="true">${marcas[sid]}</span>${NOMBRE_TIPO[s.tipo]}</span><span>${ej.tiempo && !s.valor ? '' : `<b>${s.valor ?? 0}</b> ${esc(s.unidad)} × `}<b>${s.reps}</b>${ej.tiempo ? ` ${esc(ej.tiempo)}` : ''}${s.rir !== null && s.rir !== undefined ? ` · RIR ${s.rir}` : ''}</span></li>`).join('') || '<li class="suave">Sin series marcadas.</li>'}</ul>
       </section>`; }).join('')}
     <div id="publicar-aqui"></div>
     <button class="boton peligro bloque" id="borrar">Eliminar este entrenamiento</button>

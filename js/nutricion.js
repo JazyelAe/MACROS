@@ -85,6 +85,8 @@ export function desdeOpenFoodFacts(json, codigo) {
   const por100g = { kcal, p: num(n.proteins_100g), c: num(n.carbohydrates_100g), g: num(n.fat_100g) };
   if (MACROS.some((k) => por100g[k] === null)) return null;
   for (const k of MACROS) por100g[k] = r1(por100g[k]);
+  // Hay fichas mal capturadas (kilojulios como calorías, gramos por envase): mejor pedir la etiqueta que guardar un dato imposible
+  if (por100g.kcal > 900 || MACROS.some((k) => por100g[k] < 0) || por100g.p + por100g.c + por100g.g > 105) return null;
   const nombre = String(p.product_name_es || p.product_name || '').trim();
   const porcion = num(p.serving_quantity);
   return {

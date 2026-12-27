@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearSesion, serieActual, descansoTras, recalcularDesdeTope, resumen, memoriaEjercicio, ordenados } from '../../js/entreno.js';
+import { crearSesion, serieActual, descansoTras, recalcularDesdeTope, resumen, memoriaEjercicio, ordenados, reordenar } from '../../js/entreno.js';
+
+test('reordenar rutinas: solo guarda las que cambian de número', () => {
+  const l = [{ id: 'a', orden: 0 }, { id: 'b', orden: 1 }, { id: 'c', orden: 2 }, { id: 'd', orden: 3 }];
+  assert.deepEqual(reordenar(l, 'c', 'b', -1), [{ id: 'c', orden: 1 }, { id: 'b', orden: 2 }]);
+  assert.deepEqual(reordenar(l, 'a', 'c', 1), [{ id: 'b', orden: 0 }, { id: 'c', orden: 1 }, { id: 'a', orden: 2 }]);   // la de en medio es la de hoy y no se ve en la lista
+  // Rutinas viejas sin número o con números repetidos: quedan numeradas de corrido
+  assert.deepEqual(reordenar([{ id: 'a', orden: 0 }, { id: 'b', orden: 0 }, { id: 'c' }], 'c', 'b', -1), [{ id: 'c', orden: 1 }, { id: 'b', orden: 2 }]);
+  assert.deepEqual(reordenar(l, 'a', 'nadie', 1), []);
+  assert.deepEqual(reordenar(l, 'nadie', 'a', 1), []);
+});
 
 // Datos de ejemplo (no son de ningún usuario real).
 const perfil = { entreno: {

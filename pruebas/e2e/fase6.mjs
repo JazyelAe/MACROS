@@ -62,7 +62,7 @@ try {
   await p.fill('#buscar', 'arroz blanco');
   await p.locator('#resultados .resultado', { hasText: 'Arroz blanco cocido' }).first().click();
   await p.locator('dialog[open]').getByRole('button', { name: 'Agregar' }).click();
-  await p.getByText('Al día').waitFor({ timeout: 20000 });
+  await p.getByText('En línea').waitFor({ timeout: 20000 });
   await p.waitForTimeout(1000);
   ok('El periodo editado queda marcado como pendiente', ((await (await leerFS(`users/${uid}`)).fields?.reportes?.mapValue?.fields?.sucios?.arrayValue?.values) || []).some((v) => v.stringValue === semanaEditada));
   await reabrir(p);
@@ -143,7 +143,7 @@ try {
   await capturar(p2, capturas, '64-restaurar-vista');
   await p2.locator('#restaurar').click();
   await p2.getByText('documentos restaurados').waitFor({ timeout: 20000 });
-  await p2.getByText('Al día').waitFor({ timeout: 30000 });
+  await p2.getByText('En línea').waitFor({ timeout: 30000 });
   const dias2 = await lista(`users/${uid2}/dias`);
   const reps4 = await lista(`users/${uid2}/reportes`);
   ok('Cuenta nueva: se restauran días y reportes', dias2.length === nDias && reps4.length === nEsperados, `${dias2.length} días, ${reps4.length} reportes`);

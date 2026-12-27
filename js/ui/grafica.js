@@ -15,7 +15,7 @@ function marcas(min, max, n = 4) {
 }
 
 /**
- * Línea: [{etiqueta, fecha (opcional: coloca cada punto en su día), y (puntos crudos, opcional), t (tendencia), estudio (rombo)}]. Serie 1 = tendencia (línea azul),
+ * Línea: [{etiqueta, fecha (opcional: coloca cada punto en su día), y (puntos crudos, opcional), t (tendencia), estudio (rombo)}]. Serie 1 = tendencia (línea),
  * serie 2 = pesajes (puntos neutros). Leyenda abajo.
  */
 export function graficaLinea(cont, datos, { unidad = 'kg', nombreLinea = 'Tendencia', nombrePuntos = 'Pesaje', titulo = '' } = {}) {
@@ -64,7 +64,7 @@ export function graficaBarras(cont, datos, { unidad = '', titulo = '' } = {}) {
       ${datos.map((d, i) => {
         const bx = M.i + ancho * i + 2, bw = Math.max(2, ancho - 4);
         return typeof d.v === 'number'
-          ? `<path class="barra" d="M${bx},${y(0)} V${y(d.v) + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${y(0)} Z"/>`
+          ? (() => { const r = Math.min(4, y(0) - y(d.v), bw / 2); return `<path class="barra" data-i="${i}" d="M${bx},${y(0)} V${y(d.v) + r} q0,-${r} ${r},-${r} h${bw - 2 * r} q${r},0 ${r},${r} V${y(0)} Z"/>`; })()
           : `<text class="eje" x="${x(i)}" y="${y(0) - 4}" text-anchor="middle">–</text>`;
       }).join('')}
       <line class="eje-base" x1="${M.i}" x2="${W - M.d}" y1="${y(0)}" y2="${y(0)}"/>
@@ -84,6 +84,7 @@ function activarToque(cont, n, x, info, barras = false) {
   const tip = cont.querySelector('.tooltip-grafica');
   const cursor = cont.querySelector('.cursor');
   const punto = cont.querySelector('.punto-activo');
+  const ver = (x, si) => { if (si) x.removeAttribute('hidden'); else x.setAttribute('hidden', ''); };   // en SVG la propiedad `hidden` no existe
   const mostrar = (ev) => {
     const r = svg.getBoundingClientRect();
     const px = (ev.clientX - r.left) * W / r.width;
@@ -91,17 +92,17 @@ function activarToque(cont, n, x, info, barras = false) {
     for (let i = 1; i < n; i++) if (Math.abs(x(i) - px) < Math.abs(x(mejor) - px)) mejor = i;
     const d = info(mejor);
     if (!barras) {
-      cursor.setAttribute('x1', d.cx); cursor.setAttribute('x2', d.cx); cursor.hidden = false;
-      punto.setAttribute('cx', d.cx); punto.setAttribute('cy', d.cy); punto.hidden = false;
+      cursor.setAttribute('x1', d.cx); cursor.setAttribute('x2', d.cx); ver(cursor, true);
+      punto.setAttribute('cx', d.cx); punto.setAttribute('cy', d.cy); ver(punto, true);
     }
-    svg.querySelectorAll('.barra').forEach((b, i) => b.classList.toggle('activa', i === mejor));
+    svg.querySelectorAll('.barra').forEach((b) => b.classList.toggle('activa', Number(b.dataset.i) === mejor));
     tip.innerHTML = d.texto;
     tip.hidden = false;
     const izq = Math.min(Math.max(0, d.cx * r.width / W - 70), r.width - 140);
     tip.style.left = `${izq}px`;
     tip.style.top = `${Math.max(0, d.cy * r.height / H - 70)}px`;
   };
-  const ocultar = () => { tip.hidden = true; cursor.hidden = true; punto.hidden = true; svg.querySelectorAll('.barra').forEach((b) => b.classList.remove('activa')); };
+  const ocultar = () => { tip.hidden = true; ver(cursor, false); ver(punto, false); svg.querySelectorAll('.barra').forEach((b) => b.classList.remove('activa')); };
   const zona = cont.querySelector('.zona-toque');
   zona.addEventListener('pointermove', mostrar);
   zona.addEventListener('pointerdown', mostrar);

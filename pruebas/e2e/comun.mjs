@@ -61,7 +61,7 @@ export async function cuentaLista(p, correo) {
   await p.fill('#correo', correo);
   await p.fill('#clave', 'clave-segura-123');
   await p.locator('form button[type=submit]').click();
-  await p.getByText('Código de invitación').first().waitFor();
+  await p.getByText('Ya me dieron acceso: comprobar').waitFor();
   const { userInfo } = await (await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-macros/accounts:query`, { method: 'POST', headers: owner, body: '{}' })).json();
   const uid = userInfo.find((u) => u.email === correo).localId;
   await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-macros/accounts:update`, { method: 'POST', headers: owner, body: JSON.stringify({ localId: uid, customAttributes: '{"miembro":true}' }) });

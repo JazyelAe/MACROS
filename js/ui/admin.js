@@ -1,5 +1,5 @@
 // Administración de invitaciones (solo admin). Los códigos los crea y valida Apps Script.
-import { esc, conCarga, toast } from '../util.js';
+import { esc, conCarga, toast, mensajeError } from '../util.js';
 import { confirmar } from './modal.js';
 import { backend } from '../auth.js';
 
@@ -29,7 +29,7 @@ export function pantallaAdmin(main, ctx) {
         ${i.usada ? '<span class="ok-texto chico">Usada</span>' : `<button class="boton chico peligro" data-id="${esc(i.id)}">Revocar</button>`}</li>`).join('')
         : '<li class="suave">Aún no hay invitaciones.</li>';
     } catch (e) {
-      lista.innerHTML = `<li class="error-texto">${esc(e.message)}</li>`;
+      lista.innerHTML = `<li class="error-texto">${esc(mensajeError(e))}</li>`;
     }
   };
   lista.addEventListener('click', async (ev) => {

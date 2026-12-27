@@ -102,6 +102,34 @@ test('hacerAdminInicial da miembro y admin a ADMIN_EMAIL', () => {
   assert.deepEqual(e.claims('yo'), { miembro: true, admin: true });
 });
 
+test('un token ajeno, caducado o inventado se rechaza sin gastar llamadas a Google', () => {
+  const { e } = conAdmin();
+  for (const idToken of ['a.b.c', 'a..c', e.token({ aud: 'otro' }), e.token({ iss: 'https://securetoken.google.com/otro' }), e.token({ exp: 1000 }), e.token({ exp: undefined })]) {
+    assert.equal(e.post({ accion: 'aceptarInvitacion', idToken, codigo: 'X' }).error, 'Sesión inválida o caducada', idToken);
+  }
+  assert.equal(e.llamadas, 0);
+  assert.equal(e.post({ accion: 'aceptarInvitacion', idToken: e.token({ sub: 'nadie' }), codigo: 'X' }).error, 'Sesión inválida o caducada');   // bien formado pero sin firma: lo rechaza Google
+  assert.equal(e.llamadas, 1);
+});
+
+test('los detalles internos no salen: ni direcciones, ni rutas, ni errores de Google', () => {
+  const { e, admin } = conAdmin(), general = 'El servidor no pudo completar la acción. Intenta otra vez.';
+  e.contexto.console = { error() {}, warn() {} };
+  e.sinRed = true;
+  assert.equal(e.post({ accion: 'listarInvitaciones', idToken: admin }).error, general);
+  e.sinRed = false;
+  assert.equal(e.crudo('{roto').error, general);
+  assert.equal(e.crudo('null').error, general);
+  e.props.delete('SERVICE_ACCOUNT');
+  assert.equal(e.post({ accion: 'crearInvitacion', idToken: admin }).error, general);
+});
+
+test('una petición enorme o una acción heredada no pasan', () => {
+  const { e, admin } = conAdmin();
+  assert.match(e.post({ accion: 'listarInvitaciones', idToken: admin, x: 'a'.repeat(3100000) }).error, /demasiado grande/);
+  for (const accion of ['constructor', 'toString', '__proto__', null]) assert.deepEqual(e.post({ accion }), { ok: false, error: 'Acción no válida' });
+});
+
 test('acción desconocida', () => {
   const e = crearEntorno();
   assert.deepEqual(e.post({ accion: 'borrarTodo' }), { ok: false, error: 'Acción no válida' });

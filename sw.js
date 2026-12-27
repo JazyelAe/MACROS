@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v21';
+const VERSION = 'v22';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian.
@@ -16,7 +16,7 @@ const APP_SHELL = [
   './',
   'index.html',
   'manifest.json',
-  'css/temas.css', 'css/app.css', 'js/apariencia.js',
+  'css/temas.css', 'css/app.css', 'js/apariencia.js', 'js/rescate.js',
   'js/app.js', 'js/config.js', 'js/servicios.js', 'js/util.js', 'js/auth.js', 'js/datos.js',
   'js/pwa.js', 'js/fechas.js', 'js/unidades.js', 'js/vendor/firebase.js',
   'js/ids.js', 'js/borrador.js', 'js/sonido.js', 'js/fuerza.js', 'js/entreno.js', 'js/datos-entreno.js', 'js/sesion-estado.js',
@@ -25,6 +25,7 @@ const APP_SHELL = [
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
   'js/datos-dias.js', 'js/lectura.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
   'js/social.js', 'js/datos-social.js', 'js/foto.js', 'js/ui/calendario.js', 'js/ui/publicacion.js', 'js/ui/social.js', 'js/ui/comparar.js',
+  'js/nombres-ejercicio.js', 'js/plan.js', 'js/rutina.js', 'js/ui/detalle-rutina.js', 'js/ui/subir-rutina.js',
   'js/musculos.js', 'js/racha.js', 'js/ui/cuerpo.js', 'js/ui/musculos.js', 'js/ui/racha.js', 'js/recorte.js', 'js/ui/recorte.js',
   'js/interprete.js', 'js/semana.js', 'js/datos-asistente.js', 'js/avisos.js', 'js/ui/pesa.js', 'js/ui/chat.js', 'js/ui/mi-semana.js', 'js/vendor/avisos.js',
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
@@ -36,7 +37,7 @@ const APP_SHELL = [
 self.addEventListener('install', (evento) => {
   evento.waitUntil((async () => {
     const c = await caches.open(CACHE_APP);
-    await c.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' })));
+    await c.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'no-cache' })));   // pregunta por cada archivo, pero solo baja los que cambiaron
     await guardarDibujos(c).catch(() => {});   // si falla la red aquí, la app se instala igual y cada dibujo se guarda al verlo
   })());
 });
@@ -90,26 +91,27 @@ self.addEventListener('fetch', (evento) => {
   const url = new URL(peticion.url);
   if (url.origin !== self.location.origin) return;             // Firebase, Apps Script, Open Food Facts: directo a la red
   if (!url.pathname.startsWith(new URL('./', self.registration.scope).pathname)) return;
-  if (peticion.mode === 'navigate') evento.respondWith(redPrimero(peticion));
+  if (peticion.mode === 'navigate') evento.respondWith(pagina(peticion));
   else evento.respondWith(cachePrimero(peticion));
 });
 
-// Páginas: la versión de la red si hay conexión; si no, la copia guardada del app shell.
-async function redPrimero(peticion) {
-  const cache = await caches.open(CACHE_APP);
-  try {
-    const r = await fetch(peticion);
-    if (r.ok) cache.put('index.html', r.clone());
-    return r;
-  } catch {
-    return (await cache.match('index.html')) || new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+// La página de la app: la guardada, para abrir al instante también con mala señal y siempre con los archivos de su misma versión. El navegador
+// revisa sw.js en cada apertura: si hay versión nueva se instala aparte y sale el aviso. Otros archivos del sitio (el README) van a la red.
+async function pagina(peticion) {
+  const cache = await abrir(CACHE_APP), inicio = new URL(self.registration.scope).pathname, ruta = new URL(peticion.url).pathname;
+  const guardada = await cache.match('index.html');
+  if (guardada && (ruta === inicio || ruta === `${inicio}index.html`)) return guardada;
+  try { return await fetch(peticion); } catch {
+    return guardada || new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
 }
+const abiertas = {};
+const abrir = (nombre) => (abiertas[nombre] ||= caches.open(nombre).catch((e) => { delete abiertas[nombre]; throw e; }));   // son decenas de archivos por apertura: la caché se abre una vez
 
 // Archivos propios: de la caché de ESTA app (no de cualquier caché del origen); si faltan, de la red.
 async function cachePrimero(peticion) {
   const ruta = new URL(peticion.url).pathname;
-  const cache = await caches.open(ruta.includes('/img/ejercicios/') ? CACHE_IMG : ruta.includes('/vendor/lector/') ? CACHE_LECTOR : CACHE_APP);
+  const cache = await abrir(ruta.includes('/img/ejercicios/') ? CACHE_IMG : ruta.includes('/vendor/lector/') ? CACHE_LECTOR : CACHE_APP);
   const guardada = await cache.match(peticion, { ignoreSearch: true });
   if (guardada) return guardada;
   try {

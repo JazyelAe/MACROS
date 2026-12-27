@@ -10,7 +10,7 @@ export function abrirCalculadora(perfil, pesoInicial = null, unidadInicial = 'kg
   abrirModal(`
     <h2>Discos y aproximaciones</h2>
     <div class="fila" style="gap:8px">
-      <input id="calc-peso" type="number" inputmode="decimal" step="any" placeholder="Peso total" value="${pesoInicial ?? ''}">
+      <input id="calc-peso" type="number" inputmode="decimal" step="any" placeholder="Peso total" aria-label="Peso total, barra incluida" value="${pesoInicial ?? ''}">
       <span class="segmentado" id="calc-unidad"><button type="button" data-u="kg">kg</button><button type="button" data-u="lb">lb</button></span>
     </div>
     <div id="calc-res" class="pila" style="margin-top:12px"></div>

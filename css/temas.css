@@ -44,6 +44,7 @@
   --cristal-barra-borde: rgba(255, 255, 255, 0.22);
   --cristal-barra-canto: inset 1.5px 2px 1.5px -1px rgba(255, 255, 255, 0.75), inset -1.5px -2px 1.5px -1px rgba(255, 255, 255, 0.45), inset 0 0 14px rgba(255, 255, 255, 0.1), 0 8px 26px rgba(0, 0, 0, 0.5);
   --cristal-alerta: rgba(38, 38, 42, 0.62);
+  --asa: rgba(255, 255, 255, 0.5);   /* pestañita del asistente escondido */
   --rojo: #ff8585;
   --rojo-texto: #2a0508;
   --hecho: #8debbd;
@@ -118,11 +119,12 @@ html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido 
   --cristal-barra-borde: rgba(0, 0, 0, 0.14);
   --cristal-barra-canto: inset 1.5px 2px 1.5px -1px #fff, inset -1.5px -2px 1.5px -1px #fff, inset 0 0 14px rgba(255, 255, 255, 0.55), 0 8px 26px rgba(0, 0, 0, 0.16);
   --cristal-alerta: rgba(255, 255, 255, 0.72);
+  --asa: rgba(0, 0, 0, 0.42);
   --rojo: #b42335;
   --rojo-texto: #fff;
   --hecho: #97e9bf;
   --hecho-sobre: #053a22;
-  --ok: #0b7a4b;
+  --ok: #097046;
   --ok-fondo: #e6f5ec;
   --ok-fuerte: #bfe6d0;
   --ok-borde: #7fbf9f;
@@ -147,7 +149,7 @@ body::before {
     --fondo: #fff; --superficie: #fff; --superficie-2: #fff; --hundido: #fff; --elegido: #f2f2f2; --flotante: #fff;
     --borde: #ccc; --borde-control: #808080; --texto: #000; --texto-suave: #333; --acento: #000; --acento-texto: #fff;
     --pista: #e6e6e6; --rejilla: rgba(0, 0, 0, 0.1); --proteina: #000; --carbos: #5e5e5e; --grasa: #8f8f8f;
-    --ok: #0b7a4b; --ok-fondo: #e6f5ec; --aviso: #8a4b00; --error: #b42335; --dibujo-linea: #000; --dibujo-musculo: #12965c;
+    --ok: #097046; --ok-fondo: #e6f5ec; --aviso: #8a4b00; --error: #b42335; --dibujo-linea: #000; --dibujo-musculo: #12965c;
     --m0: #dedede; --m1: #a9dfc4; --m2: #4fbf8b; --m3: #0f7a4c; --dia-vacio: #ebebeb;
     --m-linea: #111; --m-piel: #fff; --m-rotula: #f1f1f1; --m-fibra: rgba(255, 255, 255, 0.35);
     color-scheme: light;

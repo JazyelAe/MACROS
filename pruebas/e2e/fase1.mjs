@@ -41,7 +41,7 @@ await pagina.getByText('al menos 8 caracteres').waitFor();
 ok('Rechaza contraseña corta', true);
 await pagina.fill('#clave', 'clave-segura-123');
 await pagina.locator('form button[type=submit]').click();
-await pagina.getByText('Código de invitación').first().waitFor();
+await pagina.getByText('Ya me dieron acceso: comprobar').waitFor();
 ok('Tras registrarse pide invitación', true);
 await foto('02-invitacion');
 
@@ -68,8 +68,8 @@ await pagina.locator('[data-equipo=maquina] [data-u=lb]').click();
 await foto('03-asistente');
 await pagina.getByRole('button', { name: 'Guardar y empezar' }).click();
 await pagina.getByText('Hola, Ejemplo').waitFor();
-await pagina.getByText('Al día').waitFor({ timeout: 10000 });
-ok('Perfil creado y sincronizado ("Al día")', true);
+await pagina.getByText('En línea').waitFor({ timeout: 10000 });
+ok('Perfil creado y sincronizado ("En línea")', true);
 ok('Sin aviso de versión cuando no hay versión nueva', await pagina.locator('#aviso-version').isHidden());
 await foto('04-hoy');
 const perfilServidor = await (await fetch(`${FS}/users/${uid}`, { headers: { Authorization: 'Bearer owner' } })).json();
@@ -99,7 +99,7 @@ await foto('05-perfil-offline');
 // 8) Vuelve la conexión: se sincroniza solo
 await contexto.setOffline(false);
 await pagina.evaluate(() => dispatchEvent(new Event('online')));
-await pagina.getByText('Al día').waitFor({ timeout: 20000 });
+await pagina.getByText('En línea').waitFor({ timeout: 20000 });
 const tras = await (await fetch(`${FS}/users/${uid}`, { headers: { Authorization: 'Bearer owner' } })).json();
 ok('Al reconectar sube el cambio al servidor', tras.fields?.nombre?.stringValue === 'Ejemplo Offline');
 

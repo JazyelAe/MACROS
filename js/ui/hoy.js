@@ -1,6 +1,6 @@
 // Pantalla Hoy: entrenamiento del día, macros, agua, sueño, peso y avisos (revisión de metas, ajuste de calorías, respaldo).
 // Cuota: el día es 1 lectura; la revisión semanal y el gasto adaptativo se calculan una vez por semana.
-import { esc, toast, ICONOS } from '../util.js';
+import { esc, toast, plural, ICONOS } from '../util.js';
 import { fechaLocal, fechaLarga, fechaCorta, diaSemana, idSemana, sumarDias } from '../fechas.js';
 import { rutinas } from '../datos-entreno.js';
 import { leerDia, leerDias } from '../datos-dias.js';
@@ -35,7 +35,7 @@ export async function pantallaHoy(main, ctx) {
     ${tarjetaSesionActiva()}
     ${!activa.sesion ? (deHoy.length ? deHoy.map((r) => `
       <section class="tarjeta vidrio">
-        <div class="fila entre" style="margin-bottom:12px"><h2 class="rutina-nombre" style="margin:0">${esc(r.nombre)}</h2><span class="suave chico">Hoy, ${r.ejercicios.length} ejercicios</span></div>
+        <div class="fila entre" style="margin-bottom:12px"><h2 class="rutina-nombre" style="margin:0">${esc(r.nombre)}</h2><span class="suave chico">Hoy, ${plural(r.ejercicios.length, 'ejercicio', 'ejercicios')}</span></div>
         <button class="boton primario bloque" data-empezar="${esc(r.id)}">Empezar entrenamiento</button>
       </section>`).join('') : Object.keys(dia.entreno || {}).length ? `<section class="tarjeta vidrio"><h2>Entrenamiento</h2><p class="ok-texto" style="margin:0">✓ Hoy ya entrenaste.</p></section>`
       : `<section class="tarjeta vidrio">
@@ -78,6 +78,9 @@ export async function pantallaHoy(main, ctx) {
 /** Sugerencias (respaldo, ajuste de calorías y revisión de metas): un renglón al final de Hoy que abre la lista. */
 async function avisos(cont, ctx) {
   const uid = ctx.usuario.uid;
+  await ctx.alDia;   // lo que ya se decidió en otro teléfono no se vuelve a proponer
+  await new Promise((si) => { setTimeout(si, 900); });   // lee varias semanas: si alguien ya se fue a otra pestaña, no la hace esperar
+  if (!cont.isConnected) return;
   const semana = idSemana(fechaLocal());
   // Cuenta nueva: el primer recordatorio de respaldo llega a la semana de crearla.
   const respaldo = necesitaRecordatorio(ctx.perfil.ultimoRespaldo || ctx.perfil.creado?.toMillis?.() || Date.now());
@@ -128,6 +131,7 @@ async function avisos(cont, ctx) {
 
 /** Gasto adaptativo: se calcula una vez por semana (lee hasta 35 días) y se guarda el resultado en el perfil. */
 export async function adaptativoSemanal(ctx, semana) {
+  await ctx.alDia;
   const p = ctx.perfil;
   if (!p.metasMacro) return null;
   // Ya calculado esta semana con datos suficientes: no se vuelve a leer. Si faltaban datos (o la meta de peso),

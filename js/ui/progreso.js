@@ -68,6 +68,8 @@ export function modalPeso(ctx, alGuardar, registro = null) {
     <button class="boton primario bloque" id="m-guardar">Guardar</button>
     ${registro ? '<button class="boton peligro bloque" id="m-borrar" style="margin-top:10px">Borrar</button>' : ''}
     <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, (d, cerrar) => {
+    const peso = d.querySelector('#m-kg');
+    peso.focus(); peso.select();   // a eso se viene: escribir reemplaza el último peso y el día casi nunca cambia
     d.querySelector('#m-guardar').addEventListener('click', () => {
       let v;
       try { v = leerMedidas(d); } catch (e) { toast(e.message, 'error'); return; }
@@ -84,6 +86,14 @@ export function modalPeso(ctx, alGuardar, registro = null) {
       toast('Borrado'); alGuardar?.();
     });
   });
+}
+
+/** Una meta activa en un renglón: cómo va y su estado. Lo usan Progreso y la lista de metas. */
+export function renglonMeta(m, cm) {
+  const a = cm.actual(m), e = estadoMeta(m, a, cm.hoy);
+  return `<a class="renglon" href="#/meta/${esc(m.id)}"><span class="renglon-texto"><b>${esc(m.nombre || TIPOS_META[m.tipo])}</b>
+    <small>${m.tipo === 'habilidad' ? `Nivel ${Math.min(m.nivel + 1, m.niveles.length)} de ${m.niveles.length}` : ['frecuencia', 'volumen', 'cardio'].includes(m.tipo) ? `${kg(a)} de ${kg(m.objetivo)} ${UNIDAD_META[m.tipo]} esta semana` : `${kg(a)} → ${kg(m.objetivo)} ${UNIDAD_META[m.tipo]}`}</small></span>
+    <span class="estado-meta" data-estado="${esc(e.estado)}">${esc(e.estado)}</span></a>`;
 }
 
 let medida = 'kg';   // la última que se vio, mientras la app está abierta
@@ -106,13 +116,7 @@ export async function pantallaProgreso(main, ctx) {
     </section>
     <section class="tarjeta vidrio renglones">
       <div class="fila entre" style="padding-top:12px"><h2 style="margin:0">Metas</h2><a class="boton chico" href="#/meta/nueva">+ Meta</a></div>
-      ${activas.map((m) => {
-        const a = cm.actual(m);
-        const e = estadoMeta(m, a, cm.hoy);
-        return `<a class="renglon" href="#/meta/${esc(m.id)}"><span class="renglon-texto"><b>${esc(m.nombre || TIPOS_META[m.tipo])}</b>
-          <small>${m.tipo === 'habilidad' ? `Nivel ${Math.min(m.nivel + 1, m.niveles.length)} de ${m.niveles.length}` : ['frecuencia', 'volumen', 'cardio'].includes(m.tipo) ? `${kg(a)} de ${kg(m.objetivo)} ${UNIDAD_META[m.tipo]} esta semana` : `${kg(a)} → ${kg(m.objetivo)} ${UNIDAD_META[m.tipo]}`}</small></span>
-          <span class="estado-meta" data-estado="${esc(e.estado)}">${esc(e.estado)}</span></a>`;
-      }).join('') || '<p class="suave">Sin metas activas.</p>'}
+      ${activas.map((m) => renglonMeta(m, cm)).join('') || '<p class="suave">Sin metas activas.</p>'}
       ${metas.length > activas.length ? '<a class="enlace subrayado chico" href="#/metas" style="display:inline-block">Ver todas (incluye pendientes y cumplidas)</a>' : ''}
     </section>
     ${estudios.length ? `<p class="grupo">Estudios</p><section class="tarjeta vidrio renglones" id="estudios">${estudios.map((r) => `<button class="renglon enlace-renglon" data-estudio="${esc(r.fecha)}">${ICONOS.documento}
@@ -163,9 +167,10 @@ export function modalCardio(ctx) {
     const { escribirDia } = await import('../datos-dias.js');
     const { nuevoId } = await import('../ids.js');
     d.querySelector('#m-guardar').addEventListener('click', () => {
-      const min = Number(d.querySelector('#m-min').value);
+      const min = Number(d.querySelector('#m-min').value), dia = d.querySelector('#m-fecha').value;
+      if (!dia || dia > fechaLocal()) { toast('Revisa el día.', 'error'); return; }
       if (!(min >= 1 && min <= 600)) { toast('Escribe los minutos (1 a 600).', 'error'); return; }
-      escribirDia(ctx.usuario.uid, d.querySelector('#m-fecha').value, { cardio: { [nuevoId(6)]: { min, tipo: d.querySelector('#m-tipo').value.trim().slice(0, 30) || 'Cardio', ts: Date.now() } } });
+      escribirDia(ctx.usuario.uid, dia, { cardio: { [nuevoId(6)]: { min, tipo: d.querySelector('#m-tipo').value.trim().slice(0, 30) || 'Cardio', ts: Date.now() } } });
       cerrar(); toast('Cardio guardado');
     });
   });

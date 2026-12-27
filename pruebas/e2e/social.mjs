@@ -40,7 +40,7 @@ async function sembrar(p, uid, pesos, dias) {
   for (const [k, [f, r]] of dias.entries()) await escribirFS(`users/${uid}/entrenos/t${k}`, { fecha: f, inicio: 1000 + k, fin: 2000 + k, estado: 'terminado', rutinaNombre: r, notas: 'nota privada',
     ejercicios: { e1: { ejercicioId: 'b-press-banca', nombre: 'Press de banca', orden: 0, series: { s1: { tipo: 'normal', valor: 80, unidad: 'kg', kg: 80, reps: 8, hecha: true, orden: 0 } } } }, resumen: { minutos: 58, series: 1, volumenKg: 640, porGrupo: {}, recs: ['b-press-banca'] } });
 }
-const crearPerfil = async (p, usuario, nombre) => {
+const crearPerfil = async (p, usuario, nombre) => {   // al terminar, el perfil se ve desde arriba
   await p.click('a[data-ruta=perfil]');
   await p.fill('#s-usuario', usuario); await p.fill('#s-nombre', nombre);
   await p.getByRole('button', { name: 'Crear perfil' }).click();

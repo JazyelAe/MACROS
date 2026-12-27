@@ -6,7 +6,7 @@ import {
 import { db } from './servicios.js';
 import { leerConsulta } from './lectura.js';
 import { catalogo, entrenosEntre, rutinas } from './datos-entreno.js';
-import { recordsPublicos, idPar } from './social.js';
+import { recordsPublicos, idPar, socialLimpio, publicacionLimpia } from './social.js';
 import { fechaLocal, sumarDias } from './fechas.js';
 import { diasDeRutinas, planAlDia, cargaDe, sumarCarga, mejoresHasta } from './racha.js';
 import { resumen } from './entreno.js';
@@ -33,15 +33,16 @@ const tsJSON = (o) => JSON.stringify(Object.entries(o || {}).sort(([a], [b]) => 
 /* ---------- Mi perfil ---------- */
 const memoria = new Map();   // uid → perfil social ya leído en esta sesión
 const datos = (s) => (s.exists() ? s.data() : null);
+const perfilDe = (s) => (s?.exists() ? socialLimpio(s.data()) : null);
 
 /** Perfil social de alguien: primero lo guardado en el teléfono; `fresco` pregunta al servidor. null = no existe. */
 export async function leerSocial(uid, { fresco = false } = {}) {
   if (!fresco) {
     if (memoria.has(uid)) return memoria.get(uid);
-    const local = await getDocFromCache(social(uid)).catch(() => null);
-    if (local?.exists()) { memoria.set(uid, local.data()); return local.data(); }
+    const local = perfilDe(await getDocFromCache(social(uid)).catch(() => null));
+    if (local) { memoria.set(uid, local); return local; }
   }
-  const d = datos(await getDoc(social(uid)));
+  const d = perfilDe(await getDoc(social(uid)));
   if (d) memoria.set(uid, d); else memoria.delete(uid);
   return d;
 }
@@ -219,7 +220,7 @@ export async function quitarAmigo(uid, otro) {
 /** `yo` = quien mira. Las mías salen de lo guardado y se comparan después; las de otros se piden al servidor. */
 export async function publicaciones(uid, cuantas = 10, yo = uid) {
   const s = await leerConsulta(query(collection(db, 'social', uid, 'publicaciones'), orderBy('ts', 'desc'), limit(cuantas)), (uid === yo || !navigator.onLine) && `${yo}/pub-${uid}-${cuantas}`);
-  return s.docs.map((d) => ({ id: d.id, uid, ...d.data() }));
+  return s.docs.map((d) => publicacionLimpia({ ...d.data(), id: d.id, uid }));
 }
 export const estaPublicado = async (uid, id) => (await getDoc(publicacion(uid, id))).exists();
 export async function publicar(uid, id, p, foto = null) {

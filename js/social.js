@@ -1,5 +1,40 @@
 // Lo social que no toca la red: nombres de usuario, código QR, calendario por rutina, récords públicos y comparaciones.
-import { sumarDias, diaSemana } from './fechas.js';
+import { sumarDias, diaSemana, esFecha } from './fechas.js';
+
+/* ---------- Lo que llega de otras personas ---------- */
+// Las reglas de Firebase revisan quién escribe, qué campos y su tamaño, pero no cada dato de adentro. Aquí todo queda del tipo que la app
+// espera: alguien con la app modificada no puede meter código en tus pantallas ni romperlas.
+const ID = /^[A-Za-z0-9][\w-]{0,79}$/;
+const frase = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, max) : '');
+const cifra = (v) => (typeof v === 'number' && v > 0 && v < 1e9 ? v : 0);
+const lista = (v) => (Array.isArray(v) ? v : []);
+const mapa = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const porDia = (o, fn) => Object.fromEntries(Object.entries(mapa(o)).filter(([f]) => esFecha(f)).map(([f, x]) => [f, fn(x)]));
+
+/** Perfil social de alguien. Lo que no venía sigue sin venir: su ausencia significa algo. */
+export function socialLimpio(s) {
+  const records = {};
+  for (const [id, r] of Object.entries(mapa(s.records))) {
+    if (!ID.test(id) || !cifra(r?.kg)) continue;
+    records[id] = { n: frase(r.n, 60) || 'Ejercicio', kg: r.kg, rm: cifra(r.rm) || r.kg, f: esFecha(r.f) ? r.f : '', ...(cifra(r.a) ? { a: r.a } : {}), ...(cifra(r.pts) ? { pts: r.pts } : {}) };
+  }
+  return {
+    username: frase(s.username, 20), nombre: frase(s.nombre, 40), ...(s.bio === undefined ? {} : { bio: frase(s.bio, 160) }), ...(typeof s.foto === 'string' ? { foto: s.foto } : {}),
+    records, cal: porDia(s.cal, (n) => frase(n, 60) || 'Entrenamiento'),
+    ...(s.carga === undefined ? {} : { carga: porDia(s.carga, (x) => [0, 1, 2].map((i) => cifra(lista(x)[i]))) }),
+    ...(s.plan === undefined ? {} : { plan: lista(s.plan).filter((x) => x && typeof x === 'object').map((x) => ({ desde: esFecha(x.desde) ? x.desde : '', d: /^[1-7]{0,7}$/.test(x.d) ? x.d : '' })) }),
+    ...(s.vitrina === undefined ? {} : { vitrina: lista(s.vitrina).filter((id) => typeof id === 'string' && ID.test(id)).slice(0, 3) })
+  };
+}
+export function publicacionLimpia(p) {
+  return {
+    id: p.id, uid: p.uid, fecha: esFecha(p.fecha) ? p.fecha : '', rutina: frase(p.rutina, 60), texto: frase(p.texto, 300), minutos: cifra(p.minutos), series: cifra(p.series), volumenKg: cifra(p.volumenKg),
+    foto: p.foto === true, animos: lista(p.animos).filter((u) => typeof u === 'string'), ts: Number.isFinite(p.ts) ? p.ts : 0,
+    ejercicios: lista(p.ejercicios).filter((e) => e && typeof e === 'object').map((e) => ({
+      id: frase(e.id, 80), n: frase(e.n, 60), series: cifra(e.series), valor: cifra(e.valor), unidad: e.unidad === 'lb' ? 'lb' : 'kg', reps: cifra(e.reps), record: e.record === true
+    }))
+  };
+}
 
 /* ---------- Identidad ---------- */
 export const normalizarUsuario = (t) => String(t || '').trim().replace(/^@/, '').toLowerCase();
@@ -124,5 +159,5 @@ export function hace(ts, ahora = Date.now()) {
   if (m < 60) return `hace ${m} min`;
   if (m < 1440) return `hace ${Math.floor(m / 60)} h`;
   const d = Math.floor(m / 1440);
-  return d === 1 ? 'hace 1 día' : d < 30 ? `hace ${d} días` : new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(ts);
+  return d === 1 ? 'hace 1 día' : d < 30 ? `hace ${d} días` : new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(Math.max(0, ts) || 0);
 }

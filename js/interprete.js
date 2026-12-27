@@ -4,6 +4,8 @@ import { macrosDe, sumar, normalizar, buscarAlimentos, nombreComida, totalesDia,
 import { sumarDias, diasEntre, diaSemana, fechaCorta } from './fechas.js';
 import { ajustesAgua, totalAgua } from './agua.js';
 import { minutosDia, necesidadSueno, registroSueno, formatoHM } from './sueno.js';
+import { ordenados } from './entreno.js';
+import { textoPlan } from './plan.js';
 import { estadoMeta, riesgoRitmo, pasoSemanal, esMantener, TIPOS_META, UNIDAD_META, PROGRESIVAS } from './metas.js';
 
 const r0 = Math.round, r1 = (x) => Math.round(x * 10) / 10;
@@ -22,9 +24,21 @@ export function catalogoTexto(base, propios = [], recetas = []) {
 }
 
 /** Resumen de la persona para que pueda responder cómo va. Sin nombre ni correo. */
-export function contextoTexto({ perfil, dia, metas = [], semana = null, hoy, hora }) {
+/** El entrenamiento en curso para pedir consejos con sus números. `catalogo` trae lo de la vez pasada. null = no está entrenando. */
+export function entrenoTexto(sesion, catalogo, ahora = Date.now()) {
+  if (!sesion) return null;
+  const serie = (s) => `${s.valor ?? 0} ${s.unidad || 'kg'}×${s.reps ?? '?'}${s.tipo && s.tipo !== 'normal' ? ` ${{ calentamiento: 'aprox', fallo: 'al fallo', drop: 'drop', backoff: 'back-off' }[s.tipo] || ''}` : ''}${s.rir != null ? ` RIR ${s.rir}` : ''}`;
+  const lista = (l) => l.map(serie).join(', ');
+  const ejs = ordenados(sesion.ejercicios).map(([, e]) => {
+    const series = ordenados(e.series).map(([, s]) => s), hechas = series.filter((s) => s.hecha), previas = catalogo?.[e.ejercicioId]?.ultima?.series || [], plan = textoPlan(e.indicado || {}, e.unidad);
+    return `${String(e.nombre).slice(0, 40)}: ${hechas.length} de ${series.length} series${hechas.length ? ` (${lista(hechas)})` : ''}${plan ? `; la rutina pide ${plan}` : ''}${previas.length ? `; la vez pasada ${lista(previas.slice(0, 4))}` : ''}`;
+  });
+  return `Entrenando ahora${sesion.rutinaNombre ? ` (${String(sesion.rutinaNombre).slice(0, 40)})` : ''}, lleva ${Math.max(0, r0((ahora - sesion.inicio) / 60000))} min. ${ejs.join('. ')}.`.slice(0, 1000);
+}
+export function contextoTexto({ perfil, dia, metas = [], semana = null, entreno = null, hoy, hora }) {
   const l = [`Hoy: ${['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][diaSemana(hoy)]} ${hoy}, ${hora}.`];
   const mm = perfil.metasMacro, t = totalesDia(dia), p = progreso(t, mm);
+  if (entreno) l.push(entreno);
   l.push(`Comido hoy: ${r0(t.kcal)} kcal, ${r0(t.p)} g proteína, ${r0(t.c)} g carbohidratos, ${r0(t.g)} g grasa.`);
   const hechas = Object.values(dia.comidas || {}).map((c) => `${c.nombre} ${c.hora}`);
   if (hechas.length) l.push(`Comidas registradas: ${hechas.join(', ')}.`);

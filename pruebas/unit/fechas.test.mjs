@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  fechaLocal, horaLocal, sumarDias, diaSemana, semanaISO, idSemana, rangoSemana, idMes, idAnio, diasEntre
+  fechaLocal, horaLocal, sumarDias, diaSemana, semanaISO, idSemana, rangoSemana, idMes, idAnio, diasEntre, rangoTexto
 } from '../../js/fechas.js';
 
 test('fechaLocal usa America/Mexico_City (UTC-6, sin horario de verano)', () => {
@@ -36,6 +36,11 @@ test('semana ISO con año ISO en los bordes', () => {
 test('rangoSemana devuelve lunes a domingo', () => {
   assert.deepEqual(rangoSemana('S-2026-W51'), { inicio: '2026-12-14', fin: '2026-12-20' });
   assert.deepEqual(rangoSemana('S-2026-W01'), { inicio: '2025-12-29', fin: '2026-01-04' });
+});
+
+test('rangoTexto dice el periodo como se lee', () => {
+  assert.equal(rangoTexto('2026-12-14', '2026-12-20'), '14 al 20 dic');
+  assert.equal(rangoTexto('2026-12-28', '2027-01-03'), '28 dic al 3 ene');
 });
 
 test('IDs de mes y año', () => {

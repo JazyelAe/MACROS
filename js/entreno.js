@@ -1,6 +1,7 @@
 // Lógica de una sesión de entrenamiento. Módulo puro (sin DOM ni Firestore).
 import { pesosHD, epley } from './fuerza.js';
 import { aKg } from './unidades.js';
+import { serieDelPlan, pesoDelPlan } from './plan.js';
 
 export const TIPOS = ['calentamiento', 'normal', 'fallo', 'drop', 'backoff'];
 export const NOMBRE_TIPO = { calentamiento: 'Aprox', normal: 'Normal', fallo: 'Fallo', drop: 'Drop', backoff: 'Back-off' };
@@ -29,6 +30,14 @@ export const AJUSTES_BASE = {
 
 export const ajustes = (perfil) => ({ ...AJUSTES_BASE, ...(perfil?.entreno || {}) });
 
+/** Mueve una rutina un lugar respecto a su vecina en la pantalla (paso -1 sube, 1 baja). → [{id, orden}] solo con las que cambian de número. */
+export function reordenar(lista, id, vecina, paso) {
+  const ids = lista.map((r) => r.id).filter((x) => x !== id), i = ids.indexOf(vecina);
+  if (i < 0 || ids.length === lista.length) return [];
+  ids.splice(paso < 0 ? i : i + 1, 0, id);
+  return ids.map((x, orden) => ({ id: x, orden })).filter((x) => lista.find((r) => r.id === x.id).orden !== x.orden);
+}
+
 /** Peso guardado de una serie: valor y unidad originales + kg. */
 export function conKg(serie) {
   return { ...serie, kg: serie.valor === null || serie.valor === undefined ? null : aKg(serie.valor, serie.unidad) };
@@ -56,21 +65,26 @@ export function seriesIniciales(item, ej, aj, segundo, nuevoId) {
     const p = segundo ? aj.plantillaHD.segunda : aj.plantillaHD.principal;
     base = pesosHD(tope, ej.incremento, { aprox: p.aprox, backoffPct: aj.plantillaHD.backoffPct });
   } else {
-    base = Array.from({ length: item.series || 3 }, () => ({ tipo: 'normal', valor: null, reps: null }));
+    base = Array.from({ length: item.series || 3 }, (_, i) => { const p = serieDelPlan(item, i); return { tipo: p?.tipo || 'normal', valor: null, reps: null, plan: p }; });
   }
   const cuenta = {};
   const series = {};
   base.forEach((s, orden) => {
     const idx = cuenta[s.tipo] = (cuenta[s.tipo] ?? -1) + 1;
     const ant = anteriorDe(ej, s.tipo, idx);
-    const valor = s.valor ?? (ant && ant.unidad === unidad ? ant.valor : null);
-    const reps = s.tipo === 'calentamiento' ? s.reps : (ant?.reps ?? (s.tipo === 'fallo' ? (ej.rango?.[1] ?? aj.rango[1]) : null));
+    // Primero lo que hiciste la última vez; si es la primera, lo que indica la rutina (las repeticiones, solo si son un número y no un rango)
+    const valor = s.valor ?? (ant && ant.unidad === unidad ? ant.valor : null) ?? pesoDelPlan(s.plan, ej);
+    const indicadas = s.plan?.reps > 0 && !(s.plan.max > s.plan.reps) ? s.plan.reps : null;
+    const reps = s.tipo === 'calentamiento' && item.plantilla === 'hd' ? s.reps : (ant?.reps ?? indicadas ?? (s.tipo === 'fallo' && item.plantilla === 'hd' ? (ej.rango?.[1] ?? aj.rango[1]) : null));
     series[nuevoId()] = conKg({ orden, tipo: s.tipo, valor, unidad, reps, rir: s.tipo === 'fallo' ? 0 : null, hecha: false });
   });
   return series;
 }
 
-/** Crea una sesión. items: [{ejercicioId, plantilla:'hd'|'libre', series?, superserie?}]. */
+/** Lo que la rutina indica y la pantalla del entrenamiento muestra. */
+const indicado = (item) => (item.plantilla === 'hd' ? {} : { ...(item.plan?.length || item.descanso > 0 ? { seriesPlan: item.series || 3 } : {}), ...(item.plan?.length ? { plan: item.plan } : {}), ...(item.descanso > 0 ? { descanso: item.descanso } : {}), ...(item.tiempo ? { tiempo: item.tiempo } : {}), ...(item.nota ? { indicacion: item.nota } : {}) });
+
+/** Crea una sesión. items: [{ejercicioId, plantilla:'hd'|'libre', series?, superserie?, plan?, descanso?, tiempo?, nota?}] (ver plan.js). */
 export function crearSesion({ rutina = null, items, catalogo, perfil, inicio, fecha, nuevoId }) {
   const aj = ajustes(perfil);
   const ejercicios = {};
@@ -80,7 +94,7 @@ export function crearSesion({ rutina = null, items, catalogo, perfil, inicio, fe
     ejercicios[nuevoId()] = {
       ejercicioId: item.ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento,
       plantilla: item.plantilla || 'libre', segundo: item.plantilla === 'hd' && esSegundo(items, orden, catalogo),
-      superserie: item.superserie || null, orden, notas: '',
+      superserie: item.superserie || null, orden, notas: '', ...indicado(item),
       series: seriesIniciales(item, ej, aj, item.plantilla === 'hd' && esSegundo(items, orden, catalogo), nuevoId)
     };
   });
@@ -101,7 +115,7 @@ export function serieActual(sesion) {
 export function descansoTras(sesion, eid, sid, perfil) {
   const aj = ajustes(perfil);
   const ej = sesion.ejercicios[eid];
-  const base = aj.descansoPorTipo[ej.series[sid].tipo] ?? 120;
+  const { tipo } = ej.series[sid], base = ej.descanso > 0 && !['calentamiento', 'drop'].includes(tipo) ? ej.descanso : aj.descansoPorTipo[tipo] ?? 120;
   if (!ej.superserie) return base;
   const grupo = ordenados(sesion.ejercicios).filter(([, e]) => e.superserie === ej.superserie);
   return eid === grupo[grupo.length - 1][0] ? base : 0;

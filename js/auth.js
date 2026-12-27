@@ -1,12 +1,13 @@
 // Cuenta: registro, login, recuperación, invitación y eliminación.
 import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
-  deleteUser, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider
+  deleteUser, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider, terminate, clearIndexedDbPersistence
 } from './vendor/firebase.js';
-import { auth, usaEmulador } from './servicios.js';
+import { auth, db, usaEmulador } from './servicios.js';
 import { APPS_SCRIPT_URL } from './config.js';
 import { borrarTodosMisDatos } from './datos.js';
 import { borrarSocial } from './datos-social.js';
+import { olvidarBorradores } from './borrador.js';
 
 export const alCambiarSesion = (cb) => onAuthStateChanged(auth, cb);
 export const usuarioActual = () => auth.currentUser;
@@ -17,12 +18,36 @@ export function registrar(correo, clave) {
 }
 export const entrar = (correo, clave) => signInWithEmailAndPassword(auth, correo.trim(), clave);
 export const recuperar = (correo) => sendPasswordResetEmail(auth, correo.trim());
-/** Al salir, este teléfono deja de recibir los avisos de la cuenta. */
+
+export let saliendo = false;   // mientras se borra la copia local la pantalla no cambia: al terminar, la página se recarga
+/** Borra de este teléfono la copia de los datos de la cuenta. Se queda la apariencia, que es del teléfono. */
+async function olvidarTelefono(mensaje = '') {
+  const mias = (caja) => Object.keys(caja).filter((k) => k.startsWith('macros-'));
+  try {
+    mias(localStorage).filter((k) => k !== 'macros-apariencia').forEach((k) => localStorage.removeItem(k));
+    mias(sessionStorage).filter((k) => !['macros-emu', 'macros-backend-prueba', 'macros-seguir-navegador'].includes(k)).forEach((k) => sessionStorage.removeItem(k));
+    if (mensaje) sessionStorage.setItem('macros-mensaje', mensaje);
+    await olvidarBorradores();
+    await terminate(db);
+    await clearIndexedDbPersistence(db);
+  } catch (e) { console.warn('Quedó una copia local (¿hay otra pestaña abierta?):', e.code || e); } finally { location.reload(); }   // Firestore ya se cerró
+}
+
+/** Al salir, este teléfono deja de recibir los avisos de la cuenta y no se queda con sus datos. */
 export async function salir() {
   const { desactivarAvisos } = await import('./avisos.js');
   await Promise.race([desactivarAvisos().catch(() => {}), new Promise((si) => setTimeout(si, 4000))]);
-  return signOut(auth);
+  saliendo = true;
+  try { await signOut(auth); } catch (e) { saliendo = false; throw e; }
+  await olvidarTelefono();
 }
+
+/** La pregunta que se saltó al arrancar: ¿la cuenta sigue vigente? Si está deshabilitada, borrada o la sesión ya no vale, se cierra. Sin red no pasa nada. */
+export const comprobarCuenta = () => auth.currentUser?.reload().catch((e) => {
+  if (e.code === 'auth/network-request-failed') return;
+  console.warn('Cuenta:', e.code);
+  if (e.code === 'auth/invalid-user-token' && auth.currentUser) return signOut(auth);   // las otras dos las cierra Firebase
+});
 
 /** Claims del token (miembro, admin). `forzar` pide un token nuevo al servidor. */
 export async function claims(forzar = false) {
@@ -61,5 +86,7 @@ export async function eliminarCuenta(clave) {
   await backend('borrarAsistente').catch(() => {});   // servidor sin actualizar o sin asistente: no hay nada que borrar
   await borrarSocial(u.uid);
   await borrarTodosMisDatos(u.uid);
-  await deleteUser(u);
+  saliendo = true;
+  try { await deleteUser(u); } catch (e) { saliendo = false; throw e; }
+  await olvidarTelefono('Cuenta eliminada.');
 }

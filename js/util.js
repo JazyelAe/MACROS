@@ -6,6 +6,9 @@ export function esc(texto) {
   return String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+/** '1 serie', '3 series'. */
+export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
 let temporizadorToast = null;
 export function toast(mensaje, tipo = 'info', ms = 3200) {
   const t = document.getElementById('toast');
@@ -44,10 +47,17 @@ const ERRORES = {
   'auth/network-request-failed': 'Sin conexión. Inténtalo cuando tengas internet.',
   'auth/requires-recent-login': 'Por seguridad, vuelve a escribir tu contraseña.',
   'permission-denied': 'Sin permiso para hacer eso.',
-  'unavailable': 'Sin conexión con el servidor.'
+  'unavailable': 'Sin conexión con el servidor.',
+  'deadline-exceeded': 'El servidor tardó demasiado. Inténtalo otra vez.',
+  'resource-exhausted': 'Se alcanzó el límite gratuito de hoy. Inténtalo mañana.',
+  'unauthenticated': 'Tu sesión venció. Vuelve a entrar.'
 };
+/** Texto para mostrar. Los fallos del navegador llegan en inglés y no dicen qué hacer: su detalle se queda en la consola. */
 export function mensajeError(e) {
-  return ERRORES[e?.code] || e?.message || 'Ocurrió un error.';
+  if (ERRORES[e?.code]) return ERRORES[e.code];
+  if (e instanceof TypeError && /fetch|load failed|network/i.test(e.message)) return ERRORES['auth/network-request-failed'];
+  if (e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError || e instanceof SyntaxError) return 'Algo no salió bien. Inténtalo otra vez.';
+  return e?.message || 'Ocurrió un error.';
 }
 
 const trazo = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

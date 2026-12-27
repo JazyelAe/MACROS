@@ -1,7 +1,7 @@
 // Pestaña Comida: el día con sus comidas, buscador de alimentos, cantidades, alimentos propios, recetas y escáner.
 import { htmlCarga } from './carga.js';
-import { esc, conCarga, toast, ICONOS } from '../util.js';
-import { fechaLocal, horaLocal, sumarDias, fechaLarga } from '../fechas.js';
+import { esc, conCarga, toast, plural, ICONOS } from '../util.js';
+import { fechaLocal, horaLocal, sumarDias, fechaLarga, esFecha } from '../fechas.js';
 import { leerDia } from '../datos-dias.js';
 import {
   baseAlimentos, misAlimentos, misRecetas, guardarAlimento, borrarAlimento, guardarReceta, borrarReceta,
@@ -43,7 +43,7 @@ const desplegadas = new Set();
 export async function pantallaComida(main, ctx) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
-  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(ctx.params[0] || '') ? ctx.params[0] : hoy;
+  const fecha = esFecha(ctx.params[0]) ? ctx.params[0] : hoy;
   main.innerHTML = htmlCarga('Cargando');
   const dia = await leerDia(uid, fecha, { rapida: true });
   const comidas = Object.entries(dia.comidas || {}).sort(([, a], [, b]) => a.hora.localeCompare(b.hora));
@@ -186,8 +186,10 @@ async function todos(uid) {
 
 export async function pantallaAgregar(main, ctx) {
   const uid = ctx.usuario.uid;
-  const fecha = ctx.params[0] || fechaLocal();
-  let comidaId = ctx.params[1] || 'nueva';
+  // Vienen de la dirección, que puede llegar en un enlace de cualquiera: solo se acepta lo que la app misma escribe ahí.
+  const fecha = esFecha(ctx.params[0]) ? ctx.params[0] : fechaLocal();
+  const pedida = /^[\w-]{1,40}$/.test(ctx.params[1] || '') ? ctx.params[1] : 'nueva';
+  let comidaId = pedida;
   const dia = await leerDia(uid, fecha, { rapida: comidaId === 'nueva' });
   let comida = dia.comidas?.[comidaId];
   if (!comida) {
@@ -262,7 +264,7 @@ export async function pantallaAgregar(main, ctx) {
   main.querySelector('#nuevo-alimento').addEventListener('click', () => modalAlimento(ctx, null, async (a) => { fuentes = await todos(uid); elegir(a); }));
   main.querySelector('#escanear').addEventListener('click', () => abrirEscaner((codigo) => porCodigo(ctx, codigo, async (a) => { fuentes = await todos(uid); elegir(a); })));
   if (ctx.params[2] === 'escanear') {   // atajo desde Hoy o Comida: abre la cámara directo
-    history.replaceState(null, '', `#/agregar/${fecha}/${ctx.params[1]}`);
+    history.replaceState(null, '', `#/agregar/${fecha}/${pedida}`);
     main.querySelector('#escanear').click();
   }
   mostrarTab();
@@ -395,7 +397,7 @@ export async function pantallaAlimentos(main, ctx) {
     <section class="tarjeta vidrio">
       <div class="fila entre"><h2 style="margin:0">Recetas</h2><a class="boton chico" href="#/receta/nueva">+ Receta</a></div>
       <ul class="lista">${recetas.map((r) => `<li><a class="elegir" href="#/receta/${esc(r.docId)}"><span>${esc(r.nombre)}</span>
-        <span class="suave chico">${r.porciones} porciones · ${r0(r.por100g.kcal * r.porcionG / 100)} kcal por porción</span></a></li>`).join('') || '<li class="suave">Aún no tienes recetas.</li>'}</ul>
+        <span class="suave chico">${plural(r.porciones, 'porción', 'porciones')} · ${r0(r.por100g.kcal * r.porcionG / 100)} kcal por porción</span></a></li>`).join('') || '<li class="suave">Aún no tienes recetas.</li>'}</ul>
     </section>
     <section class="tarjeta vidrio">
       <div class="fila entre"><h2 style="margin:0">Mis alimentos</h2><button class="boton chico" id="nuevo">+ Alimento</button></div>

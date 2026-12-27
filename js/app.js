@@ -1,9 +1,9 @@
 // Arranque y navegación de Macros.
 import { listo } from './servicios.js';
-import { $, esc, toast, ICONOS } from './util.js';
+import { $, esc, toast, mensajeError, ICONOS } from './util.js';
 import { registrarSW, esIOS, instalada } from './pwa.js';
-import { alCambiarSesion, claims as leerClaims } from './auth.js';
-import { leerPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync } from './datos.js';
+import { alCambiarSesion, claims as leerClaims, comprobarCuenta, saliendo } from './auth.js';
+import { abrirPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync } from './datos.js';
 import { pantallaSinConfig, pantallaInstalar, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
 import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
@@ -27,7 +27,8 @@ import { pantallaReportes } from './ui/reportes.js';
 import { pantallaRespaldo } from './ui/respaldo.js';
 import { usarPerfil } from './datos-dias.js';
 import { generarReportes } from './datos-progreso.js';
-import { cargando } from './ui/carga.js';
+import { cargando, htmlCarga } from './ui/carga.js';
+import { fechaLocal } from './fechas.js';
 import { montarAsistente, mostrarBoton, cerrarSesionAsistente, abrirAsistente } from './ui/chat.js';
 import { refrescarAvisos } from './avisos.js';
 import { pantallaConfiguracion, pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
@@ -92,8 +93,9 @@ function modoApp() {
     if (REFRESCABLES.includes(visita.ruta)) { const y = scrollY; irA(); requestAnimationFrame(() => scrollTo(0, y)); }
   });
   irA();
-  revisarNovedades(true);
-  refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message));
+  // Lo que no se ve en la primera pantalla espera a que se pinte: al mismo tiempo la haría más lenta.
+  setTimeout(() => revisarNovedades(true), 1200);
+  setTimeout(() => { if (ctx.usuario) refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message)); }, 4000);
   abrirDesdeAviso();
 }
 
@@ -125,7 +127,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) revi
 function mostrarBarras() {
   barra.hidden = false;
   pestanas.hidden = false;
-  mostrarBoton(visita.ruta !== 'sesion');
+  mostrarBoton(true);
 }
 
 // Volver: a la pantalla anterior de la app; si se abrió directo aquí, a la pestaña a la que pertenece.
@@ -140,11 +142,14 @@ $('#volver').addEventListener('click', (ev) => {
 
 function irA() {
   if (!ctx.usuario || !ctx.perfil) return;
-  const partes = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-  const ruta = RUTAS[partes[0]] ? partes[0] : 'hoy';
+  // La dirección puede venir en un enlace mal escrito: lo que no se entiende abre Hoy.
+  const partes = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return ''; } });
+  const ruta = Object.hasOwn(RUTAS, partes[0] ?? '') ? partes[0] : 'hoy';
   ctx.params = partes.slice(1);
   if (activa.sesion) enviar(ctx.usuario.uid);   // al cambiar de pantalla se envían las ediciones pendientes
-  $('#titulo-pantalla').textContent = RUTAS[ruta].titulo;
+  const titulo = $('#titulo-pantalla');
+  titulo.textContent = RUTAS[ruta].titulo;
+  titulo.classList.toggle('largo', RUTAS[ruta].titulo.length > 13);   // completo, en vez de cortado con puntos
   const pestana = RUTAS[ruta].pestanaDe || ruta;
   const volver = $('#volver');
   volver.hidden = !RUTAS[ruta].pestanaDe;
@@ -159,28 +164,36 @@ function irA() {
   const cont = document.createElement('div');
   cont.className = 'pantalla';
   const carga = main.querySelector(':scope > .cargando > press-carga');
-  if (carga) { cont.hidden = true; carga.setAttribute('avance', '0.9'); main.append(cont); } else main.replaceChildren(cont);
+  if (carga) {   // detrás de la animación se arma una sola pantalla: si la dirección cambió mientras tanto, la anterior se quita
+    cont.hidden = true;
+    carga.setAttribute('avance', '0.9');
+    main.querySelector(':scope > .pantalla')?.remove();
+    main.append(cont);
+  } else main.replaceChildren(cont);
+  const esta = visita = { ruta, repintados: 0, dia: fechaLocal() };
+  // Si los datos tardan, se ve que está cargando y no un fondo vacío. La pantalla lo reemplaza al pintarse.
+  if (!carga) setTimeout(() => { if (visita === esta && !cont.firstChild) cont.innerHTML = htmlCarga('Cargando'); }, 250);
   Promise.resolve(RUTAS[ruta].pantalla(cont, ctx)).catch((e) => {
     console.error(e);
-    cont.innerHTML = `<section class="tarjeta vidrio"><h2>Algo falló</h2><p class="suave">${esc(e.message)}</p></section>`;
+    cont.innerHTML = `<section class="tarjeta vidrio pila"><h2>Algo falló</h2><p class="suave">${esc(mensajeError(e))}</p><button class="boton primario bloque">Reintentar</button></section>`;
+    cont.querySelector('button').addEventListener('click', irA);
   }).then(async () => {
     if (!carga) return;
     await carga.terminar();
-    if (!cont.isConnected) return;   // ya se cambió de pantalla
+    if (visita !== esta) return;   // se cambió de pantalla mientras terminaba la animación: la otra ocupa su lugar
     main.replaceChildren(cont);
     cont.hidden = false;
     mostrarBarras();
   });
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
-  visita = { ruta, repintados: 0 };
-  if (!pestanas.hidden) mostrarBoton(ruta !== 'sesion');
+  if (!pestanas.hidden) mostrarBoton(true);
 }
 
 /* ---------- Datos nuevos: la pantalla se pintó con lo guardado y el servidor trajo algo distinto ---------- */
 const REPINTABLES = ['hoy', 'entreno', 'comida', 'progreso', 'musculos', 'agua', 'sueno', 'perfil'];
 const REFRESCABLES = [...REPINTABLES, 'metas', 'objetivos', 'configuracion'];
-let visita = { ruta: '', repintados: 0 }, turno = 0;
+let visita = { ruta: '', repintados: 0, dia: '' }, turno = 0;
 // No se repinta mientras hay algo a medias: una ventana, un campo activo, un detalle abierto o la carga inicial.
 const ocupada = () => document.querySelector('dialog[open], .modal, press-carga') || main.querySelector('details[open]')
   || main.querySelector('#form-social, .cal-dia:not([hidden]), .comentarios:not([hidden])')
@@ -202,6 +215,17 @@ async function repintar() {
   scrollTo(0, y);
   setTimeout(() => { cont.style.minHeight = ''; }, 1500);
 }
+/* La app puede quedarse abierta de un día para otro: al volver (o al pasar la medianoche) la pantalla cambia a hoy, para no registrar en ayer. */
+function revisarDia() {
+  if (!ctx.perfil || document.hidden || !visita.dia || visita.dia === fechaLocal()) return;
+  if (visita.ruta === 'comida' && ctx.params[0] && ctx.params[0] !== visita.dia) return;   // está viendo otro día a propósito
+  if (!REPINTABLES.includes(visita.ruta) || ocupada()) return;   // se revisa otra vez en un minuto
+  if (visita.ruta === 'comida' && ctx.params[0]) { location.hash = '#/comida'; return; }
+  irA();
+}
+document.addEventListener('visibilitychange', revisarDia);
+addEventListener('pageshow', revisarDia);
+setInterval(revisarDia, 60000);
 addEventListener('hashchange', (ev) => { if (ev.newURL && ev.newURL !== ev.oldURL) { recorrido++; anterior = new URL(ev.oldURL).hash; } irA(); });
 
 /* ---------- Indicador de sincronización ---------- */
@@ -216,18 +240,37 @@ $('#estado-sync').addEventListener('click', () => {
   if (b.dataset.estado === 'error') { toast(b.title, 'error', 6000); limpiarErrorSync(); }
 });
 
-/* ---------- Claims con respaldo sin conexión ---------- */
-async function obtenerClaims(usuario, forzar) {
-  const clave = 'macros-claims-' + usuario.uid;
-  try {
-    const c = await leerClaims(forzar);
-    localStorage.setItem(clave, JSON.stringify({ miembro: c.miembro === true, admin: c.admin === true }));
-    return c;
-  } catch (e) {
-    const guardados = localStorage.getItem(clave);
-    if (guardados) return JSON.parse(guardados);   // sin red: últimos claims conocidos
-    throw e;
-  }
+/* ---------- Permisos de la cuenta (miembro, admin) ---------- */
+// Se abre con los últimos conocidos y se comprueban enseguida: quien decide qué se puede leer es siempre el servidor.
+const claveClaims = (uid) => 'macros-claims-' + uid;
+async function obtenerClaims(usuario) {
+  const c = await leerClaims(), r = { miembro: c.miembro === true, admin: c.admin === true };
+  localStorage.setItem(claveClaims(usuario.uid), JSON.stringify(r));
+  return r;
+}
+const claimsGuardados = (uid) => { try { const c = JSON.parse(localStorage.getItem(claveClaims(uid))); return c?.miembro ? c : null; } catch { return null; } };
+
+/** Con la app ya a la vista: ¿la cuenta y sus permisos siguen igual? */
+async function revisarCuenta(usuario) {
+  await comprobarCuenta();
+  const c = await obtenerClaims(usuario).catch(() => null);
+  if (!c || ctx.usuario !== usuario) return;
+  if (!c.miembro) { alEntrar(usuario); return; }
+  ctx.claims = c;
+}
+/** Hay un entrenamiento empezado en otro teléfono: se abre, sin interrumpir lo que se esté escribiendo. */
+function retomar(usuario) {
+  if (ctx.usuario !== usuario || !activa.sesion) return;
+  if (ocupada()) { setTimeout(retomar, 1000, usuario); return; }
+  location.hash = '#/sesion';
+}
+/** Llegó el perfil del servidor: se actualiza el mismo objeto que ya usan las pantallas y, si cambió algo, se vuelve a pintar. */
+function ponerPerfil(nuevo) {
+  const texto = (p) => JSON.stringify(Object.entries(p).filter(([k]) => k !== 'modificado').sort(([a], [b]) => (a < b ? -1 : 1)));
+  if (!nuevo || !ctx.perfil || texto(nuevo) === texto(ctx.perfil)) return;
+  for (const k of Object.keys(ctx.perfil)) if (!(k in nuevo)) delete ctx.perfil[k];
+  Object.assign(ctx.perfil, nuevo);
+  dispatchEvent(new CustomEvent('macros-datos-nuevos'));
 }
 
 /* ---------- Flujo principal ---------- */
@@ -238,29 +281,35 @@ async function alEntrar(usuario) {
   modoSinBarra();
   cargando(main, 'Preparando tu día', 0.4);
   try {
-    ctx.claims = await obtenerClaims(usuario, false);
+    const conocidos = claimsGuardados(usuario.uid);
+    ctx.claims = conocidos || await obtenerClaims(usuario);
     if (!ctx.claims.miembro) {
       pantallaInvitacion(main, usuario, (c) => { ctx.claims = c; alEntrar(usuario); });
       return;
     }
     cargando(main, 'Preparando tu día', 0.6);
     vigilarPendientesAlAbrir();
-    ctx.perfil = await leerPerfil(usuario.uid);
+    const { perfil, fresco } = await abrirPerfil(usuario.uid);
+    if (ctx.usuario !== usuario) return;
+    ctx.perfil = perfil;
     if (!ctx.perfil) {
       pantallaAsistente(main, usuario.uid, (datos) => { ctx.perfil = datos; usarPerfil(ctx.perfil); modoApp(); });
       return;
     }
     usarPerfil(ctx.perfil);
     cargando(main, 'Preparando tu día', 0.8);
-    await cargarActiva(usuario.uid).catch((e) => console.warn('Sin sesión activa recuperable', e));
-    // Reportes de periodos cerrados: en segundo plano, sin bloquear la apertura.
-    generarReportes(usuario.uid, ctx.perfil).catch((e) => console.warn('Reportes no generados:', e));
+    await cargarActiva(usuario.uid, () => retomar(usuario)).catch((e) => console.warn('Sin sesión activa recuperable', e));
+    // En segundo plano, con el perfil del servidor (o, sin red, con el guardado): ponerlo al día, generar los reportes de periodos cerrados
+    // y comprobar la cuenta. Lo que calcula algo con el perfil y lo guarda espera a `ctx.alDia`.
+    ctx.alDia = Promise.resolve(fresco).catch(() => null).then((p) => { if (ctx.usuario === usuario) ponerPerfil(p); });
+    ctx.alDia.then(() => (ctx.usuario === usuario ? generarReportes(usuario.uid, ctx.perfil) : null)).catch((e) => console.warn('Reportes no generados:', e));
+    if (conocidos) ctx.alDia.then(() => setTimeout(() => { if (ctx.usuario === usuario) revisarCuenta(usuario); }, 1500));
     if (activa.sesion && !location.hash.startsWith('#/sesion')) location.hash = '#/sesion';   // reanuda el entrenamiento
     modoApp();
   } catch (e) {
     console.error(e);
     main.innerHTML = `<section class="tarjeta vidrio pila"><h2>No se pudo abrir tu cuenta</h2>
-      <p class="suave">${navigator.onLine ? esc(e.message) : 'Estás sin conexión y este dispositivo aún no tiene tus datos. Conéctate una vez para descargarlos.'}</p>
+      <p class="suave">${navigator.onLine && e.code !== 'unavailable' ? esc(mensajeError(e)) : 'No hay conexión con el servidor y este teléfono aún no tiene tus datos. Revisa tu internet y vuelve a intentarlo.'}</p>
       <button class="boton primario bloque" id="reintentar">Reintentar</button></section>`;
     $('#reintentar').addEventListener('click', () => alEntrar(usuario));
   }
@@ -268,6 +317,8 @@ async function alEntrar(usuario) {
 
 function iniciar() {
   modoSinBarra();
+  // Otra página no puede mostrar Macros dentro de un marco para que toques botones sin saberlo.
+  if (window.top !== window.self) { main.innerHTML = `<section class="tarjeta vidrio pila"><h2>Abre Macros en su propia ventana</h2><a class="boton primario bloque" href="./" target="_blank" rel="noopener">Abrir Macros</a></section>`; return; }
   if (!listo) { pantallaSinConfig(main); return; }
   if (esIOS() && !instalada() && sessionStorage.getItem('macros-seguir-navegador') !== '1') {
     pantallaInstalar(main, () => { sessionStorage.setItem('macros-seguir-navegador', '1'); iniciar(); });
@@ -275,9 +326,10 @@ function iniciar() {
   }
   alCambiarSesion((usuario) => {
     if (usuario) alEntrar(usuario);
-    else { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; olvidarSocial(); cerrarSesionAsistente(); modoSinBarra(); pantallaAcceso(main); }
+    else if (!saliendo) { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; olvidarSocial(); cerrarSesionAsistente(); modoSinBarra(); pantallaAcceso(main); }
   });
 }
 
 registrarSW().catch((e) => console.warn('Service worker no registrado:', e));
+sessionStorage.removeItem('macros-recargas');   // arrancó: js/rescate.js puede volver a contar desde cero
 iniciar();

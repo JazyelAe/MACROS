@@ -37,7 +37,7 @@ export async function leerConsulta(q, clave = null) {
   return s;
 }
 
-const ESPERA_DOC = 1200;
+const ESPERA_DOC = 400;
 /** Un documento para mostrar: el guardado; si no hay copia, espera poco al servidor y avisa si llega después. null = no existe. */
 export async function leerDocumento(ref) {
   const datos = (s) => (s?.exists() ? s.data() : null);

@@ -26,6 +26,16 @@ export function armarRespaldo(perfil, colecciones, ahora = Date.now()) {
   return { formato: FORMATO, version: VERSION_RESPALDO, exportado: new Date(ahora).toISOString(), perfil: aJSON(perfil), colecciones: aJSON(colecciones) };
 }
 
+// Un respaldo es un archivo que pudo escribir cualquiera. Solo los textos libres llevan signos como < o " (la app siempre los muestra como
+// texto); en los demás, como una hora o un tipo de serie, no son de Macros y se descartan.
+const LIBRES = /^(nombre|rutinaNombre|notas|nota|marca|criterio|porcionNombre|cardio)$/, CLAVE = /^[\w.:-]{1,120}$/;
+function limpiar(v, libre = false) {
+  if (typeof v === 'string') return libre || !/[<>"'`&]/.test(v) ? v : undefined;
+  if (Array.isArray(v)) return v.map((x) => limpiar(x, libre) ?? null);
+  if (v === null || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.entries(v).filter(([k]) => CLAVE.test(k)).map(([k, x]) => [k, limpiar(x, libre || LIBRES.test(k))]).filter(([, x]) => x !== undefined));
+}
+
 /** Valida el archivo; lanza un error legible si no es un respaldo de Macros. */
 export function leerRespaldo(texto) {
   let r;
@@ -33,7 +43,7 @@ export function leerRespaldo(texto) {
   if (r?.formato !== FORMATO) throw new Error('El archivo no es un respaldo de Macros.');
   if (r.version > VERSION_RESPALDO) throw new Error('El respaldo es de una versión más nueva de la app. Actualízala primero.');
   if (typeof r.colecciones !== 'object' || !r.colecciones) throw new Error('El respaldo no trae datos.');
-  return r;
+  return { ...r, perfil: limpiar(r.perfil ?? {}), colecciones: limpiar(r.colecciones) };
 }
 
 const sinServidor = (d) => Object.fromEntries(Object.entries(d || {}).filter(([k]) => !DEL_SERVIDOR.includes(k)));

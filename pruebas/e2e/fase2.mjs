@@ -35,7 +35,7 @@ try {
   await p.fill('#correo', 'entreno@ejemplo.com');
   await p.fill('#clave', 'clave-segura-123');
   await p.locator('form button[type=submit]').click();
-  await p.getByText('Código de invitación').first().waitFor();
+  await p.getByText('Ya me dieron acceso: comprobar').waitFor();
   const { userInfo } = await (await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-macros/accounts:query`, { method: 'POST', headers: owner, body: '{}' })).json();
   const uid = userInfo[0].localId;
   await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-macros/accounts:update`, { method: 'POST', headers: owner, body: JSON.stringify({ localId: uid, customAttributes: '{"miembro":true}' }) });
@@ -130,8 +130,8 @@ try {
   ok('Indicador muestra pendientes sin conexión', /pendiente/.test(estado), estado);
   await contexto.setOffline(false);
   await p.evaluate(() => dispatchEvent(new Event('online')));
-  await p.getByText('Al día').waitFor({ timeout: 20000 });
-  ok('Al reconectar se sincroniza ("Al día")', true);
+  await p.getByText('En línea').waitFor({ timeout: 20000 });
+  ok('Al reconectar se sincroniza ("En línea")', true);
 
   // Back-off: capturar reps y marcar
   await celda(pressR.locator('.serie').nth(3), 'reps').fill('9');
@@ -165,7 +165,7 @@ try {
   await p.getByRole('button', { name: 'Terminar', exact: true }).click();
   await p.locator('dialog.confirma [data-si]').click();
   await p.getByText('¡Entrenamiento guardado!').waitFor({ timeout: 15000 });
-  await p.getByText('Al día').waitFor({ timeout: 20000 });
+  await p.getByText('En línea').waitFor({ timeout: 20000 });
   await foto('14-resumen');
   ok('Al terminar se libera la actividad en curso', await p.evaluate(() => localStorage.getItem('macros-actividad-en-curso') === null));
   const ents = await (await fetch(`${FS}/users/${uid}/entrenos`, { headers: { Authorization: 'Bearer owner' } })).json();

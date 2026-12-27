@@ -22,6 +22,14 @@ export async function leerEstado() {
 }
 export const preguntar = (mensajes, catalogo, contexto) => backend('asistente', { mensajes, catalogo, contexto });
 
+/** Lee una rutina subida: { texto, imagenes: [JPEG] } → lo que entendió la IA. `senal` deja de esperar. */
+export function leerRutinaConIA({ texto, imagenes }, senal) {
+  return Promise.race([backend('rutina', { texto, imagenes }).then((x) => x.r), new Promise((_, no) => {
+    setTimeout(no, 60000, new Error('La IA tardó demasiado.'));
+    senal?.addEventListener('abort', () => no(new Error('Cancelado')));
+  })]);
+}
+
 /* ---------- Guardar ---------- */
 /** Agrega las comidas confirmadas; las que coinciden con una del día se le suman. */
 export function guardarComidas(uid, comidas) {

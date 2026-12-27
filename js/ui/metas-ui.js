@@ -1,12 +1,13 @@
 // Metas: crear/editar, detalle con hitos y estado, fases encadenadas, habilidades y propuestas semanales.
-import { esc, toast, conCarga } from '../util.js';
+import { esc, toast, conCarga, plural } from '../util.js';
 import { confirmar } from './modal.js';
-import { fechaLocal, sumarDias, idSemana, fechaCorta } from '../fechas.js';
+import { fechaLocal, sumarDias, idSemana, fechaCorta, esFecha } from '../fechas.js';
+import { metaKcal, KCAL_MINIMAS } from '../nutricion.js';
 import { listarMetas, guardarMeta, cambiarMeta, borrarMeta } from '../datos-progreso.js';
 import { actualizarPerfil } from '../datos.js';
 import { catalogo } from '../datos-entreno.js';
 import { TIPOS_META, UNIDAD_META, PROGRESIVAS, SEMANALES, esMantener, hitos, estadoMeta, riesgoRitmo, propuestas, avanzarHabilidad, pasoSemanal, tocaRevision } from '../metas.js';
-import { contextoMetas } from './progreso.js';
+import { contextoMetas, renglonMeta } from './progreso.js';
 import { activada } from '../semana.js';
 import { nuevoId } from '../ids.js';
 
@@ -14,12 +15,13 @@ const n2 = (x) => (x === null || x === undefined ? '–' : (Math.round(x * 100) 
 const recargar = () => dispatchEvent(new HashChangeEvent('hashchange'));
 
 export async function pantallaMetas(main, ctx) {
-  const metas = await listarMetas(ctx.usuario.uid);
+  const metas = await listarMetas(ctx.usuario.uid), activas = metas.filter((m) => m.estado === 'activa');
+  const cm = activas.length ? await contextoMetas(ctx, activas, { rapida: true }) : null;
   const grupos = { activa: 'Activas', pendiente: 'Fases siguientes (pendientes)', cumplida: 'Cumplidas', archivada: 'Archivadas' };
   main.innerHTML = Object.entries(grupos).map(([estado, titulo]) => {
     const lista = metas.filter((m) => m.estado === estado);
-    return lista.length ? `<section class="tarjeta vidrio"><h2>${titulo}</h2><ul class="lista">${lista.map((m) => `<li><a class="elegir" href="#/meta/${esc(m.id)}">
-      <span>${esc(m.nombre || TIPOS_META[m.tipo])}</span><span class="suave chico">${esc(TIPOS_META[m.tipo])}</span></a></li>`).join('')}</ul></section>` : '';
+    return lista.length ? `<section class="tarjeta vidrio renglones"><h2 class="cab-renglones">${titulo}</h2>${lista.map((m) => (estado === 'activa' ? renglonMeta(m, cm)
+      : `<a class="renglon" href="#/meta/${esc(m.id)}"><span class="renglon-texto"><b>${esc(m.nombre || TIPOS_META[m.tipo])}</b><small>${esc(TIPOS_META[m.tipo])}</small></span><span class="suave" aria-hidden="true">›</span></a>`)).join('')}</section>` : '';
   }).join('') + '<a class="boton primario bloque" href="#/meta/nueva">+ Nueva meta</a>';
 }
 
@@ -105,9 +107,9 @@ function htmlHabilidad(m) {
   const n = m.niveles || [];
   const actual = n[m.nivel];
   return `${actual ? `<p>Nivel ${m.nivel + 1} de ${n.length}: <b>${esc(actual.nombre)}</b></p>
-    <p class="suave">Criterio: ${esc(actual.criterio)}. Llevas ${m.cuenta || 0} de ${actual.sesiones} sesiones.</p>
+    <p class="suave">Criterio: ${esc(actual.criterio)}. Llevas ${m.cuenta || 0} de ${plural(actual.sesiones, 'sesión', 'sesiones')}.</p>
     <button class="boton primario bloque" id="avance">Cumplí el criterio hoy</button>` : '<p>Completaste todos los niveles.</p>'}
-    <ol class="pasos">${n.map((x, i) => `<li class="${i < m.nivel ? 'suave' : ''}">${i < m.nivel ? '✓ ' : ''}<b>${esc(x.nombre)}</b> — ${esc(x.criterio)} (${x.sesiones} sesiones)</li>`).join('')}</ol>`;
+    <ol class="pasos">${n.map((x, i) => `<li class="${i < m.nivel ? 'suave' : ''}">${i < m.nivel ? '✓ ' : ''}<b>${esc(x.nombre)}</b> — ${esc(x.criterio)} (${plural(x.sesiones, 'sesión', 'sesiones')})</li>`).join('')}</ol>`;
 }
 
 /* ---------- Propuestas: aquí y en Hoy ---------- */
@@ -138,7 +140,8 @@ export function activarPropuestas(cont, ctx, m, props, alTerminar = recargar) {
 export function aplicarKcal(ctx, delta) {
   const mm = ctx.perfil.metasMacro;
   if (!mm) return;
-  const nuevo = mm.kcalModo === 'fija' ? { ...mm, kcalFija: Math.max(1500, mm.kcalFija + delta) } : { ...mm, c: Math.max(0, mm.c + Math.round(delta / 4)) };
+  const antes = metaKcal(mm), piso = Math.min(antes, KCAL_MINIMAS), kcal = Math.max(piso, antes + delta);   // bajar nunca cruza el mínimo seguro
+  const nuevo = mm.kcalModo === 'fija' ? { ...mm, kcalFija: kcal } : { ...mm, c: Math.max(0, mm.c + Math.round((kcal - antes) / 4)) };
   ctx.perfil.metasMacro = nuevo;
   actualizarPerfil(ctx.usuario.uid, { metasMacro: nuevo });
 }
@@ -215,9 +218,9 @@ async function editar(main, ctx, previa, anteriorId = null) {
       if (!prog) return;
       leer();
       const el = form.querySelector('#ritmo'), r = form.querySelector('#riesgo');
-      if (m.inicio !== null && m.objetivo !== null && m.fechaFin > m.fechaIni) {
-        el.textContent = `${hitos(m).length} semanas · ${pasoSemanal(m) > 0 ? '+' : ''}${n2(pasoSemanal(m))} ${UNIDAD_META[m.tipo]} por semana.`;
-        if (esMantener(m)) el.textContent = `${hitos(m).length} semanas manteniendo ${n2(m.objetivo)} ${UNIDAD_META[m.tipo]}.`;
+      if (m.inicio !== null && m.objetivo !== null && esFecha(m.fechaIni) && esFecha(m.fechaFin) && m.fechaFin > m.fechaIni) {
+        el.textContent = `${plural(hitos(m).length, 'semana', 'semanas')} · ${pasoSemanal(m) > 0 ? '+' : ''}${n2(pasoSemanal(m))} ${UNIDAD_META[m.tipo]} por semana.`;
+        if (esMantener(m)) el.textContent = `${plural(hitos(m).length, 'semana', 'semanas')} manteniendo ${n2(m.objetivo)} ${UNIDAD_META[m.tipo]}.`;
         const aviso = riesgoRitmo(m, m.inicio);
         r.hidden = !aviso; r.textContent = aviso || '';
       } else el.textContent = '';
@@ -232,6 +235,7 @@ async function editar(main, ctx, previa, anteriorId = null) {
         if (prog) {
           if (!(typeof m.inicio === 'number' && typeof m.objetivo === 'number')) throw new Error('Escribe el valor de inicio y el objetivo.');
           if (m.inicio === m.objetivo && m.tipo === 'fuerza') throw new Error('El objetivo debe ser distinto del inicio.');   // en peso y grasa, igual = mantener
+          if (!esFecha(m.fechaIni) || !esFecha(m.fechaFin)) throw new Error('Elige las dos fechas.');
           if (!(m.fechaFin > m.fechaIni)) throw new Error('La fecha final debe ser después de la inicial.');
         } else if (sem) {
           if (!(m.objetivo > 0)) throw new Error('Escribe el objetivo semanal.');

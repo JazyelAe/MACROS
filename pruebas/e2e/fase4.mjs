@@ -29,6 +29,7 @@ try {
   await p.locator('#tarjeta-agua').waitFor();
   ok('Sin peso pide registrarlo para calcular la meta de agua', (await p.locator('#tarjeta-agua').innerText()).includes('Registra tu peso'));
   await p.locator('#pesar').click();
+  ok('Registrar peso empieza en el peso, listo para escribir', await p.evaluate(() => document.activeElement?.id) === 'm-kg');
   await modal().locator('#m-kg').fill('70');
   await modal().getByRole('button', { name: 'Guardar' }).click();
   await p.locator('#tarjeta-agua', { hasText: 'de 2,450 ml' }).waitFor();
@@ -55,7 +56,7 @@ try {
   ok('Sin conexión se registra agua', (await totalAgua()) === '3,250 ml');
   await contexto.setOffline(false);
   await p.evaluate(() => dispatchEvent(new Event('online')));
-  await p.getByText('Al día').waitFor({ timeout: 20000 });
+  await p.getByText('En línea').waitFor({ timeout: 20000 });
   const diaHoy = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${hoy}`)).fields } });
   const tomas = Object.values(diaHoy.agua.tomas);
   ok('Firestore: 6 tomas (la deshecha no está) y la meta del día', tomas.length === 6 && tomas.reduce((s, t) => s + t.ml, 0) === 3250 && diaHoy.agua.metaMl === 2450,
@@ -79,7 +80,7 @@ try {
   await p.getByRole('button', { name: 'Me voy a dormir' }).waitFor();
   ok('Cancelar regresa a "Me voy a dormir"', true);
 
-  await p.getByText('Al día').waitFor({ timeout: 20000 });   // que la cancelación no llegue después de lo sembrado
+  await p.getByText('En línea').waitFor({ timeout: 20000 });   // que la cancelación no llegue después de lo sembrado
   // Noche real: el perfil dice que se durmió hace 7 h 30 min (como si la app se hubiera cerrado toda la noche).
   await escribirFS(`users/${uid}?updateMask.fieldPaths=suenoAbierto`, { suenoAbierto: Date.now() - 450 * 60000 });
   await p.reload();
@@ -110,7 +111,7 @@ try {
   await p.locator('tr', { hasText: '8 h' }).first().waitFor();
   ok('Editar una noche (22:30–06:30 = 8 h, calidad 5)', (await p.locator('tr', { hasText: '5/5' }).count()) === 1);
   await foto('43-sueno-historial');
-  await p.getByText('Al día').waitFor({ timeout: 20000 });
+  await p.getByText('En línea').waitFor({ timeout: 20000 });
   const diaAyer = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${d[0]}`)).fields } });
   ok('Firestore: siesta guardada en el día', Object.values(diaAyer.sueno.siestas || {}).length === 1 && diaAyer.sueno.min === 360);
 } catch (e) {

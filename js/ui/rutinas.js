@@ -5,8 +5,10 @@ import { catalogo, rutinas, guardarRutina, borrarRutina, guardarEjercicio, bibli
 import { nuevoId } from '../ids.js';
 import { abrirModal, confirmar } from './modal.js';
 import { miniatura, verEjercicio, EQUIPOS } from './ilustracion.js';
+import { editarDetalle, aplicarDetalle } from './detalle-rutina.js';
+import { textoPlan } from '../plan.js';
 
-const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+export const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], NOMBRE_DIA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
 const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
 
@@ -174,8 +176,8 @@ export async function pantallaRutina(main, ctx) {
     main.innerHTML = `
       <section class="tarjeta vidrio">
         <div class="campo"><label for="nombre">Nombre de la rutina</label><input id="nombre" maxlength="40" value="${esc(r.nombre)}" placeholder="Ej. Pierna A"></div>
-        <label>Días</label>
-        <div class="fila dias">${DIAS.map((d, i) => `<button type="button" class="chip-boton" data-dia="${i + 1}" aria-pressed="${r.dias.includes(i + 1)}">${d}</button>`).join('')}</div>
+        <span class="etiqueta-campo" id="dias-rutina">Días</span>
+        <div class="fila dias" role="group" aria-labelledby="dias-rutina">${DIAS.map((d, i) => `<button type="button" class="chip-boton" data-dia="${i + 1}" aria-label="${NOMBRE_DIA[i]}" aria-pressed="${r.dias.includes(i + 1)}">${d}</button>`).join('')}</div>
       </section>
       <section class="tarjeta vidrio">
         <h2>Ejercicios</h2>
@@ -189,8 +191,9 @@ export async function pantallaRutina(main, ctx) {
             <div class="opciones-rutina">
               <span class="segmentado"><button type="button" data-plantilla="hd" aria-pressed="${it.plantilla === 'hd'}">Heavy duty</button><button type="button" data-plantilla="libre" aria-pressed="${it.plantilla !== 'hd'}">Libre</button></span>
               ${it.plantilla !== 'hd' ? `<label class="chico suave fila" style="gap:6px;margin:0">Series <input type="number" inputmode="numeric" class="mini" data-series min="1" max="10" value="${it.series || 3}"></label>` : ''}
-              <select class="mini ancho" data-superserie aria-label="Superserie"><option value="">Sin superserie</option>${['A', 'B', 'C'].map((l) => `<option value="${l}" ${it.superserie === l ? 'selected' : ''}>Superserie ${l}</option>`).join('')}</select>
+              <select class="mini ancho" data-superserie aria-label="Superserie"><option value="">Sin superserie</option>${['A', 'B', 'C', 'D', 'E'].map((l) => `<option value="${l}" ${it.superserie === l ? 'selected' : ''}>Superserie ${l}</option>`).join('')}</select>
             </div>
+            ${it.plantilla !== 'hd' ? `<button type="button" class="detalle-rutina" data-detalle><span>${it.plan?.length || it.descanso || it.nota ? `${esc(textoPlan(it, e?.unidad))}${it.nota ? `<small>${esc(it.nota)}</small>` : ''}` : 'Agregar repeticiones, peso o descanso'}</span><span aria-hidden="true">›</span></button>` : ''}
           </li>`;
         }).join('') || '<li class="suave">Agrega ejercicios.</li>'}</ul>
         <button class="boton bloque" id="agregar" style="margin-top:10px">+ Agregar ejercicios</button>
@@ -213,6 +216,7 @@ export async function pantallaRutina(main, ctx) {
       const i = Number(li.dataset.i);
       const t = ev.target.closest('button');
       if (t?.hasAttribute('data-ver')) { verEjercicio(cat[r.ejercicios[i].ejercicioId]); return; }
+      if (t?.hasAttribute('data-detalle')) { editarDetalle(r.ejercicios[i], cat[r.ejercicios[i].ejercicioId] || { nombre: 'Ejercicio' }, (c) => { aplicarDetalle(r.ejercicios[i], c); pintar(); }); return; }
       if (t?.dataset.plantilla) r.ejercicios[i].plantilla = t.dataset.plantilla;
       else if (t?.dataset.mover) {
         const j = i + Number(t.dataset.mover);
@@ -225,7 +229,7 @@ export async function pantallaRutina(main, ctx) {
     main.querySelector('#items').addEventListener('change', (ev) => {
       const li = ev.target.closest('[data-i]'); if (!li) return;
       const it = r.ejercicios[Number(li.dataset.i)];
-      if (ev.target.matches('[data-series]')) it.series = Math.min(10, Math.max(1, Number(ev.target.value) || 3));
+      if (ev.target.matches('[data-series]')) { it.series = Math.min(10, Math.max(1, Number(ev.target.value) || 3)); if (it.plan) pintar(); }
       if (ev.target.matches('[data-superserie]')) { if (ev.target.value) it.superserie = ev.target.value; else delete it.superserie; }
     });
     main.querySelector('#agregar').addEventListener('click', () => elegirEjercicio(ctx, async (ids) => {
@@ -237,6 +241,7 @@ export async function pantallaRutina(main, ctx) {
       r.nombre = r.nombre.trim();
       if (!r.nombre) throw new Error('Ponle nombre a la rutina.');
       if (!r.ejercicios.length) throw new Error('Agrega al menos un ejercicio.');
+      if (r.ejercicios.length > 30) throw new Error('Una rutina lleva hasta 30 ejercicios. Divídela en dos.');
       // Los ejercicios de la biblioteca usados en la rutina se guardan como documento propio (para su memoria y récords).
       for (const it of r.ejercicios) if (cat[it.ejercicioId]?.esBase && !cat[it.ejercicioId].modificado) guardarEjercicio(ctx.usuario.uid, it.ejercicioId, cat[it.ejercicioId]);
       guardarRutina(ctx.usuario.uid, existente?.id || nuevoId(), r);

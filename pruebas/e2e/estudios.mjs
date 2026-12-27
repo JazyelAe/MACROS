@@ -9,7 +9,9 @@ const { navegador, contexto, p, errores } = await abrirNavegador();
 const foto = (n) => capturar(p, capturas, n);
 const modal = () => p.locator('dialog[open]');
 const externas = new Set();
-contexto.on('request', (r) => { const u = new URL(r.url()); if (/^http/.test(u.protocol) && !['localhost', '127.0.0.1'].includes(u.hostname)) externas.add(u.hostname); });
+// Firestore comprueba si hay internet pidiendo una imagen fija de Google, solo con un número al azar: esa no cuenta, cualquier otra sí.
+const deFirestore = (r, u) => r.method() === 'GET' && u.origin + u.pathname === 'https://www.google.com/images/cleardot.gif' && [...u.searchParams.keys()].every((k) => k === 'zx');
+contexto.on('request', (r) => { const u = new URL(r.url()); if (/^http/.test(u.protocol) && !['localhost', '127.0.0.1'].includes(u.hostname) && !deFirestore(r, u)) externas.add(u.href.slice(0, 120)); });
 
 const html = (fecha, kg, grasa, musculo) => `<html><body style="font:20px Arial;padding:30px;background:#fff;color:#111"><h2>Análisis de composición corporal</h2>
   <p>Paciente: Persona de Ejemplo</p><p>Fecha del estudio: ${fecha}</p><table border="1" cellpadding="10" style="border-collapse:collapse">

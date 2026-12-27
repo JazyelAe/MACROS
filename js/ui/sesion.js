@@ -8,6 +8,7 @@ import {
   NOMBRE_TIPO, LETRA_TIPO, AYUDA_TIPO, TIPOS, anteriorDe, ajustes
 } from '../entreno.js';
 import { sugerencia } from '../fuerza.js';
+import { serieDelPlan, textoReps, textoPlan } from '../plan.js';
 import { quitarCampo } from '../datos-entreno.js';
 import { mantenerPantalla } from '../pwa.js';
 import { desbloquearAudio, pitido } from '../sonido.js';
@@ -75,7 +76,8 @@ function tarjetaEjercicio(eid, ej, ctx) {
   const sug = ej.plantilla === 'hd' ? sugerencia(cat.historialTope?.filter((h) => h.unidad === ej.unidad), cat.rango || ajustes(ctx.perfil).rango, ej.incremento) : null;
   const topePendiente = Object.values(ej.series).some((x) => x.tipo === 'fallo' && !x.hecha);
   const marcas = marcasDeSeries(ej);
-  const ants = anteriores(ej);
+  const ants = anteriores(ej), filas = ordenados(ej.series);
+  const indicado = ej.plan || ej.descanso ? textoPlan({ ...ej, series: ej.seriesPlan }, ej.unidad) : '';
   return `
     <section class="tarjeta ejercicio" data-eid="${eid}">
       <div class="cab-ej">
@@ -84,18 +86,19 @@ function tarjetaEjercicio(eid, ej, ctx) {
           ${ej.superserie || ej.plantilla === 'hd' ? `<span class="suave chico">${ej.superserie ? `<span class="superserie">Superserie ${esc(ej.superserie)}</span> ` : ''}${ej.plantilla === 'hd' ? `Heavy duty${ej.segundo ? ', 2.º del músculo' : ''}` : ''}</span>` : ''}</span></button>
         <button class="boton-icono" data-accion="menu" aria-label="Opciones de ${esc(ej.nombre)}">⋯</button>
       </div>
+      ${indicado || ej.indicacion ? `<p class="indicado">${indicado ? `<b>${esc(indicado)}</b>` : ''}${ej.indicacion ? `<span>${esc(ej.indicacion)}</span>` : ''}</p>` : ''}
       <input class="nota-ej" data-nota maxlength="300" value="${esc(ej.notas || '')}" placeholder="Agregar nota…" aria-label="Nota de ${esc(ej.nombre)}" autocomplete="off">
       ${sug && sug.accion !== 'mantener' && topePendiente ? `<button class="sugerencia" data-accion="sugerencia" data-valor="${sug.valor}"><span>${esc(sug.motivo)} ${esc(ej.unidad)}</span><b>Aplicar</b></button>` : ''}
       ${sug && sug.accion === 'mantener' ? `<p class="suave chico" style="margin:8px 0 0">${esc(sug.motivo)}</p>` : ''}
       <div class="tabla-series">
-        <div class="serie-cab" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${esc(ej.unidad)}</span><span>Reps</span><span>✓</span></div>
-        ${ordenados(ej.series).map(([sid, x]) => filaSerie(eid, sid, x, marcas[sid], ants[sid], ej.unidad)).join('')}
+        <div class="serie-cab" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>${esc(ej.unidad)}</span><span>${{ s: 'Seg', min: 'Min' }[ej.tiempo] || 'Reps'}</span><span>✓</span></div>
+        ${filas.map(([sid, x], i) => filaSerie(eid, sid, x, marcas[sid], ants[sid], ej.unidad, textoReps(serieDelPlan(ej, i)))).join('')}
       </div>
       <button class="boton bloque agregar-serie" data-accion="agregar-serie">+ Agregar serie</button>
     </section>`;
 }
 
-function filaSerie(eid, sid, x, marca, ant, unidad) {
+function filaSerie(eid, sid, x, marca, ant, unidad, meta = '') {
   const n = `serie ${marca}`;
   const antTexto = ant ? `${ant.valor ?? 0}${ant.unidad !== unidad ? ' ' + ant.unidad : ''} × ${ant.reps}` : '–';
   const copiable = ant && ant.unidad === unidad;
@@ -104,7 +107,7 @@ function filaSerie(eid, sid, x, marca, ant, unidad) {
       <button class="marca-serie tipo-${x.tipo}" data-accion="opciones-serie" aria-label="${NOMBRE_TIPO[x.tipo]}, ${n}. Cambiar tipo, RIR o quitar">${marca}</button>
       <button class="anterior" data-accion="copiar" ${copiable ? `aria-label="Copiar lo anterior: ${esc(antTexto)}"` : 'disabled'}>${esc(antTexto)}</button>
       <input class="celda" data-campo="valor" type="number" inputmode="decimal" step="any" min="0" placeholder="${copiable ? ant.valor ?? 0 : '–'}" aria-label="Peso en ${esc(unidad)}, ${n}" autocomplete="off">
-      <span class="celda-reps"><input class="celda" data-campo="reps" type="number" inputmode="numeric" step="1" min="0" placeholder="${ant?.reps ?? '–'}" aria-label="Repeticiones, ${n}" autocomplete="off"><small class="rir" hidden></small></span>
+      <span class="celda-reps"><input class="celda" data-campo="reps" type="number" inputmode="numeric" step="1" min="0" placeholder="${esc(ant?.reps ?? (meta || '–'))}" aria-label="Repeticiones, ${n}${meta ? `. Indicado: ${esc(meta)}` : ''}" autocomplete="off"><small class="rir" hidden></small></span>
       <button class="check" data-accion="check" aria-label="Marcar ${n}" aria-pressed="false">✓</button>
     </div>`;
 }
@@ -311,6 +314,7 @@ function conectar(main, ctx) {
     cambiar(uid, { notas: s.notas });
   });
   main.querySelector('#agregar-ej').addEventListener('click', () => elegirEjercicio(ctx, async (ids) => {
+    if (Object.keys(s.ejercicios).length + ids.length > 30) { toast('Un entrenamiento lleva hasta 30 ejercicios.', 'error'); return; }
     await asegurarCatalogo(uid, ctx.perfil, true);
     const rutas = {};
     for (const id of ids) {

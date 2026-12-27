@@ -176,7 +176,7 @@ try {
   ok('Indicador con pendientes', /pendiente/.test(await p.locator('#estado-sync .texto').innerText()));
   await contexto.setOffline(false);
   await p.evaluate(() => dispatchEvent(new Event('online')));
-  await p.getByText('Al día').waitFor({ timeout: 20000 });
+  await p.getByText('En línea').waitFor({ timeout: 20000 });
   const diaHoy = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${hoy}`)).fields } });
   const items = Object.values(diaHoy.comidas).flatMap((c) => Object.values(c.items));
   ok('Al reconectar, Firestore tiene los 5 alimentos de hoy', items.length === 5, `${items.length}`);

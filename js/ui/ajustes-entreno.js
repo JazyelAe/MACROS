@@ -25,19 +25,19 @@ export function pantallaAjustes(main, ctx) {
         ${filasAprox(aj.plantillaHD.segunda.aprox, 'segunda')}
         <button type="button" class="boton chico" data-agregar="segunda">+ Aproximación</button>
         <h3>Series al fallo</h3>
-        <p class="suave chico">Serie tope al 100 % al fallo y luego una back-off al fallo con este cambio de peso:</p>
-        <div class="fila" style="gap:6px"><input id="backoff" type="number" inputmode="numeric" value="${aj.plantillaHD.backoffPct}" style="max-width:110px"><span>%</span></div>
+        <p class="suave chico">Serie tope al 100 % al fallo y luego una back-off al fallo, bajando el peso:</p>
+        <div class="fila" style="gap:6px"><input id="backoff" type="number" inputmode="numeric" value="${Math.abs(aj.plantillaHD.backoffPct)}" style="max-width:110px" aria-label="Cuánto baja el peso en la back-off, en porcentaje"><span>% menos</span></div>
         <h3>Rango de repeticiones (doble progresión)</h3>
-        <div class="fila" style="gap:6px"><input id="rmin" type="number" inputmode="numeric" value="${aj.rango[0]}"><span>a</span><input id="rmax" type="number" inputmode="numeric" value="${aj.rango[1]}"></div>
+        <div class="fila" style="gap:6px"><input id="rmin" type="number" inputmode="numeric" value="${aj.rango[0]}" aria-label="Repeticiones mínimas"><span>a</span><input id="rmax" type="number" inputmode="numeric" value="${aj.rango[1]}" aria-label="Repeticiones máximas"></div>
       </section>
       <section class="tarjeta vidrio">
         <h2>Descanso por tipo de serie (segundos)</h2>
-        <ul class="lista">${TIPOS.map((t) => `<li><span>${NOMBRE_TIPO[t]}</span><input class="mini" type="number" inputmode="numeric" data-descanso="${t}" value="${aj.descansoPorTipo[t] ?? 0}"></li>`).join('')}</ul>
+        <ul class="lista">${TIPOS.map((t) => `<li><span>${NOMBRE_TIPO[t]}</span><input class="mini" type="number" inputmode="numeric" data-descanso="${t}" aria-label="Descanso, ${NOMBRE_TIPO[t]}, en segundos" value="${aj.descansoPorTipo[t] ?? 0}"></li>`).join('')}</ul>
       </section>
       <section class="tarjeta vidrio">
         <h2>Redondeo por equipo</h2>
         <p class="suave chico">En la unidad de cada equipo (Configuración). Cada ejercicio puede tener el suyo.</p>
-        <ul class="lista">${Object.entries(EQUIPOS).map(([k, n]) => `<li><span>${n} (${esc(ctx.perfil.unidades?.[k] || 'kg')})</span><input class="mini" type="number" inputmode="decimal" step="any" data-inc="${k}" value="${aj.incrementos[k]}"></li>`).join('')}</ul>
+        <ul class="lista">${Object.entries(EQUIPOS).map(([k, n]) => `<li><span>${n} (${esc(ctx.perfil.unidades?.[k] || 'kg')})</span><input class="mini" type="number" inputmode="decimal" step="any" data-inc="${k}" aria-label="Redondeo, ${n}" value="${aj.incrementos[k]}"></li>`).join('')}</ul>
       </section>
       <section class="tarjeta vidrio">
         <h2>Barra y discos</h2>
@@ -71,17 +71,18 @@ export function pantallaAjustes(main, ctx) {
       conCarga(main.querySelector('button[type=submit]'), async () => {
         leerAprox();
         const num = (sel) => Number(main.querySelector(sel).value);
-        const lista = (sel) => main.querySelector(sel).value.split(',').map((x) => Number(x.trim())).filter((x) => x > 0);
+        const lista = (sel) => main.querySelector(sel).value.split(',').map((x) => Number(x.trim())).filter((x) => x > 0).slice(0, 15);
         for (const a of [...aj.plantillaHD.principal.aprox, ...aj.plantillaHD.segunda.aprox]) {
           if (!(a.pct > 0 && a.pct < 100 && a.reps >= 1 && a.reps <= 30)) throw new Error('Cada aproximación: % entre 1 y 99 y reps entre 1 y 30.');
         }
-        aj.plantillaHD.backoffPct = num('#backoff');
-        if (!(aj.plantillaHD.backoffPct > -60 && aj.plantillaHD.backoffPct < 0)) throw new Error('La back-off debe ser un % negativo (ej. −15).');
+        aj.plantillaHD.backoffPct = -Math.abs(num('#backoff'));
+        if (!(aj.plantillaHD.backoffPct > -60 && aj.plantillaHD.backoffPct < 0)) throw new Error('En la back-off el peso baja entre 1 y 59 %.');
         aj.rango = [num('#rmin'), num('#rmax')];
         if (!(aj.rango[0] >= 1 && aj.rango[1] >= aj.rango[0] && aj.rango[1] <= 50)) throw new Error('Revisa el rango de repeticiones.');
         main.querySelectorAll('[data-descanso]').forEach((i) => { aj.descansoPorTipo[i.dataset.descanso] = Math.max(0, Math.min(900, Number(i.value) || 0)); });
         main.querySelectorAll('[data-inc]').forEach((i) => { const v = Number(i.value); if (v > 0) aj.incrementos[i.dataset.inc] = v; });
         aj.barraKg = num('#barra');
+        if (!(aj.barraKg >= 0 && aj.barraKg <= 50)) throw new Error('La barra pesa entre 0 y 50 kg.');
         aj.discosKg = lista('#dkg');
         aj.discosLb = lista('#dlb');
         actualizarPerfil(ctx.usuario.uid, { entreno: aj });

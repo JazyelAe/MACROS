@@ -163,7 +163,7 @@ function formulario(main, ctx, s, alGuardar) {
 }
 function crear(main, ctx) {
   main.innerHTML = `<div class="fila entre cab-perfil"><h2>${esc(ctx.perfil.nombre)}</h2>${engrane}</div>`;
-  formulario(main, ctx, null, () => { toast('Tu perfil está listo'); main.innerHTML = ''; pantallaPerfil(main, ctx); });
+  formulario(main, ctx, null, () => { toast('Tu perfil está listo'); main.innerHTML = ''; scrollTo(0, 0); pantallaPerfil(main, ctx); });
 }
 /** Las demás pantallas sociales necesitan que ya tengas perfil. */
 async function conPerfil(main, ctx) {

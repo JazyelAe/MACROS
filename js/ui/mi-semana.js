@@ -4,7 +4,7 @@ import { htmlCarga } from './carga.js';
 import { contextoMetas } from './progreso.js';
 import { aplicarKcal, empezarSiguiente } from './metas-ui.js';
 import { adaptativoSemanal } from './hoy.js';
-import { fechaLocal, horaLocal, idSemana, rangoSemana, sumarDias, fechaCorta } from '../fechas.js';
+import { fechaLocal, horaLocal, idSemana, rangoSemana, sumarDias, rangoTexto } from '../fechas.js';
 import { leerDias } from '../datos-dias.js';
 import { rutinas, entrenosEntre, catalogo } from '../datos-entreno.js';
 import { listarMetas, cambiarMeta } from '../datos-progreso.js';
@@ -99,7 +99,6 @@ export async function pintarSemana(cont, ctx, { alCambiar }) {
   };
   await pintar();
 }
-const rangoTexto = (a, b) => { const f = (x) => [Number(x.slice(8)), fechaCorta(x).split(' ').pop()], [d1, m1] = f(a), [d2, m2] = f(b); return m1 === m2 ? `${d1} al ${d2} ${m2}` : `${d1} ${m1} al ${d2} ${m2}`; };
 
 /* ---------- Decisiones ---------- */
 const nombreMeta = (m) => m.nombre || TIPOS_META[m.tipo];

@@ -7,6 +7,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 - Arquitectura: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)
 - Plan por fases: [docs/PLAN.md](docs/PLAN.md)
 - Estudio de experiencia de usuario: [docs/ESTUDIO-UX.md](docs/ESTUDIO-UX.md)
+- Seguridad: [docs/SEGURIDAD.md](docs/SEGURIDAD.md)
 
 ## Estado
 | Fase | Contenido | Estado |
@@ -19,12 +20,17 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 6 | Reportes semanales/mensuales/anuales con comparación y gráfica, PDF, respaldo JSON/CSV y restauración | ✅ |
 | 7 | Pulido, documentación y pruebas de extremo a extremo de todas las fases | ✅ |
 | 8 | Asistente con IA, plan por etapas, *Mi semana* y avisos al teléfono (se activan en el servidor, paso 6) | ✅ |
+| 9 | Subir una rutina en PDF, Word o foto; revisión de seguridad, velocidad y experiencia de uso | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
 ## Uso: entrenamiento
 1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
-2. **Entreno → + Nueva rutina**: nombre, días de la semana y ejercicios (254 con dibujos animados, filtros y selección múltiple; escribe *Smith* para ver los de esa máquina). Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Elige una superserie A, B o C para encadenarlos.
+2. **Entreno → + Nueva rutina**: nombre, días de la semana y ejercicios (254 con dibujos animados, filtros y selección múltiple; escribe *Smith* para ver los de esa máquina). Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Elige una superserie (A a E) para encadenarlos.
+   - **¿Ya la tienes en un archivo?** *Entreno → Subir*: un PDF, un Word (.docx), un texto o hasta 3 fotos. La app arma las rutinas con su nombre, días, ejercicios, series, repeticiones, peso, RIR, descansos, superseries y notas, y te las enseña para corregir antes de guardar. Lo que no quedó claro sale marcado. Un ejercicio que no está en la biblioteca se crea con su músculo y equipo.
+   - **Se lee en tu teléfono.** Con *Leer con IA* encendido (se puede apagar), las fotos y lo que no se entendió se mandan a Groq; un archivo que se leyó bien no se manda. Son 8 lecturas con IA al día.
+   - **Ordenarlas**: en *Mis rutinas*, abre una y usa *Mover* ↑ ↓.
+   - Lo que indique la rutina aparece en cada ejercicio al entrenar y su descanso es el que corre. Para cambiarlo: *Editar rutina* y toca el renglón de series y repeticiones.
 3. **Hoy → Empezar entrenamiento**: cada ejercicio es una tabla. Toca el peso o las reps y escribe; toca *Anterior* para copiar la vez pasada; **✓** marca la serie y arranca el descanso. Toca el número de la serie para cambiar su tipo (A aproximación, F fallo, D drop, B back-off), anotar el RIR o quitarla. **⋯** mueve, reemplaza o quita el ejercicio. Al cambiar el peso de la serie al fallo se recalculan las demás.
 4. Si cierras la app a media sesión, al abrirla vuelve a la sesión. Funciona sin conexión y se sincroniza después.
 5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio. La próxima vez verás "Antes" y una sugerencia de doble progresión.
@@ -42,7 +48,7 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 
 ## Uso: agua, sueño, peso y metas
 - **Agua** (Hoy): un toque por vaso; *Deshacer* durante 5 s. La meta es ml por kg de tu último peso + extra los días con entrenamiento (o una meta fija). Historial y racha en *Historial*.
-- **Sueño** (Hoy): *Me voy a dormir* y al levantarte *Desperté* (aunque la app se haya cerrado). La noche cuenta para el día en que despiertas. En *Historial* agregas o corriges noches y siestas, y ves deuda de 14 días y regularidad. Los días sin registro no cuentan como 0.
+- **Sueño** (Hoy): *Dormir* y al levantarte *Desperté* (aunque la app se haya cerrado). La noche cuenta para el día en que despiertas. En *Historial* agregas o corriges noches y siestas, y ves deuda de 14 días y regularidad. Los días sin registro no cuentan como 0.
 - **Peso** (Hoy o Progreso): opcionalmente % de grasa de tu báscula. Se usa la tendencia, no el pesaje suelto.
 - **Metas** (Progreso → Metas): elige tipo, inicio, objetivo y fechas; la app calcula hitos semanales y avisa si el ritmo es arriesgado. *+ Fase siguiente* encadena otra meta que empieza cuando termina la actual. Las habilidades usan plantillas editables por niveles. Cada semana Hoy te muestra la revisión de las metas atrasadas o adelantadas con opciones (mover fecha, replanear, ±100 kcal) o *Ninguna*.
 
@@ -65,7 +71,9 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
 
 ## Uso: asistente
-- **Abrirlo**: botón redondo con la pesa, abajo a la derecha. Se esconde al bajar y vuelve al subir. No sale durante un entrenamiento.
+- **Abrirlo**: botón redondo con la pesa, abajo a la izquierda, también durante el entrenamiento.
+- **Esconderlo**: deslízalo a la izquierda y queda una pestañita delgada en el borde (verde si hay algo nuevo). Jálala a la derecha, o tócala, para sacarlo. Al bajar por la pantalla se recoge solo y al subir vuelve. También se cambia en *Perfil → Configuración → Apariencia y letra*.
+- **Entrenando**: pregúntale si subes el peso, cuánto descansar o con qué cambiar un ejercicio. Contesta con tus series de hoy, lo que pide tu rutina y lo de la vez pasada.
 - **Comida**: escribe lo que comiste como te salga, una comida o el día completo ("desayuné 3 huevos con 2 tortillas, a las 3 comí…"). Sale una tabla con cada alimento y **nada se guarda hasta que toques *Agregar***. Toca un renglón para cambiar gramos o alimento, y la hora para moverla; *Corregir* lo hace por escrito. Después de guardar puedes *Deshacer*.
 - **De dónde salen los macros**: la IA solo identifica el alimento y la cantidad; los números son de la tabla de la app. *supuesto* = no lo dijiste y se asumió. *estimado* = no está en la tabla y el valor es aproximado.
 - **Hora**: si no la dices, usa la de ahora o la de costumbre en esa comida, marcada *aprox.*
@@ -73,8 +81,8 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Plan por etapas**: "quiero bajar grasa y luego subir músculo" arma etapas con fecha. Al terminar una, *Mi semana* propone la siguiente con sus calorías.
 - **Mi semana**: números, logros, qué mejorar y lo que toca decidir. El número verde avisa que hay algo nuevo. No usa IA: son reglas de la app, y funciona aunque el chat no esté activado.
 - **Avisos**: un resumen los domingos entre 7 y 8 p. m., aunque la app esté cerrada. Se activan en *Mi semana*. Nunca muestran tu peso ni tu grasa. En el iPhone requieren iOS 16.4 o posterior y la app instalada.
-- **Límites**: 15 mensajes al día por persona. Solo habla de comida, entrenamiento, cuerpo, sueño y metas. No es consejo médico.
-- **Qué sale del teléfono**: tu mensaje, la lista de alimentos (con los tuyos) y un resumen (tu día, tus metas, último peso, sueño y semana), sin tu nombre ni tu correo, van a Groq para responder. Lo que escribas en el mensaje va tal cual.
+- **Límites**: 15 mensajes al día por persona (las lecturas de rutinas se cuentan aparte). Solo habla de comida, entrenamiento, cuerpo, sueño y metas. No es consejo médico.
+- **Qué sale del teléfono**: tu mensaje, la lista de alimentos (con los tuyos) y un resumen (tu día, tus metas, último peso, sueño y semana; si estás entrenando, también esas series), sin tu nombre ni tu correo, van a Groq para responder. Lo que escribas en el mensaje va tal cual.
 
 ## Uso: reportes
 Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana (lunes a domingo), un mes o un año; si corriges un día pasado, ese periodo se recalcula. Cada reporte compara contra el periodo anterior y trae una gráfica de los últimos 8. **Exportar PDF** abre la hoja de impresión de iOS: pellizca la vista previa hacia afuera y comparte/guarda el PDF.
@@ -91,6 +99,7 @@ Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana
 - Lo que protege tus datos son las **reglas de Firestore** (`firestore.rules`): solo tú, con sesión iniciada y con invitación aceptada, puedes leer o escribir `users/<tu uid>`. Las reglas también validan cada campo.
 - **Secretos de verdad**: la clave JSON de la cuenta de servicio y la clave de Groq. Viven **solo** en Propiedades del script de Apps Script. Nunca las subas al repo (`.gitignore` ya bloquea los nombres típicos).
 - Sin Cloud Functions no se puede impedir que alguien cree una cuenta de Firebase Auth, pero sin invitación no puede leer ni guardar nada.
+- Qué se revisó, qué se corrigió y qué queda en tus manos: [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
 
 ---
 
@@ -195,15 +204,22 @@ node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidr
 node pruebas/e2e/musculos.mjs docs/capturas # músculos de la semana, racha y récords del perfil
 node pruebas/e2e/social.mjs docs/capturas   # dos personas: QR con cámara simulada, feed, comparar y borrado
 node pruebas/e2e/asistente.mjs docs/capturas # chat con servidor simulado, confirmaciones, plan y Mi semana
+node pruebas/e2e/estudios.mjs docs/capturas  # estudios en PDF, Word y foto
+node pruebas/e2e/rutinas.mjs docs/capturas   # subir rutina: archivos reales y servidor de IA simulado
+node pruebas/e2e/bordes.mjs docs/capturas    # casos límite: cambio de día, pantalla de 320 px, letra grande
 node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el teléfono y se actualiza sola
+node pruebas/e2e/arranque.mjs                 # abre rápido con mala señal; dos teléfonos y permisos retirados
+node pruebas/e2e/seguridad.mjs                # intentos de ataque: enlaces, datos de amigos y respaldos preparados
 node pruebas/e2e/actualizacion.mjs
 ```
+- `npm run servir` levanta la app con la misma política de seguridad que en producción; con `node tools/servir.mjs 3000 --como-pages` responde como GitHub Pages (comprimido y con caché), para medir velocidad.
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`. También genera `js/vendor/avisos.js` (Cloud Messaging), que se carga solo al activar los avisos.
 - Los íconos se generan con `npm run iconos` desde el dibujo de `js/ui/pesa.js`.
 - `js/vendor/zxing.js` es el lector de códigos de barras y QR (y el generador de QR) ZXing (Apache-2.0), se carga solo al usarlo: `npm run vendor:zxing`.
 - `js/vendor/lector/` son copias sin cambios de PDF.js y Tesseract.js con español (Apache-2.0, licencias en la carpeta); se descargan solo al subir el primer estudio: `npm run vendor:lector`.
 - `datos/alimentos.json` se genera desde el CSV *SR Legacy* de USDA FoodData Central (dominio público) con `node tools/alimentos-usda.mjs <carpeta-del-csv>`; la lista curada en español está en `tools/alimentos-lista.mjs`.
-- **Cada vez que cambies un archivo de la app, sube `VERSION` en `sw.js`.** La app mostrará "Nueva versión disponible" (nunca durante un entrenamiento).
+- **Cada vez que cambies un archivo de la app, sube `VERSION` en `sw.js` y `VERSION_APP` en `js/config.js`** (una prueba cuida que sean iguales). La app mostrará "Nueva versión disponible" (nunca durante un entrenamiento).
+- **Módulo nuevo**: agrégalo a `APP_SHELL` en `sw.js`.
 
 ## Respaldo
 Perfil → Configuración → **Respaldo** (Hoy te lo recuerda si pasa más de una semana):
@@ -215,7 +231,7 @@ Perfil → Configuración → **Respaldo** (Hoy te lo recuerda si pasa más de u
 Lo que no se puede probar en un navegador de computadora:
 1. Instalar desde Safari (Compartir → Agregar a inicio) y abrir desde el ícono: sin barra de Safari, iconos y color correctos.
 2. **Escáner**: Hoy → Escanear. Debe pedir permiso de cámara una vez; apunta a un código EAN de un producto: suena un pitido y abre la cantidad. Prueba también un producto que no exista (te pide capturarlo).
-3. **Modo avión**: abre la app, registra agua, una comida desde Recientes y una serie; quita el modo avión y verifica que el indicador pase de "pendientes" a "Al día".
+3. **Modo avión**: abre la app, registra agua, una comida desde Recientes y una serie; quita el modo avión y verifica que el indicador pase de "pendientes" a "En línea".
 4. **Descanso con pantalla bloqueada**: no suena (limitación de iOS); al desbloquear el tiempo es el real.
 5. **Sueño**: toca *Me voy a dormir*, cierra la app (deslizar hacia arriba) y al día siguiente *Desperté*.
 6. **Respaldo**: descarga el JSON, guárdalo en Archivos y restáuralo: la vista previa debe decir "Iguales".
@@ -230,6 +246,11 @@ Lo que no se puede probar en un navegador de computadora:
 15. **Asistente**: escribe una comida, revisa la tabla, agrégala y deshaz. Con el teclado abierto se ven el último mensaje y la caja de escribir; al enviar, el teclado se cierra.
 16. **Avisos**: *Mi semana → Activar avisos → Enviar prueba*, cierra la app y bloquea el teléfono: debe llegar. Al tocarlo abre *Mi semana*.
 17. **Ícono nuevo**: iOS suele conservar el anterior. Si no cambia, quita la app de la pantalla de inicio y agrégala otra vez desde Safari (tendrás que iniciar sesión; tus datos están en la nube).
+
+18. **Subir rutina**: *Entreno → Subir* con un PDF y con una foto de tu rutina. Revisa los ejercicios marcados, guarda y empieza el entrenamiento: deben verse las series, las repeticiones y el descanso que indica.
+19. **Pestañita del asistente**: deslízalo a la izquierda y vuelve a sacarlo jalando desde el borde. No debe regresar a la pantalla anterior, que es lo que hace iOS al deslizar desde ahí. Pruébalo también entrenando, con el descanso corriendo.
+20. **Mala señal**: con la app ya usada una vez, ábrela con una sola raya de señal o en el gimnasio: debe abrir en uno o dos segundos con tus datos.
+21. **Versión**: *Perfil → Configuración*, hasta abajo, dice la versión instalada.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

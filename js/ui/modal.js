@@ -1,14 +1,18 @@
 import { esc } from '../util.js';
 
-// Ventana modal con <dialog>. Devuelve el elemento; `cerrar()` la quita. clase 'hoja' = pegada abajo; 'completa' = casi toda la pantalla.
+// Ventana modal con <dialog>. Devuelve el elemento; `cerrar()` la quita. clase 'hoja' = pegada abajo; 'completa' = casi toda la pantalla;
+// 'fija' = tocar fuera o Escape no la cierran: hacen lo mismo que su botón [data-salir], para no perder lo que hay dentro.
 export function abrirModal(html, alMontar, clase = '', alCerrar) {
   const d = document.createElement('dialog');
   d.className = `modal vidrio ${clase}`.trim();
   d.innerHTML = `<div class="modal-cuerpo">${html}</div>`;
+  const titulo = d.querySelector('h2');
+  if (titulo) { titulo.id ||= 'modal-titulo'; d.setAttribute('aria-labelledby', titulo.id); }
   document.body.appendChild(d);
   const cerrar = () => { d.close(); d.remove(); alCerrar?.(); };
-  d.addEventListener('cancel', (e) => { e.preventDefault(); cerrar(); });
-  d.addEventListener('click', (e) => { if (e.target === d) cerrar(); });   // tocar fuera cierra
+  const fuera = () => (/\bfija\b/.test(clase) ? d.querySelector('[data-salir]').click() : cerrar());
+  d.addEventListener('cancel', (e) => { e.preventDefault(); fuera(); });
+  d.addEventListener('click', (e) => { if (e.target === d) fuera(); });   // tocar fuera cierra
   d.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', cerrar));
   d.showModal();
   alMontar?.(d, cerrar);

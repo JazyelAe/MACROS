@@ -1,5 +1,5 @@
 // Respaldo: descargar JSON (completo, restaurable) y CSV (para hojas de cálculo); restaurar con vista previa.
-import { esc, toast, conCarga } from '../util.js';
+import { esc, toast, conCarga, plural } from '../util.js';
 import { fechaLocal } from '../fechas.js';
 import { actualizarPerfil } from '../datos.js';
 import { crearRespaldo, prepararRestauracion, restaurar } from '../datos-progreso.js';
@@ -51,14 +51,14 @@ export function pantallaRespaldo(main, ctx) {
   main.innerHTML = `
     <section class="tarjeta vidrio pila">
       <h2>Descargar respaldo</h2>
-      <p class="suave chico">${ultimo ? `Último respaldo: ${esc(new Date(ultimo).toLocaleString('es-MX'))}.` : 'Aún no has hecho un respaldo.'} Tus datos viven en Firestore y en la caché del teléfono; el respaldo es una copia tuya, por si acaso.</p>
+      <p class="suave chico">${ultimo ? `Último respaldo: ${esc(new Date(ultimo).toLocaleString('es-MX'))}.` : 'Aún no has hecho un respaldo.'} Tus datos están en internet y en este teléfono; el respaldo es una copia tuya, por si acaso.</p>
       <button class="boton primario bloque" id="json">Respaldo completo (JSON)</button>
       <button class="boton bloque" id="csv">Tablas para Excel/Numbers (CSV)</button>
       <p class="suave chico">En iPhone se abre <b>Compartir</b>: elige "Guardar en Archivos" (por ejemplo en iCloud Drive).</p>
     </section>
     <section class="tarjeta vidrio pila">
       <h2>Restaurar</h2>
-      <p class="suave chico">Elige un archivo JSON de Macros. Primero verás qué se va a recuperar; nada se duplica porque cada dato conserva su identificador.</p>
+      <p class="suave chico">Elige un respaldo de Macros (termina en .json). Primero verás qué se va a recuperar; nada se duplica.</p>
       <input id="archivo" type="file" accept="application/json,.json" aria-label="Archivo de respaldo">
       <div id="vista"></div>
     </section>`;
@@ -91,11 +91,11 @@ export function pantallaRespaldo(main, ctx) {
       </tbody></table>
       <p class="suave chico">"Se reemplazan": existen con otro contenido y volverán a como estaban en el respaldo. Los datos que no estén en el respaldo no se tocan. También se restaura tu configuración (metas, unidades, objetivos).</p>
       ${plan.ignoradas.length ? `<p class="suave chico">Se ignoran: ${esc(plan.ignoradas.join(', '))}.</p>` : ''}
-      <button class="boton primario bloque" id="restaurar" ${plan.total.nuevos + plan.total.cambian ? '' : 'disabled'}>${plan.total.nuevos + plan.total.cambian ? `Restaurar ${plan.total.nuevos + plan.total.cambian} documentos` : 'No hay nada que restaurar'}</button>`;
+      <button class="boton primario bloque" id="restaurar" ${plan.total.nuevos + plan.total.cambian ? '' : 'disabled'}>${plan.total.nuevos + plan.total.cambian ? `Restaurar ${plural(plan.total.nuevos + plan.total.cambian, 'documento', 'documentos')}` : 'No hay nada que restaurar'}</button>`;
     vista.querySelector('#restaurar').addEventListener('click', (e2) => conCarga(e2.currentTarget, async () => {
-      const n = await restaurar(uid, respaldo, plan, ctx.perfil);
+      const { guardados, fallidos } = await restaurar(uid, respaldo, plan, ctx.perfil);
       olvidarMemoria();
-      vista.innerHTML = `<p class="ok-texto">Listo: ${n} documentos restaurados.</p>`;
+      vista.innerHTML = `<p class="ok-texto">Listo: ${plural(guardados, 'documento restaurado', 'documentos restaurados')}.</p>${fallidos ? `<p class="error-texto">${fallidos === 1 ? '1 documento no se pudo guardar porque traía datos inválidos.' : `${fallidos} documentos no se pudieron guardar porque traían datos inválidos.`}</p>` : ''}`;
       toast('Respaldo restaurado');
     }));
   });

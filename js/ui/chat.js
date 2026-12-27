@@ -1,15 +1,16 @@
 // Asistente: botón flotante, ventana con el chat y "Mi semana". La IA interpreta; la app calcula; nada se guarda sin confirmar.
-import { esc, toast, mensajeError } from '../util.js';
+import { esc, toast, plural, mensajeError } from '../util.js';
 import { pesa } from './pesa.js';
 import { abrirModal } from './modal.js';
 import { contextoMetas } from './progreso.js';
+import { activa } from '../sesion-estado.js';
 import { pintarSemana, pendientes, marcarVisto, numerosSemana } from './mi-semana.js';
 import { fechaLocal, horaLocal, fechaCorta, sumarDias } from '../fechas.js';
 import { totalesDia, progreso, sumar, buscarAlimentos } from '../nutricion.js';
 import { baseAlimentos, misAlimentos, misRecetas } from '../datos-comida.js';
 import { leerDia, leerDias } from '../datos-dias.js';
 import { listarMetas } from '../datos-progreso.js';
-import { catalogoTexto, contextoTexto, prepararComidas, prepararCambios, prepararEtapas, horasHabituales, totalComida, existente, renglon } from '../interprete.js';
+import { catalogoTexto, contextoTexto, entrenoTexto, prepararComidas, prepararCambios, prepararEtapas, horasHabituales, totalComida, existente, renglon } from '../interprete.js';
 import { estadoGuardado, leerEstado, preguntar, guardarComidas, guardarCambios, guardarEtapas } from '../datos-asistente.js';
 import { nuevoId } from '../ids.js';
 
@@ -26,31 +27,83 @@ let mensajes = [];            // {de:'yo'|'ia', texto, tarjeta?, error?}: dura m
 let corrige = null, pensando = false, cambio = false, consultado = false;
 
 /* ---------- Botón ---------- */
-let ultimoY = 0, visible = false;
+// Vive en el borde izquierdo, también al entrenar. Deslizarlo a la izquierda lo esconde y deja una pestañita delgada; jalarla a la derecha
+// (o tocarla) lo saca. Cómo quedó se recuerda en este teléfono. Al bajar por la pantalla se recoge solo a la pestañita y al subir vuelve.
+const LADO = 'macros-asistente-lado', PISTA = 'macros-asistente-pista';
+let lado = null, asa = null, escondido = false, bajando = false, ultimoY = 0, visible = false;
+const recogido = () => escondido || bajando;
+export const botonEscondido = () => localStorage.getItem(LADO) === '1';
+export function esconderBoton(si) {
+  escondido = si; bajando = false;
+  try { if (si) localStorage.setItem(LADO, '1'); else localStorage.removeItem(LADO); localStorage.setItem(PISTA, '1'); } catch { /* sin espacio: dura mientras la app esté abierta */ }
+  aplicarLado();
+}
+function aplicarLado() {
+  if (!lado) return;
+  lado.classList.toggle('a-un-lado', recogido());
+  boton.inert = recogido(); asa.inert = !recogido();
+  document.body.classList.toggle('con-asistente', visible && !escondido);
+}
+/** Sigue al dedo y decide al soltar. Un movimiento corto pero rápido también cuenta. */
+function deslizar(el) {
+  let x0 = null, dx = 0, t0 = 0;
+  const fuera = () => -(boton.offsetLeft + 72);
+  const soltar = (e, cancelado = false) => {
+    if (x0 === null) return;
+    const rapido = Math.abs(dx) > 8 && Math.abs(dx) / Math.max(1, e.timeStamp - t0) > 0.35, movio = el.dataset.movio === '1';
+    x0 = null;
+    lado.classList.remove('jalando');
+    boton.style.transform = '';
+    if (cancelado) return;
+    if (recogido()) { if (!movio || dx > 30 || (rapido && dx > 0)) esconderBoton(false); }
+    else if (movio && (dx < -30 || (rapido && dx < 0))) esconderBoton(true);
+  };
+  el.addEventListener('pointerdown', (e) => { if (e.button) return; x0 = e.clientX; dx = 0; t0 = e.timeStamp; el.dataset.movio = ''; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => {
+    if (x0 === null) return;
+    dx = e.clientX - x0;
+    if (el.dataset.movio !== '1' && Math.abs(dx) < 6) return;
+    el.dataset.movio = '1';
+    lado.classList.add('jalando');
+    boton.style.transform = `translateX(${Math.max(fuera(), Math.min(0, recogido() ? fuera() + dx * 1.4 : dx))}px)`;
+  });
+  el.addEventListener('pointerup', soltar);
+  el.addEventListener('pointercancel', (e) => soltar(e, true));
+}
 /** Lo pone app.js al entrar. `refrescar(cambio)` se llama al cerrar si se guardó algo. */
 export function montarAsistente(contexto, refrescar) {
   if (ctx?.usuario?.uid !== contexto.usuario.uid) mensajes = [];
   ctx = contexto; alGuardar = refrescar; consultado = false;
   if (!boton) {
-    boton = document.createElement('button');
-    boton.type = 'button'; boton.id = 'asistente'; boton.className = 'flotante-ia'; boton.hidden = true;
-    boton.innerHTML = `${pesa(40)}<i class="numero-ia" hidden></i>`;
-    boton.addEventListener('click', () => abrirAsistente());
-    document.body.append(boton);
+    lado = document.createElement('div');
+    lado.className = 'lado-ia'; lado.hidden = true;
+    lado.innerHTML = `<button type="button" class="flotante-ia" id="asistente">${pesa(40)}<i class="numero-ia" hidden></i></button><button type="button" class="asa-ia" id="asistente-asa" aria-label="Sacar el asistente"><i></i></button>`;
+    [boton, asa] = lado.children;
+    document.body.append(lado);
+    deslizar(boton); deslizar(asa);
+    boton.addEventListener('click', () => { if (boton.dataset.movio !== '1') abrirAsistente(); boton.dataset.movio = ''; });
+    boton.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { esconderBoton(true); asa.focus(); } });
+    asa.addEventListener('click', () => { if (recogido()) { esconderBoton(false); boton.focus(); } });   // teclado y lector de pantalla
+    // Desde el borde, iOS entiende «volver a la pantalla anterior»: en la pestañita ese gesto es nuestro.
+    asa.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    escondido = botonEscondido();
+    aplicarLado();
     addEventListener('scroll', () => {
       const y = Math.max(0, scrollY), fin = y + innerHeight >= document.documentElement.scrollHeight - 4;
       if (Math.abs(y - ultimoY) < 8 && !fin) return;
-      boton.classList.toggle('escondido', y > ultimoY && y > 40 && !fin);   // al bajar estorba; al subir o llegar al final, vuelve
+      const baja = y > ultimoY && y > 40 && !fin;   // al bajar estorba; al subir o llegar al final, vuelve
       ultimoY = y;
+      if (baja !== bajando) { bajando = baja; aplicarLado(); }
     }, { passive: true });
   }
   contar();
 }
-/** Se ve en toda la app menos en el entrenamiento y antes de entrar. */
+/** Se ve en toda la app, menos antes de entrar. */
 export function mostrarBoton(si) {
+  if (!lado || (visible === si && lado.hidden === !si)) { visible = si; return; }   // ya estaba: no lo saca si se recogió al bajar
   visible = si;
-  if (boton) { boton.hidden = !si; boton.classList.remove('escondido'); ultimoY = 0; }
-  document.body.classList.toggle('con-asistente', si);
+  lado.hidden = !si; ultimoY = scrollY; bajando = false;
+  aplicarLado();
 }
 export function cerrarSesionAsistente() { mostrarBoton(false); mensajes = []; ctx = null; ventana?.close(); ventana?.remove(); ventana = null; }
 
@@ -61,6 +114,7 @@ async function contar() {
 function pintarNumero(n) {
   for (const i of document.querySelectorAll('.numero-ia')) { i.textContent = n || ''; i.hidden = !n; }
   boton?.setAttribute('aria-label', n ? `Asistente, ${n} ${n === 1 ? 'novedad' : 'novedades'} en tu semana` : 'Asistente');
+  lado?.classList.toggle('con-novedad', n > 0);
 }
 
 /* ---------- Ventana ---------- */
@@ -83,6 +137,7 @@ export function abrirAsistente(vista = 'chat') {
   d.addEventListener('click', alTocar);
   arrastrarParaCerrar(d);
   const caja = d.querySelector('textarea');
+  caja.placeholder = PLACEHOLDER();
   caja.value = localStorage.getItem(BORRADOR) || '';
   caja.addEventListener('input', () => { medir(caja); try { localStorage.setItem(BORRADOR, caja.value); } catch { /* sin espacio */ } });
   caja.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); d.querySelector('form').requestSubmit(); } });
@@ -105,6 +160,7 @@ async function cerrar() {
   d.close(); d.remove();
   ventana = null; corrige = null;
   if (cambio) alGuardar();
+  if (!localStorage.getItem(PISTA) && !escondido) { localStorage.setItem(PISTA, '1'); toast('Si te estorba la pesa, deslízala a la izquierda.', 'info', 4500); }
 }
 addEventListener('hashchange', () => { if (ventana) { cambio = false; cerrar(); } });   // un enlace de adentro llevó a otra pantalla
 
@@ -166,12 +222,15 @@ function repintar(i) {
 }
 
 const comidaDeAhora = () => { const h = Number(horaLocal().slice(0, 2)); return h >= 5 && h < 12 ? 'desayuno' : h >= 12 && h < 18 ? 'como' : 'ceno'; };
+const PLACEHOLDER = () => (activa.sesion ? 'Pregunta o escribe lo que comiste…' : 'Escribe lo que comiste…');
 function bienvenida(l) {
-  l.innerHTML = `<div class="ia-hola">${pesa(96)}<b>Hola, ${esc(ctx.perfil.nombre)}</b><span>Cuéntame qué comiste, como te salga. Yo lo desgloso y tú confirmas.</span></div>
+  const entrena = Boolean(activa.sesion), sug = (t) => `<button type="button" data-sug="enviar">${t}</button>`;
+  l.innerHTML = `<div class="ia-hola">${pesa(96)}<b>Hola, ${esc(ctx.perfil.nombre)}</b><span>${entrena ? 'Pregúntame de tu entrenamiento o cuéntame qué comiste.' : 'Cuéntame qué comiste, como te salga. Yo lo desgloso y tú confirmas.'}</span></div>
     <div class="globo-ia" id="ia-dato" hidden></div>
     ${apagado() ? `<div class="globo-ia">El chat todavía no está activado en el servidor${ctx.claims.admin ? ': falta la clave de Groq en Apps Script' : ''}. Mientras, registra desde Comida. Mi semana ya funciona.</div>`
-    : `<div class="ia-sugerencias"><button type="button" data-sug="comida">Registrar comida</button><button type="button" data-sug="enviar">¿Qué ${comidaDeAhora()} con lo que me falta?</button><button type="button" data-sug="peso">Me pesé hoy</button><button type="button" data-sug="enviar">¿Cómo voy con mi meta?</button></div>
-    <p class="ia-nota">Tu mensaje y un resumen de tu día se envían a una IA (Groq) para responderte. No es consejo médico.</p>`}`;
+    : `<div class="ia-sugerencias">${entrena ? `${sug('¿Subo el peso en la siguiente serie?')}${sug('¿Cuánto descanso ahora?')}${sug('¿Con qué cambio este ejercicio?')}` : ''}<button type="button" data-sug="comida">Registrar comida</button>${entrena ? '' : `${sug(`¿Qué ${comidaDeAhora()} con lo que me falta?`)}<button type="button" data-sug="peso">Me pesé hoy</button>${sug('¿Cómo voy con mi meta?')}`}</div>
+    <p class="ia-nota">Tu mensaje y un resumen de tu día${entrena ? ' y de este entrenamiento' : ''} se envían a una IA (Groq) para responderte. No es consejo médico.</p>`}`;
+  if (entrena) return;
   leerDia(ctx.usuario.uid, fechaLocal(), { rapida: true }).then((dia) => {
     const p = progreso(totalesDia(dia), ctx.perfil.metasMacro).p, g = l.querySelector('#ia-dato');
     if (!g || !p.meta) return;
@@ -195,7 +254,7 @@ async function enviar(texto) {
   mensajes.push({ de: 'yo', texto: t });
   pensando = true;
   caja.value = ''; medir(caja);
-  caja.placeholder = 'Escribe lo que comiste…';
+  caja.placeholder = PLACEHOLDER();
   pintarChat();
   const sesion = ctx.usuario.uid;
   try {
@@ -240,7 +299,7 @@ async function reunir() {
   return {
     hoy, hora, dias, metas, todos: [...propios, ...recetas, ...base], habituales: horasHabituales(recientes.filter((d) => d.fecha < hoy)),
     catalogo: catalogoTexto(base, propios, recetas),
-    contexto: contextoTexto({ perfil: ctx.perfil, dia: dias[hoy], metas: metas.map((m) => (m.estado === 'activa' ? { ...m, actual: cm.actual(m) } : m)), semana, hoy, hora })
+    contexto: contextoTexto({ perfil: ctx.perfil, dia: dias[hoy], metas: metas.map((m) => (m.estado === 'activa' ? { ...m, actual: cm.actual(m) } : m)), semana, entreno: entrenoTexto(activa.sesion, activa.catalogo), hoy, hora })
   };
 }
 
@@ -265,7 +324,7 @@ const resumirTarjeta = (t) => {
   const e = { pendiente: 'por confirmar', listo: 'guardado', cancelada: 'descartado' }[t.estado];
   if (t.tipo === 'comidas') return `Tabla ${e}: ${t.comidas.map((c) => `${c.nombre} ${c.fecha} ${c.hora}: ${c.renglones.map((r) => `${r.item.nombre} ${r.item.gramos} g`).join(', ')}`).join('; ')}`.slice(0, 900);
   if (t.tipo === 'cambios') return `Cambios ${e}: ${t.filas.map((f) => `${f.etiqueta} ${f.despues}`).join(', ')}`;
-  return `Plan ${e}: ${t.etapas.map((x) => `${x.nombre} ${x.semanas} semanas a ${x.objetivo} kg`).join(', ')}`;
+  return `Plan ${e}: ${t.etapas.map((x) => `${x.nombre} ${plural(x.semanas, 'semana', 'semanas')} a ${x.objetivo} kg`).join(', ')}`;
 };
 
 /* ---------- Tarjetas ---------- */
@@ -300,7 +359,7 @@ const TARJETAS = {
       ${t.notas.map((n) => `<p class="ia-nota">${esc(n)}</p>`).join('')}${t.estado === 'pendiente' ? `<div class="ia-botones"><button type="button" data-a="cancelar">Cancelar</button><button type="button" class="si" data-a="guardar">${OK}Guardar cambios</button></div>` : fin(t, 'Guardado')}`;
   },
   etapas(t) {
-    return `<h3>Tu plan por etapas</h3>${t.etapas.map((e, i) => `<div class="ia-logro"><em class="neutro">${i + 1}</em><span><b>${esc(e.nombre)}</b><small>${e.semanas} semanas, hasta el ${esc(fechaCorta(e.fechaFin))} ${esc(e.fechaFin.slice(0, 4))}</small></span><b>${e.inicio === e.objetivo ? `${e.objetivo} kg` : `${e.inicio} → ${e.objetivo} kg`}</b></div>`).join('')}
+    return `<h3>Tu plan por etapas</h3>${t.etapas.map((e, i) => `<div class="ia-logro"><em class="neutro">${i + 1}</em><span><b>${esc(e.nombre)}</b><small>${plural(e.semanas, 'semana', 'semanas')}, hasta el ${esc(fechaCorta(e.fechaFin))} ${esc(e.fechaFin.slice(0, 4))}</small></span><b>${e.inicio === e.objetivo ? `${e.objetivo} kg` : `${e.inicio} → ${e.objetivo} kg`}</b></div>`).join('')}
       <p class="ia-nota">Al terminar cada etapa te aviso y te propongo tus nuevas calorías.${t.previa ? ' Reemplaza tu meta de peso actual.' : ''}</p>${t.notas.map((n) => `<p class="ia-nota">${esc(n)}</p>`).join('')}
       ${t.estado === 'pendiente' ? `<div class="ia-botones"><button type="button" data-a="cancelar">Cancelar</button><button type="button" class="si" data-a="guardar">${OK}Guardar plan</button></div>` : fin(t, 'Plan guardado')}`;
   }

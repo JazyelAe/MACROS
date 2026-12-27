@@ -133,6 +133,8 @@ try {
   await ir('metas');
   await p.getByText('Fases siguientes (pendientes)').waitFor();
   ok('Metas agrupadas: activas y fases pendientes', (await p.locator('main').innerText()).includes('Activas'));
+  ok('Cada meta activa dice cómo va sin entrar a verla', (await p.locator('main .renglon .estado-meta').count()) >= 1, (await p.locator('main .estado-meta').allInnerTexts()).join());
+  await foto('52-metas');
   await p.click('a[data-ruta=progreso]');
   await p.locator('#grafica-peso svg').waitFor({ timeout: 10000 });
   ok('Progreso muestra la gráfica de peso', true);

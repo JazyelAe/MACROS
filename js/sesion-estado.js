@@ -15,8 +15,16 @@ let temporizadorFlush = null;
 
 const copia = () => ({ id: activa.id, sesion: activa.sesion, finDescanso: activa.finDescanso, totalDescanso: activa.totalDescanso });
 
-/** Al abrir la app: reanuda la sesión del borrador local o, si no hay, la activa en Firestore. */
-export async function cargarActiva(uid) {
+/**
+ * Al abrir la app: reanuda la sesión del borrador local o, si no hay, la activa en Firestore. Si este teléfono no sabe de ninguna, la app
+ * abre sin esperar y se avisa con `alEncontrar` cuando el servidor diga que hay una (se empezó en otro). Si la copia local dice que hay
+ * una, se le pregunta antes al servidor: pudo terminarse en el otro teléfono.
+ */
+export async function cargarActiva(uid, alEncontrar = () => {}) {
+  const tomar = async ({ id, modificado, ...sesion }) => {
+    Object.assign(activa, { id, sesion, finDescanso: null, totalDescanso: 0 });
+    await guardarBorrador(CLAVE, { ...copia(), uid });
+  };
   const b = await leerBorrador(CLAVE).catch(() => null);
   if (b?.sesion?.estado === 'activo' && b.uid === uid) {
     Object.assign(activa, b);
@@ -24,11 +32,17 @@ export async function cargarActiva(uid) {
     actualizarEntreno(uid, activa.id, { ejercicios: activa.sesion.ejercicios, notas: activa.sesion.notas || '' })
       .catch(() => crearEntreno(uid, activa.id, activa.sesion));
   } else {
-    const f = await entrenoActivo(uid).catch(() => null);
-    if (f) {
-      const { id, modificado, ...sesion } = f;
-      Object.assign(activa, { id, sesion, finDescanso: null, totalDescanso: 0 });
-      await guardarBorrador(CLAVE, { ...copia(), uid });
+    const sabida = await entrenoActivo(uid, { local: true }).catch(() => null), servidor = entrenoActivo(uid);
+    if (sabida) {
+      const f = await servidor.catch(() => null);
+      if (f) await tomar(f);
+    } else {
+      servidor.then(async (s) => {
+        if (!s || activa.sesion) return;
+        await tomar(s);
+        marcarActividadEnCurso(true);
+        alEncontrar();
+      }).catch(() => {});
     }
   }
   if (activa.sesion) { marcarActividadEnCurso(true); }
@@ -90,9 +104,11 @@ export function agregarEjercicio(perfil, ejercicioId) {
 export function reemplazarEjercicio(perfil, eid, ejercicioId) {
   const ej = activa.catalogo[ejercicioId];
   const previo = activa.sesion.ejercicios[eid];
-  const item = { plantilla: previo.plantilla, series: Object.keys(previo.series).length || 3 };
+  // Las series y repeticiones indicadas siguen valiendo; el peso y la nota eran del otro ejercicio
+  const { indicacion, ...resto } = previo, plan = previo.plan?.map(({ valor, unidad, pct, ...p }) => p);
+  const item = { plantilla: previo.plantilla, series: Object.keys(previo.series).length || 3, plan };
   activa.sesion.ejercicios[eid] = {
-    ...previo, ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento, notas: '',
+    ...resto, ...(plan ? { plan } : {}), ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento, notas: '',
     series: seriesIniciales(item, ej, ajustes(perfil), previo.segundo, () => nuevoId(8))
   };
 }

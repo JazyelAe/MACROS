@@ -1,5 +1,79 @@
 # Estudio de experiencia de usuario e interfaz
 
+## Versión 22: ¿cumple con lo necesario?
+
+**Sí.** Lo diario cuesta de uno a tres toques, se lee bien en claro y en oscuro y abre rápido con mala señal. Se corrigieron las
+fallas encontradas y se decidieron seis mejoras.
+
+**Método:** 38 vistas en oscuro y en claro (390 × 664, letra normal) y en claro con la letra más grande (320 × 568), con datos de ejemplo,
+midiendo contraste, tamaño de toque, nombres para lector de pantalla, textos cortados y tiempo de respuesta. Se simuló el teléfono en un navegador:
+no participaron otras personas ni se probó en un iPhone real.
+
+| Tarea, desde Hoy | Toques |
+|---|---|
+| Registrar un vaso de agua, empezar la rutina de hoy, marcar una serie igual a la anterior | 1 |
+| Marcar una serie con otro peso, registrar el peso (antes 3) | 2 |
+| Agregar una comida reciente, repetir una comida anterior | 3 |
+
+| Criterio | Se pide | v21 | v22 |
+|---|---|---|---|
+| Contraste del texto | 4.5:1 (WCAG AA) | 1 falla: «cumplida» en claro, 4.3 | Sin fallas |
+| Campos con nombre | Todos | 14 sin nombre | Todos |
+| Tamaño de toque | 44 pt; mínimo 28 (Apple) y 24 px (WCAG 2.2) | Desde 18 de alto | 40 o más con la letra normal |
+| Títulos completos | Sin cortes | 2 cortados | Ninguno |
+| Aviso mientras carga | Siempre | Fondo vacío en Sueño, Agua, Reportes y Metas | Animación a los 0.25 s |
+| Pantalla de 320 px y letra más grande | Todo se lee | «Anterior» ilegible en las series | Se lee |
+| Respuesta al toque (procesador 4 veces más lento) | 200 ms o menos (INP) | No se midió | 8 de 10 acciones; agregar comida 224 ms y la primera serie marcada 296 ms |
+
+### Corregido
+
+![Antes y ahora](ux/v22-antes-ahora.webp)
+
+- **«Desperté» siempre cuenta.** Cerrar «¿Cómo dormiste?» tocando fuera perdía la noche; ahora equivale a omitir la calidad.
+- **Back-off sin signo.** El teclado numérico del iPhone no trae «−», así que el porcentaje no se podía cambiar.
+- **Errores en español.** Los del navegador (*Load failed*, *Cannot read…*) se traducen; el detalle queda en la consola.
+- **Zonas de toque** ampliadas con espacio invisible: nada cambia de lugar.
+- **Nombres** en los campos de Ajustes, la calculadora, las ventanas y los días de la semana.
+- **Versión real** en Configuración, igual a la del service worker (lo cuida una prueba).
+- **Verde del modo claro** un poco más oscuro (`#097046`): la etiqueta «cumplida» no llegaba al contraste mínimo.
+- Fechas como se dicen, plurales correctos y textos del respaldo sin tecnicismos.
+
+### Seis mejoras y qué se decidió
+
+![Propuestas](ux/v22-propuestas.webp)
+
+La imagen es la propuesta original; la columna *Decisión* dice cómo quedó.
+
+| # | Mejora | Por qué | Decisión |
+|---|---|---|---|
+| 1 | Ordenar las rutinas | El orden es el de creación y no se puede cambiar; «Subir rutina» puede crear varias a la vez | Hecha: *Mover* ↑ ↓ en cada rutina |
+| 2 | Quitar el botón del asistente en formularios | Al abrir, tapa algún control en 15 de 30 pantallas, y ahí no hace falta | No se quita: se usa para pedir consejos al entrenar. Se esconde a un lado como pestañita y ahora también está en el entrenamiento |
+| 3 | Metas con su avance | La lista solo dice el tipo; Progreso ya muestra si vas bien | Hecha |
+| 4 | Escribir el peso directo | La ventana empieza en la fecha, que casi nunca cambia: baja de 3 a 2 toques | Hecha |
+| 5 | Historial sin repetir «Normal» | La palabra se repite en cada serie y no dice nada | Se queda como está |
+| 6 | «Al día» solo con el punto verde | El texto importa cuando hay algo pendiente, sin conexión o con error | Se queda el texto, y ahora dice «En línea» |
+
+### Se queda como está
+
+- **Cinco pestañas y la tabla de series:** lo más usado ya está a un toque.
+- **Blanco, negro y gris, con verde solo para lo hecho:** el color ya significa algo.
+- **Días del calendario de 41 pt:** siete columnas de 44 no caben en 390 px.
+
+### Por comprobar en un iPhone real
+
+El teclado no debe tapar la serie que se edita ni impedir marcar ✓ a la primera; VoiceOver en Hoy y en un entrenamiento; el gris de
+*Anterior* con la luz del gimnasio.
+
+Criterios: [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [tamaño mínimo de toque](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html),
+[accesibilidad de Apple](https://developer.apple.com/design/human-interface-guidelines/accessibility), [INP](https://web.dev/articles/inp) y
+[heurísticas de Nielsen](https://www.nngroup.com/articles/ten-usability-heuristics/).
+
+---
+
+# Estudios anteriores
+
+Quedan como registro de por qué la app es como es.
+
 **Alcance:** entrenamiento, selector de ejercicios, Hoy y Comida, en pantalla de iPhone (390 × 664 puntos útiles).
 **Método:** revisión heurística de las pantallas publicadas, recorrido de tareas, medición de tamaños y contraste sobre el CSS, y comparación del *flujo* con el de las apps de registro de pesas en tabla. No hubo prueba con más usuarios: la evidencia directa es tu reporte después de usarla.
 Todas las capturas usan datos de ejemplo.

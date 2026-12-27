@@ -29,6 +29,8 @@ export function pantallaInstalar(main, alContinuar) {
 
 export function pantallaAcceso(main) {
   let modo = 'entrar';
+  const mensaje = sessionStorage.getItem('macros-mensaje');   // lo dejó la página antes de recargarse
+  if (mensaje) { sessionStorage.removeItem('macros-mensaje'); toast(mensaje); }
   const pintar = () => {
     main.innerHTML = `${marca}
       <form class="tarjeta vidrio" id="form" novalidate>
@@ -88,5 +90,5 @@ export function pantallaInvitacion(main, usuario, alSerMiembro) {
     const c = await claims(true);
     if (c.miembro) alSerMiembro(c); else toast('Tu cuenta todavía no tiene acceso.', 'error');
   }));
-  main.querySelector('#salir').addEventListener('click', () => salir());
+  main.querySelector('#salir').addEventListener('click', (ev) => conCarga(ev.currentTarget, salir));
 }
