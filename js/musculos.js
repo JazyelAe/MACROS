@@ -78,11 +78,14 @@ export const nivelMusculo = (n) => (!(n > 0) ? 0 : n < 6 ? 1 : n < 10 ? 2 : 3);
 /** Todos los músculos, del más trabajado al menos. */
 export const ordenMusculos = (series) => Object.keys(MUSCULOS).map((m) => [m, series[m] || 0]).sort((a, b) => b[1] - a[1]);
 
+/** Los básicos que quedaron en cero. */
+export const faltantes = (series) => BASICOS.filter((k) => !series[k]);
+
 /** Frase corta de la semana. */
 export function fraseSemana(series) {
   const [m, n] = ordenMusculos(series)[0];
   if (!n) return 'Aún no hay entrenamientos esta semana.';
-  const faltan = BASICOS.filter((k) => !series[k]).map((k) => MUSCULOS[k].toLowerCase());
+  const faltan = faltantes(series).map((k) => MUSCULOS[k].toLowerCase());
   const lista = faltan.length > 3 ? `${faltan.slice(0, 2).join(', ')} y ${faltan.length - 2} más` : faltan.join(', ').replace(/, ([^,]*)$/, ' y $1');
   return `Lo más trabajado: ${MUSCULOS[m].toLowerCase()}, ${n} ${n === 1 ? 'serie' : 'series'}.${faltan.length ? ` Sin trabajar: ${lista}.` : ' Trabajaste todo.'}`;
 }

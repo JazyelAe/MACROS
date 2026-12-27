@@ -23,10 +23,16 @@ export {
 export const SDK_VERSION = ${JSON.stringify(version)};
 `;
 
-await build({
-  stdin: { contents: entrada, resolveDir: process.cwd(), loader: 'js' },
+const opciones = (contents, outfile) => ({
+  stdin: { contents, resolveDir: process.cwd(), loader: 'js' },
   bundle: true, format: 'esm', minify: true, target: ['safari16'],
-  outfile: 'js/vendor/firebase.js', legalComments: 'eof',
+  outfile, legalComments: 'eof',
   banner: { js: `// Firebase JS SDK ${version} (Apache-2.0) empaquetado con tools/vendor-firebase.mjs. No editar.` }
 });
+await build(opciones(entrada, 'js/vendor/firebase.js'));
+// Avisos al teléfono: aparte, porque solo se bajan al activarlos.
+await build(opciones(`
+export { initializeApp, getApps } from 'firebase/app';
+export { getMessaging, getToken } from 'firebase/messaging';
+`, 'js/vendor/avisos.js'));
 console.log('js/vendor/firebase.js listo (Firebase ' + version + ')');

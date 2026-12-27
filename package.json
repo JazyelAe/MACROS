@@ -7,7 +7,7 @@
     "test": "node --test pruebas/unit/*.test.mjs apps-script/pruebas/*.test.mjs",
     "test:reglas": "firebase emulators:exec --only firestore --project demo-macros \"node --test --test-concurrency=1 pruebas/reglas/*.test.mjs\"",
     "vendor": "node tools/vendor-firebase.mjs",
-    "iconos": "python3 tools/iconos.py",
+    "iconos": "node tools/iconos.mjs",
     "servir": "npx --yes http-server -p 3000 -c-1 .",
     "vendor:zxing": "node tools/vendor-zxing.mjs",
     "vendor:lector": "node tools/vendor-lector.mjs"

@@ -48,6 +48,10 @@
 | `racha.js` | Racha, semanas cumplidas, cuadrícula y resumen del mes. *(puro)* |
 | `musculos.js` | Qué músculos trabaja cada ejercicio (principal y ayuda) y series por semana. Se calcula al vuelo de los entrenos: no se guarda. *(puro)* |
 | `datos-social.js` | Perfil social, amigos, publicaciones, comentarios, avisos y su borrado. |
+| `interprete.js` | Lo que entendió la IA → comidas, cambios y etapas válidos, con antes y después. *(puro)* |
+| `semana.js` | Resumen, logros, consejos y decisiones de *Mi semana*. *(puro)* |
+| `datos-asistente.js` | Llama al servidor del asistente y guarda lo confirmado con su deshacer. |
+| `avisos.js` | Activar, probar y quitar los avisos de este teléfono. |
 | `foto.js` | Reduce fotos a JPEG dentro del límite de un documento. |
 | `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin; social: social, publicacion, calendario, comparar. |
 
@@ -197,3 +201,11 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 - `manifest.json`: `id`, `start_url`, `scope` = `./`; `display: standalone`; íconos 192/512/maskable; `apple-touch-icon` 180 px; `viewport-fit=cover` y `env(safe-area-inset-*)`.
 - Safari y la app instalada tienen almacenamiento separado: el flujo dice **instalar primero, iniciar sesión después**.
 - Cámara: `getUserMedia` con `playsinline`; librería de lectura incluida en el repo (licencia compatible) y cargada solo al abrir el escáner.
+
+## 13. Asistente y avisos
+- **Flujo**: `ui/chat.js` arma catálogo y contexto (`interprete.js`) → Apps Script (`asistente`) → Groq → JSON con esquema estricto → `interprete.js` lo valida y calcula → tarjeta → al confirmar, `datos-asistente.js` escribe con las mismas funciones del resto de la app y devuelve cómo deshacer.
+- **La IA no calcula ni decide**: propone alimento y gramos; los macros salen de `alimentos.json`, los propios y las recetas. Un parecido de nombre solo se acepta si las calorías por 100 g también se parecen. Lo demás queda como `ref: 'ia'`, *estimado*, con valores acotados a lo posible. Metas y ritmos pasan por los mismos límites (≥ 1,500 kcal, bajar ≤ 1 % y subir ≤ 0.5 % por semana).
+- **Servidor**: solo miembros, 15 mensajes al día (`asistente/{uid}`, que las reglas no dejan leer ni escribir desde la app), tres modelos en orden si uno falla o llega a su límite, lo fallido no gasta mensaje y fuera de tema devuelve un texto fijo.
+- **Mi semana** (`semana.js`): reglas puras, sin IA. Se calcula una vez al día y lo visto se guarda en `localStorage` (`macros-semana-{uid}`).
+- **Etapas**: metas de peso encadenadas con `siguienteId`; *mantener* es `inicio = objetivo`. Al activar una se conserva su duración y empieza en la tendencia actual. Calorías = gasto adaptativo + ritmo × 7700 / 7; sin gasto calculado, se quita el déficit de la etapa que termina.
+- **Avisos**: Cloud Messaging con el service worker de la app (mensajes de datos). Un disparador de Apps Script los domingos a las 7 p. m. arma un solo aviso por persona, sin peso ni grasa. La regla de "3 semanas sin cambios" está en los dos lados y una prueba compara que respondan igual. La clave pública de avisos la entrega el servidor.

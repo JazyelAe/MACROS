@@ -52,5 +52,11 @@ Cada fase termina con: pruebas de la lógica (`node --test`), verificación en C
 ## Fase 7 — Pulido y entrega
 Accesibilidad, rendimiento, revisión de cuota, README (instalación, uso, respaldo), guía PowerShell (Firebase, dominio, reglas, Pages, Apps Script) y lista de pruebas en iPhone real.
 
+## Fase 8 — Asistente
+1. Chat que convierte texto en comidas, mediciones y metas; tabla, confirmación y deshacer.
+2. Plan por etapas con fecha y calorías al cambiar de etapa.
+3. *Mi semana* (logros, consejos, decisiones) y un aviso semanal al teléfono.
+**Comprobar:** pruebas de alimentos, horas, cambios y etapas; límites y respaldo de modelos en el servidor simulado; flujo completo en navegador.
+
 ## v2
-Push (agua, sueño) con Apps Script; relación sueño/comida/rendimiento; exportar imagen.
+Rutinas desde el chat; avisos de agua y sueño con Apps Script; relación sueño/comida/rendimiento; exportar imagen.

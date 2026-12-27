@@ -41,7 +41,7 @@ export async function pantallaPerfil(main, ctx) {
     <div id="logros"></div>${htmlPestanas(uid)}<div id="contenido"></div>`;
   let cuantos = null;
   const pintar = () => {
-    main.querySelector('#cabecera').innerHTML = cabecera(s, `<a class="ir-amigos" href="#/amigos"><b id="n-amigos">${cuantos ?? '–'}</b><span>${cuantos === 1 ? 'amigo' : 'amigos'}</span> ›<i class="globo" id="globo" ${ctx.novedades ? '' : 'hidden'}>${ctx.novedades || ''}</i></a>`);
+    main.querySelector('#cabecera').innerHTML = cabecera(s, `<a class="ir-amigos" href="#/amigos"><b id="n-amigos">${cuantos ?? '–'}</b><span>${cuantos === 1 ? 'amigo' : 'amigos'}</span><i class="globo" id="globo" ${ctx.novedades ? '' : 'hidden'}>${ctx.novedades || ''}</i></a>`);
     main.querySelector('#logros').innerHTML = vitrina(s, ejs, { propia: true }) + tarjetaRacha(s, { propia: true }) + tarjetaMes(s);
   };
   pintar();
@@ -76,8 +76,18 @@ function elegirVitrina(uid, s, ejs, alGuardar) {
 }
 function cabecera(s, enlace = '') {
   const mes = fechaLocal().slice(0, 7), dias = Object.keys(s.cal || {});
-  return `<div class="fila cab-datos">${imagenSegura(s.foto) ? `<button type="button" class="abrir-foto" data-ver-foto aria-label="Ver la foto de ${esc(s.nombre)} en grande">${conAro(avatar(s, 84), s)}</button>` : conAro(avatar(s, 84), s)}<div class="numeros"><span><b>${dias.filter((f) => f.startsWith(mes)).length}</b>este mes</span>${enlace || `<span><b>${dias.filter((f) => f.startsWith(mes.slice(0, 4))).length}</b>este año</span>`}<span><b>${Object.keys(s.records || {}).length}</b>${Object.keys(s.records || {}).length === 1 ? 'récord' : 'récords'}</span></div></div>
+  return `<div class="fila cab-datos">${imagenSegura(s.foto) ? `<button type="button" class="abrir-foto" data-ver-foto aria-label="Ver la foto de ${esc(s.nombre)} en grande">${conAro(avatar(s, 84), s)}</button>` : conAro(avatar(s, 84), s)}<div class="numeros"><button type="button" data-ir="calendario"><b>${dias.filter((f) => f.startsWith(mes)).length}</b>este mes</button>${enlace || `<button type="button" data-ir="calendario"><b>${dias.filter((f) => f.startsWith(mes.slice(0, 4))).length}</b>este año</button>`}<button type="button" data-ir="records"><b>${Object.keys(s.records || {}).length}</b>${Object.keys(s.records || {}).length === 1 ? 'récord' : 'récords'}</button></div></div>
     <b>${esc(s.nombre)}</b>${s.bio ? `<p class="suave bio">${esc(s.bio)}</p>` : ''}`;
+}
+/** Los números de arriba llevan a donde se ven: los días al calendario y los récords a su lista. */
+function irDesdeNumeros(main) {
+  main.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-ir]');
+    if (!b) return;
+    const pestanas = main.querySelector('#pestanas-perfil');
+    pestanas.querySelector(`[data-ver="${b.dataset.ir}"]`).click();
+    pestanas.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  });
 }
 const PESTANAS = { entrenos: 'Entrenos', calendario: 'Calendario', records: 'Récords' };
 const htmlPestanas = (id) => `<div class="segmentado tres" role="group" aria-label="Qué ver" id="pestanas-perfil">${Object.entries(PESTANAS)
@@ -104,6 +114,7 @@ function activarPestanas(main, id, s, { calendario, vacio }, yo) {
     await cargar().catch((e) => { caja.innerHTML = `<p class="suave centro">${esc(mensajeError(e))}</p>`; });
   };
   main.querySelector('#pestanas-perfil').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ver]'); if (b) ver(b.dataset.ver); });
+  irDesdeNumeros(main);
   ver(estado.get(id) || 'entrenos');
 }
 function masBoton(caja, fn) {

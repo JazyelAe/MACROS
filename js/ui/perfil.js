@@ -10,6 +10,7 @@ import { VERSION_APP } from '../config.js';
 import { htmlDatos, htmlUnidades, activarPerfil, leerDatos, leerUnidades } from './perfil-form.js';
 import { leerMedidas } from './progreso.js';
 import { elegirEstudio } from './estudio.js';
+import { abrirAsistente } from './chat.js';
 
 const TEMAS = { auto: 'Automático', claro: 'Claro', oscuro: 'Oscuro' };
 
@@ -44,6 +45,7 @@ export function pantallaConfiguracion(main, ctx) {
     </nav>
     <p class="grupo">App</p>
     <nav class="tarjeta vidrio menu">
+      <button type="button" id="ir-avisos">Mi semana y avisos <span>›</span></button>
       <a href="#/apariencia">Apariencia y letra <span>${TEMAS[window.macrosApariencia?.leer().tema] || ''} ›</span></a>
       <a href="#/respaldo">Respaldo <span>${resumenRespaldo(p)} ›</span></a>
     </nav>
@@ -55,6 +57,7 @@ export function pantallaConfiguracion(main, ctx) {
     </nav>
     <p class="suave chico centro">Macros ${esc(VERSION_APP)}</p>`;
 
+  main.querySelector('#ir-avisos').addEventListener('click', () => abrirAsistente('semana'));
   const cuerpo = main.querySelector('#cuerpo');
   const campos = [...cuerpo.querySelectorAll('[data-medida]')];
   const cambiados = () => campos.filter((i) => i.value !== '' && i.value !== i.defaultValue);

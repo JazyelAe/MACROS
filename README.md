@@ -18,8 +18,9 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 5 | Metas (peso, % grasa, fuerza, frecuencia, volumen, cardio, habilidades), hitos, fases encadenadas, revisión semanal | ✅ |
 | 6 | Reportes semanales/mensuales/anuales con comparación y gráfica, PDF, respaldo JSON/CSV y restauración | ✅ |
 | 7 | Pulido, documentación y pruebas de extremo a extremo de todas las fases | ✅ |
+| 8 | Asistente con IA, plan por etapas, *Mi semana* y avisos al teléfono (se activan en el servidor, paso 6) | ✅ |
 
-Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), avisos push, paleta INAOE (opcional), comparación agrupada y exportar imagen.
+Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
 ## Uso: entrenamiento
 1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
@@ -60,8 +61,20 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Músculos de la semana** (Progreso): cuerpo de frente y de espalda, más verde con más series (1 a 5, 6 a 9, 10 o más). El músculo que ayuda cuenta media serie. Tócalo para ver qué ejercicios lo trabajaron o ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
 - **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario, tu racha, tus récords y cuánto entrenaste cada día (series, volumen y minutos). **Nunca** tu peso, comidas, sueño, estudios, músculos ni notas.
 - **Comparar**: tabla por ejercicio y duelo uno a uno. *Fuerza total* usa kilos (1RM estimado o mejor peso). *Fuerza relativa* usa puntos DOTS (peso corporal y sexo) y solo aparece quien la activa: con los puntos y los kilos alguien podría calcular su peso aproximado. Solo se comparan los ejercicios de la biblioteca que tengan peso.
-- Las solicitudes, 💪 y comentarios se ven al abrir la app (punto en *Perfil*), no como notificación del teléfono.
+- Las solicitudes, 💪 y comentarios se ven al abrir la app (punto en *Perfil*), no como notificación del teléfono (los avisos del teléfono son solo el resumen semanal).
 - Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
+
+## Uso: asistente
+- **Abrirlo**: botón redondo con la pesa, abajo a la derecha. Se esconde al bajar y vuelve al subir. No sale durante un entrenamiento.
+- **Comida**: escribe lo que comiste como te salga, una comida o el día completo ("desayuné 3 huevos con 2 tortillas, a las 3 comí…"). Sale una tabla con cada alimento y **nada se guarda hasta que toques *Agregar***. Toca un renglón para cambiar gramos o alimento, y la hora para moverla; *Corregir* lo hace por escrito. Después de guardar puedes *Deshacer*.
+- **De dónde salen los macros**: la IA solo identifica el alimento y la cantidad; los números son de la tabla de la app. *supuesto* = no lo dijiste y se asumió. *estimado* = no está en la tabla y el valor es aproximado.
+- **Hora**: si no la dices, usa la de ahora o la de costumbre en esa comida, marcada *aprox.*
+- **Cambios**: "pesé 79.4", "sube mi proteína a 160", "dormí de 11 a 6", "mi meta es 75 kg". Ves el antes y el después y confirmas. No acepta metas de menos de 1,500 kcal.
+- **Plan por etapas**: "quiero bajar grasa y luego subir músculo" arma etapas con fecha. Al terminar una, *Mi semana* propone la siguiente con sus calorías.
+- **Mi semana**: números, logros, qué mejorar y lo que toca decidir. El número verde avisa que hay algo nuevo. No usa IA: son reglas de la app, y funciona aunque el chat no esté activado.
+- **Avisos**: un resumen los domingos entre 7 y 8 p. m., aunque la app esté cerrada. Se activan en *Mi semana*. Nunca muestran tu peso ni tu grasa. En el iPhone requieren iOS 16.4 o posterior y la app instalada.
+- **Límites**: 15 mensajes al día por persona. Solo habla de comida, entrenamiento, cuerpo, sueño y metas. No es consejo médico.
+- **Qué sale del teléfono**: tu mensaje, la lista de alimentos (con los tuyos) y un resumen (tu día, tus metas, último peso, sueño y semana), sin tu nombre ni tu correo, van a Groq para responder. Lo que escribas en el mensaje va tal cual.
 
 ## Uso: reportes
 Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana (lunes a domingo), un mes o un año; si corriges un día pasado, ese periodo se recalcula. Cada reporte compara contra el periodo anterior y trae una gráfica de los últimos 8. **Exportar PDF** abre la hoja de impresión de iOS: pellizca la vista previa hacia afuera y comparte/guarda el PDF.
@@ -76,7 +89,7 @@ Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana
 ## Seguridad: qué es público y qué no
 - La configuración web de Firebase (`js/config.js`) **es pública por diseño**: solo identifica el proyecto. Cualquiera la ve al abrir la app.
 - Lo que protege tus datos son las **reglas de Firestore** (`firestore.rules`): solo tú, con sesión iniciada y con invitación aceptada, puedes leer o escribir `users/<tu uid>`. Las reglas también validan cada campo.
-- **Secreto de verdad**: la clave JSON de la cuenta de servicio. Vive **solo** en Propiedades del script de Apps Script. Nunca la subas al repo (`.gitignore` ya bloquea los nombres típicos).
+- **Secretos de verdad**: la clave JSON de la cuenta de servicio y la clave de Groq. Viven **solo** en Propiedades del script de Apps Script. Nunca las subas al repo (`.gitignore` ya bloquea los nombres típicos).
 - Sin Cloud Functions no se puede impedir que alguien cree una cuenta de Firebase Auth, pero sin invitación no puede leer ni guardar nada.
 
 ---
@@ -142,6 +155,15 @@ git push
 3. En la app toca **"Ya me dieron acceso: comprobar"**. Entrarás como admin.
 4. Para invitar a alguien: **Perfil → Configuración → Invitaciones (admin) → Crear código**. El código se muestra una sola vez.
 
+### 6. Activar el asistente y los avisos (opcional)
+1. **Clave de la IA**: entra a <https://console.groq.com>, crea tu cuenta (plan gratis, sin tarjeta) y en **API Keys → Create API Key** copia la clave.
+2. **Clave de avisos**: Firebase → ⚙ **Configuración del proyecto → Cloud Messaging → Certificados push web → Generar par de claves**. Copia la que se muestra (es pública).
+3. Apps Script: pega el `Macros.gs` y el `appsscript.json` nuevos y guarda.
+4. **⚙ → Propiedades del script → Agregar**: `GROQ_API_KEY` = la del paso 1; `VAPID_PUBLICA` = la del paso 2.
+5. Elige la función `instalarAvisosSemanales` → **Ejecutar** y autoriza. Una sola vez.
+6. **Implementar → Administrar implementaciones → ✏ → Versión: Nueva → Implementar**.
+7. En el iPhone: abre el asistente → *Mi semana* → **Activar avisos** → **Enviar prueba**.
+
 ---
 
 ## Desarrollo local
@@ -172,10 +194,12 @@ node pruebas/e2e/apariencia.mjs docs/capturas # tema y tamaño de letra
 node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidrio
 node pruebas/e2e/musculos.mjs docs/capturas # músculos de la semana, racha y récords del perfil
 node pruebas/e2e/social.mjs docs/capturas   # dos personas: QR con cámara simulada, feed, comparar y borrado
+node pruebas/e2e/asistente.mjs docs/capturas # chat con servidor simulado, confirmaciones, plan y Mi semana
 node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el teléfono y se actualiza sola
 node pruebas/e2e/actualizacion.mjs
 ```
-- `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`.
+- `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`. También genera `js/vendor/avisos.js` (Cloud Messaging), que se carga solo al activar los avisos.
+- Los íconos se generan con `npm run iconos` desde el dibujo de `js/ui/pesa.js`.
 - `js/vendor/zxing.js` es el lector de códigos de barras y QR (y el generador de QR) ZXing (Apache-2.0), se carga solo al usarlo: `npm run vendor:zxing`.
 - `js/vendor/lector/` son copias sin cambios de PDF.js y Tesseract.js con español (Apache-2.0, licencias en la carpeta); se descargan solo al subir el primer estudio: `npm run vendor:lector`.
 - `datos/alimentos.json` se genera desde el CSV *SR Legacy* de USDA FoodData Central (dominio público) con `node tools/alimentos-usda.mjs <carpeta-del-csv>`; la lista curada en español está en `tools/alimentos-lista.mjs`.
@@ -203,6 +227,9 @@ Lo que no se puede probar en un navegador de computadora:
 12. **Vidrio**: desliza Hoy: el contenido se ve pasar detrás de la barra de abajo. Con *Reducir transparencia* activado en iOS la barra es sólida.
 13. **Preguntas**: en un entrenamiento toca Descartar: sale una tarjeta de la app, no la alerta del sistema. Cancelar o tocar fuera no borra nada.
 14. **Amigos**: con dos teléfonos, uno abre *Perfil → Mi QR* y el otro *Mi QR → Escanear el de un amigo*. Debe sonar el pitido y llegar la solicitud. Acéptala y publiquen un entrenamiento con foto de la cámara y otro con una de la galería.
+15. **Asistente**: escribe una comida, revisa la tabla, agrégala y deshaz. Con el teclado abierto se ven el último mensaje y la caja de escribir; al enviar, el teclado se cierra.
+16. **Avisos**: *Mi semana → Activar avisos → Enviar prueba*, cierra la app y bloquea el teléfono: debe llegar. Al tocarlo abre *Mi semana*.
+17. **Ícono nuevo**: iOS suele conservar el anterior. Si no cambia, quita la app de la pantalla de inicio y agrégala otra vez desde Safari (tendrás que iniciar sesión; tus datos están en la nube).
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

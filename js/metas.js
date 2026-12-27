@@ -34,6 +34,10 @@ export function hitos(meta) {
 
 export const pasoSemanal = (meta) => r2((meta.objetivo - meta.inicio) / (diasEntre(meta.fechaIni, meta.fechaFin) / 7 || 1));
 
+/** Etapa de mantener: empieza y termina en el mismo valor. Dentro de ±1 % del peso (o ±1 punto de grasa) va bien. */
+export const esMantener = (meta) => PROGRESIVAS.includes(meta.tipo) && typeof meta.inicio === 'number' && meta.inicio === meta.objetivo;
+const margenMantener = (meta) => (meta.tipo === 'peso' ? Math.max(0.5, meta.objetivo * 0.01) : 1);
+
 function tolerancia(meta) {
   const paso = Math.abs(pasoSemanal(meta));
   if (meta.tipo === 'peso') return Math.max(0.2, paso);
@@ -57,7 +61,11 @@ export function estadoMeta(meta, actual, fecha) {
     const dif = r2(actual - esp);
     return { estado: dif >= -meta.objetivo / 7 ? 'en ritmo' : 'atrasado', esperado: esp, diferencia: dif };
   }
-  const dir = Math.sign(meta.objetivo - meta.inicio) || 1;
+  if (esMantener(meta)) {
+    const dif = r2(actual - meta.objetivo);
+    return { estado: Math.abs(dif) <= margenMantener(meta) ? 'en ritmo' : 'fuera de rango', esperado: meta.objetivo, diferencia: dif };
+  }
+  const dir = Math.sign(meta.objetivo - meta.inicio);
   if ((actual - meta.objetivo) * dir >= 0) return { estado: 'cumplida', esperado: meta.objetivo, diferencia: r2(actual - meta.objetivo) };
   const esp = esperado(meta, fecha);
   const dif = r2(actual - esp);
@@ -81,7 +89,12 @@ export function riesgoRitmo(meta, pesoKg) {
  */
 export function propuestas(meta, actual, fecha) {
   if (!PROGRESIVAS.includes(meta.tipo) || actual === null || actual === undefined) return [];
-  const { estado } = estadoMeta(meta, actual, fecha);
+  const { estado, diferencia } = estadoMeta(meta, actual, fecha);
+  if (estado === 'fuera de rango') {
+    if (meta.tipo !== 'peso') return [];
+    const delta = diferencia > 0 ? -100 : 100;
+    return [{ tipo: 'kcal', delta, texto: `${delta > 0 ? 'Subir' : 'Bajar'} 100 kcal al día (en carbohidratos) para volver a tu peso.` }];
+  }
   if (!['atrasado', 'adelantado'].includes(estado)) return [];
   const res = [];
   const paso = pasoSemanal(meta);

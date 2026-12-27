@@ -22,6 +22,8 @@ export function crearEntorno() {
   let reloj = 1;
   const ahora = () => new Date(Date.UTC(2026, 0, 1) + reloj++ * 1000).toISOString();
   let fallarClaims = false;
+  const groq = [], avisos = [], disparadores = [];   // peticiones recibidas
+  let responderIA = () => resp(500), responderAviso = () => 200, hoy = '2026-03-08';
 
   function fetch(url, o = {}) {
     const metodo = (o.method || 'get').toLowerCase();
@@ -41,6 +43,22 @@ export function crearEntorno() {
       if (fallarClaims) return resp(500);
       usuarios.get(cuerpo.localId).customAttributes = cuerpo.customAttributes;
       return resp(200, { localId: cuerpo.localId });
+    }
+    if (url === 'https://api.groq.com/openai/v1/chat/completions') {
+      groq.push({ ...cuerpo, clave: o.headers.Authorization });
+      const r = responderIA(cuerpo);
+      return r.getResponseCode ? r : resp(200, { choices: [{ message: { content: typeof r === 'string' ? r : JSON.stringify(r) } }] });
+    }
+    if (url === `https://fcm.googleapis.com/v1/projects/${PROYECTO}/messages:send`) {
+      if (!servicio) return resp(401);
+      avisos.push(cuerpo.message);
+      return resp(responderAviso(cuerpo.message));
+    }
+    const deUsuario = url.startsWith(FS + '/users/') && url.endsWith(':runQuery');
+    if (deUsuario) {
+      if (!servicio) return resp(403);
+      const q = cuerpo.structuredQuery, padre = `${url.slice(FS.length + 1, -':runQuery'.length)}/${q.from[0].collectionId}/`, desde = q.where?.fieldFilter.value.stringValue;
+      return resp(200, [...docs.entries()].filter(([r, d]) => r.startsWith(padre) && (!desde || d.fields.fecha.stringValue >= desde)).map(([r, d]) => ({ document: { name: `${FS}/${r}`, fields: d.fields } })));
     }
     if (url === `${FS}:runQuery`) {
       if (!servicio) return resp(403);
@@ -81,7 +99,14 @@ export function crearEntorno() {
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) || null }) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v) }) },
+    ScriptApp: {
+      WeekDay: { SUNDAY: 'domingo' },
+      getProjectTriggers: () => [...disparadores],
+      deleteTrigger: (t) => disparadores.splice(disparadores.indexOf(t), 1),
+      newTrigger: (f) => { const t = { getHandlerFunction: () => f, timeBased: () => t, onWeekDay: (d) => { t.dia = d; return t; }, atHour: (h) => { t.hora = h; return t; }, create: () => disparadores.push(t) }; return t; }
+    },
     Utilities: {
+      formatDate: () => hoy,
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, texto) => firmados(createHash(alg).update(String(texto), 'utf8').digest()),
       getUuid: () => randomUUID(),
@@ -93,7 +118,12 @@ export function crearEntorno() {
   vm.runInContext(readFileSync(new URL('../Macros.gs', import.meta.url), 'utf8'), contexto);
 
   return {
-    contexto, docs, usuarios, cache,
+    contexto, docs, usuarios, cache, props, groq, avisos, disparadores, resp,
+    set ia(f) { responderIA = f; },
+    set aviso(f) { responderAviso = f; },
+    set hoy(v) { hoy = v; },
+    poner(ruta, datos) { docs.set(ruta, { fields: JSON.parse(JSON.stringify(contexto.aCampos_(datos))), updateTime: ahora() }); },
+    leer: (ruta) => (docs.has(ruta) ? JSON.parse(JSON.stringify(contexto.aObjeto_(docs.get(ruta).fields))) : null),
     set fallarClaims(v) { fallarClaims = v; },
     usuario(uid, email, claims) {
       usuarios.set(uid, { localId: uid, email, customAttributes: claims ? JSON.stringify(claims) : undefined });

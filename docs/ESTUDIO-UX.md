@@ -172,3 +172,11 @@ Cada pantalla deja a la vista lo que se usa a diario y pone el detalle a un toqu
 
 Por comprobar en un iPhone real: el difuminado bajo la hora, la altura de la barra de abajo mientras carga y la
 velocidad del lector de fotos.
+
+## Asistente (v21)
+- **Botón** de 60 px sobre la barra, en la zona del pulgar. Se esconde al bajar para no tapar contenido y cada pantalla deja espacio al final.
+- **Número** en lugar de tarjetas o globos: avisa sin interrumpir y se borra al abrir *Mi semana*.
+- **Nada se guarda sin confirmar** y siempre hay *Deshacer*: un error de la IA cuesta un toque, no un dato equivocado.
+- **Lo que no es seguro se marca** (*supuesto*, *estimado*, *aprox.*) con palabra y color.
+- Toques de 44 px o más. El teclado no sale al abrir y se cierra al enviar; el encabezado se encoge al escribir. Si falla la red, el mensaje se queda en la caja.
+- **Ícono**: contorno LED verde sobre negro. En modo claro, dentro de la app, la pesa es negra y plana.

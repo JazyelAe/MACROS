@@ -5,8 +5,9 @@ import { fechaLocal, sumarDias, idSemana, fechaCorta } from '../fechas.js';
 import { listarMetas, guardarMeta, cambiarMeta, borrarMeta } from '../datos-progreso.js';
 import { actualizarPerfil } from '../datos.js';
 import { catalogo } from '../datos-entreno.js';
-import { TIPOS_META, UNIDAD_META, PROGRESIVAS, SEMANALES, hitos, estadoMeta, riesgoRitmo, propuestas, avanzarHabilidad, pasoSemanal, tocaRevision } from '../metas.js';
+import { TIPOS_META, UNIDAD_META, PROGRESIVAS, SEMANALES, esMantener, hitos, estadoMeta, riesgoRitmo, propuestas, avanzarHabilidad, pasoSemanal, tocaRevision } from '../metas.js';
 import { contextoMetas } from './progreso.js';
+import { activada } from '../semana.js';
 import { nuevoId } from '../ids.js';
 
 const n2 = (x) => (x === null || x === undefined ? '–' : (Math.round(x * 100) / 100).toLocaleString('es-MX'));
@@ -81,10 +82,7 @@ async function detalle(main, ctx, m, metas) {
     recargar();
   });
   main.querySelector('#siguiente')?.addEventListener('click', () => {
-    cambiarMeta(uid, m.id, { estado: 'cumplida' });
-    const hoy = fechaLocal();
-    const dur = siguiente.fechaFin && siguiente.fechaIni ? Math.max(7, Math.round((Date.parse(siguiente.fechaFin) - Date.parse(siguiente.fechaIni)) / 86400000)) : 84;
-    cambiarMeta(uid, siguiente.id, { estado: 'activa', fechaIni: hoy, fechaFin: sumarDias(hoy, dur), ...(actual !== null && PROGRESIVAS.includes(siguiente.tipo) ? { inicio: actual } : {}) });
+    empezarSiguiente(uid, m, siguiente, actual);
     toast('Siguiente fase activa');
     location.hash = `#/meta/${siguiente.id}`;
   });
@@ -95,6 +93,12 @@ async function detalle(main, ctx, m, metas) {
     borrarMeta(uid, m.id);
     location.hash = '#/progreso';
   });
+}
+
+/** Cierra la etapa `m` y activa la siguiente desde hoy, con la duración que tenía planeada y tu valor actual como inicio. */
+export function empezarSiguiente(uid, m, siguiente, actual) {
+  cambiarMeta(uid, m.id, { estado: 'cumplida' });
+  cambiarMeta(uid, siguiente.id, activada(siguiente, actual, fechaLocal()));
 }
 
 function htmlHabilidad(m) {
@@ -213,6 +217,7 @@ async function editar(main, ctx, previa, anteriorId = null) {
       const el = form.querySelector('#ritmo'), r = form.querySelector('#riesgo');
       if (m.inicio !== null && m.objetivo !== null && m.fechaFin > m.fechaIni) {
         el.textContent = `${hitos(m).length} semanas · ${pasoSemanal(m) > 0 ? '+' : ''}${n2(pasoSemanal(m))} ${UNIDAD_META[m.tipo]} por semana.`;
+        if (esMantener(m)) el.textContent = `${hitos(m).length} semanas manteniendo ${n2(m.objetivo)} ${UNIDAD_META[m.tipo]}.`;
         const aviso = riesgoRitmo(m, m.inicio);
         r.hidden = !aviso; r.textContent = aviso || '';
       } else el.textContent = '';
@@ -226,7 +231,7 @@ async function editar(main, ctx, previa, anteriorId = null) {
         const datos = { ...m, nombre: (m.nombre || '').trim().slice(0, 60) || TIPOS_META[m.tipo] };
         if (prog) {
           if (!(typeof m.inicio === 'number' && typeof m.objetivo === 'number')) throw new Error('Escribe el valor de inicio y el objetivo.');
-          if (m.inicio === m.objetivo) throw new Error('El objetivo debe ser distinto del inicio.');
+          if (m.inicio === m.objetivo && m.tipo === 'fuerza') throw new Error('El objetivo debe ser distinto del inicio.');   // en peso y grasa, igual = mantener
           if (!(m.fechaFin > m.fechaIni)) throw new Error('La fecha final debe ser después de la inicial.');
         } else if (sem) {
           if (!(m.objetivo > 0)) throw new Error('Escribe el objetivo semanal.');

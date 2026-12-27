@@ -17,7 +17,12 @@ export function registrar(correo, clave) {
 }
 export const entrar = (correo, clave) => signInWithEmailAndPassword(auth, correo.trim(), clave);
 export const recuperar = (correo) => sendPasswordResetEmail(auth, correo.trim());
-export const salir = () => signOut(auth);
+/** Al salir, este teléfono deja de recibir los avisos de la cuenta. */
+export async function salir() {
+  const { desactivarAvisos } = await import('./avisos.js');
+  await Promise.race([desactivarAvisos().catch(() => {}), new Promise((si) => setTimeout(si, 4000))]);
+  return signOut(auth);
+}
 
 /** Claims del token (miembro, admin). `forzar` pide un token nuevo al servidor. */
 export async function claims(forzar = false) {
@@ -29,11 +34,12 @@ export async function claims(forzar = false) {
 
 /** Llama a una acción del backend de Apps Script con el token de sesión. */
 export async function backend(accion, datos = {}) {
-  // Con emuladores nunca se llama al backend real.
-  if (!APPS_SCRIPT_URL || usaEmulador) throw new Error('El backend de invitaciones aún no está configurado (APPS_SCRIPT_URL).');
+  // Con emuladores nunca se llama al backend real; las pruebas pueden poner uno simulado.
+  const url = usaEmulador ? sessionStorage.getItem('macros-backend-prueba') : APPS_SCRIPT_URL;
+  if (!url) throw new Error('El backend de invitaciones aún no está configurado (APPS_SCRIPT_URL).');
   if (!navigator.onLine) throw Object.assign(new Error(), { code: 'auth/network-request-failed' });
   const idToken = await auth.currentUser.getIdToken();
-  const r = await fetch(APPS_SCRIPT_URL, {
+  const r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // evita el preflight CORS, que Apps Script no admite
     body: JSON.stringify({ accion, idToken, ...datos })
@@ -52,6 +58,7 @@ export async function canjearInvitacion(codigo) {
 export async function eliminarCuenta(clave) {
   const u = auth.currentUser;
   await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, clave));
+  await backend('borrarAsistente').catch(() => {});   // servidor sin actualizar o sin asistente: no hay nada que borrar
   await borrarSocial(u.uid);
   await borrarTodosMisDatos(u.uid);
   await deleteUser(u);

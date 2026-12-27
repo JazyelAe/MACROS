@@ -28,6 +28,8 @@ import { pantallaRespaldo } from './ui/respaldo.js';
 import { usarPerfil } from './datos-dias.js';
 import { generarReportes } from './datos-progreso.js';
 import { cargando } from './ui/carga.js';
+import { montarAsistente, mostrarBoton, cerrarSesionAsistente, abrirAsistente } from './ui/chat.js';
+import { refrescarAvisos } from './avisos.js';
 import { pantallaConfiguracion, pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
 
 const main = $('#app');
@@ -76,6 +78,7 @@ function modoSinBarra() {
   barra.hidden = true;
   pestanas.hidden = true;
   main.classList.add('sin-barra');
+  mostrarBoton(false);
 }
 
 function modoApp() {
@@ -85,9 +88,24 @@ function modoApp() {
   main.classList.remove('sin-barra');
   pestanas.innerHTML = Object.entries(RUTAS).filter(([, r]) => r.pestana)
     .map(([k, r]) => `<a href="#/${k}" data-ruta="${k}">${r.icono}<span>${esc(r.titulo)}</span></a>`).join('');
+  montarAsistente(ctx, () => {   // al cerrar el chat con algo guardado, la pantalla de abajo se actualiza; los formularios no se tocan
+    if (REFRESCABLES.includes(visita.ruta)) { const y = scrollY; irA(); requestAnimationFrame(() => scrollTo(0, y)); }
+  });
   irA();
   revisarNovedades(true);
+  refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message));
+  abrirDesdeAviso();
 }
+
+/* Tocar un aviso del teléfono abre "Mi semana". */
+function abrirDesdeAviso() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('ver') !== 'semana') return;
+  q.delete('ver');
+  history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
+  if (!activa.sesion) abrirAsistente('semana');
+}
+navigator.serviceWorker?.addEventListener('message', (ev) => { if (ev.data?.tipo === 'ver-semana' && ctx.perfil && !activa.sesion) abrirAsistente('semana'); });
 
 /* Solicitudes, 💪 y comentarios: se revisan al abrir y al volver a la app (como mucho cada 2 minutos), no con notificaciones. */
 let ultimaRevision = 0;
@@ -107,6 +125,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) revi
 function mostrarBarras() {
   barra.hidden = false;
   pestanas.hidden = false;
+  mostrarBoton(visita.ruta !== 'sesion');
 }
 
 // Volver: a la pantalla anterior de la app; si se abrió directo aquí, a la pestaña a la que pertenece.
@@ -155,10 +174,12 @@ function irA() {
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
   visita = { ruta, repintados: 0 };
+  if (!pestanas.hidden) mostrarBoton(ruta !== 'sesion');
 }
 
 /* ---------- Datos nuevos: la pantalla se pintó con lo guardado y el servidor trajo algo distinto ---------- */
 const REPINTABLES = ['hoy', 'entreno', 'comida', 'progreso', 'musculos', 'agua', 'sueno', 'perfil'];
+const REFRESCABLES = [...REPINTABLES, 'metas', 'objetivos', 'configuracion'];
 let visita = { ruta: '', repintados: 0 }, turno = 0;
 // No se repinta mientras hay algo a medias: una ventana, un campo activo, un detalle abierto o la carga inicial.
 const ocupada = () => document.querySelector('dialog[open], .modal, press-carga') || main.querySelector('details[open]')
@@ -254,7 +275,7 @@ function iniciar() {
   }
   alCambiarSesion((usuario) => {
     if (usuario) alEntrar(usuario);
-    else { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; olvidarSocial(); modoSinBarra(); pantallaAcceso(main); }
+    else { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; olvidarSocial(); cerrarSesionAsistente(); modoSinBarra(); pantallaAcceso(main); }
   });
 }
 

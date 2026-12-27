@@ -163,6 +163,13 @@ try {
   await a.click('a[data-ruta=perfil]');
   await a.locator('#globo:not([hidden])').waitFor();
   await capturar(a, carpeta, '99-perfil-aviso');
+  for (const [k, donde] of [['records', 'Récords'], ['calendario', 'Calendario']]) {
+    await a.locator(`[data-ir=${k}]`).click();
+    ok(`El número lleva a ${donde}`, (await a.locator('#pestanas-perfil [aria-selected=true], #pestanas-perfil [aria-pressed=true]').innerText()).includes(donde));
+  }
+  await a.locator('[data-ver=entrenos]').click();   // la pestaña se recuerda
+  const num = await a.locator('.cab-datos .numeros > *').evaluateAll((l) => l.map((x) => ({ linea: getComputedStyle(x).textDecorationLine, alinea: getComputedStyle(x).textAlign, y: Math.round(x.getBoundingClientRect().y), alto: x.offsetHeight, flecha: x.textContent.includes('›') })));
+  ok('Los tres números se ven igual: centrados, sin subrayado ni flecha', num.length === 3 && num.every((x) => x.linea === 'none' && x.alinea === 'center' && !x.flecha && x.y === num[0].y && x.alto >= 44), JSON.stringify(num));
   await a.locator('.ir-amigos').click();
   ok('El número de amigos avisa de la solicitud y abre la lista', await a.evaluate(() => location.hash) === '#/amigos');
   await a.getByRole('button', { name: 'Aceptar' }).waitFor();
@@ -216,9 +223,9 @@ try {
 
   /* ---------- Perfil del amigo ---------- */
   await ir(b, `persona/${ana}`);
-  await b.getByRole('button', { name: 'Calendario' }).click();
+  await b.getByRole('button', { name: 'Calendario', exact: true }).click();
   await b.locator(`[data-fecha="${hoy}"]`).waitFor();
-  await b.getByRole('button', { name: 'Récords' }).click();
+  await b.getByRole('button', { name: 'Récords', exact: true }).click();
   await b.locator('#contenido').getByText('Sentadilla con barra').waitFor();
   await capturar(b, carpeta, '98-amigo');
   await b.getByRole('button', { name: /Ver la foto de Ana/ }).click();

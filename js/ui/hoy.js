@@ -127,7 +127,7 @@ async function avisos(cont, ctx) {
 }
 
 /** Gasto adaptativo: se calcula una vez por semana (lee hasta 35 días) y se guarda el resultado en el perfil. */
-async function adaptativoSemanal(ctx, semana) {
+export async function adaptativoSemanal(ctx, semana) {
   const p = ctx.perfil;
   if (!p.metasMacro) return null;
   // Ya calculado esta semana con datos suficientes: no se vuelve a leer. Si faltaban datos (o la meta de peso),
