@@ -15,14 +15,15 @@ export async function registrarSW() {
   if (!('serviceWorker' in navigator)) return;
   // Solo se recarga al cambiar de una versión a otra; en la primera instalación (sin SW previo)
   // clients.claim() también dispara controllerchange y recargar borraría lo que el usuario escribe.
-  const habiaControlador = Boolean(navigator.serviceWorker.controller);
+  let habiaControlador = Boolean(navigator.serviceWorker.controller);
   registro = await navigator.serviceWorker.register('sw.js', { scope: './' });
   registro.addEventListener('updatefound', () => {
     const nuevo = registro.installing;
     nuevo?.addEventListener('statechange', () => { if (nuevo.state === 'installed') revisarAviso(); });
   });
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (recargando || !habiaControlador) return;
+    if (!habiaControlador) { habiaControlador = true; return; }   // la siguiente vez ya es una actualización, aunque no se haya cerrado la app
+    if (recargando) return;
     recargando = true;
     location.reload();
   });

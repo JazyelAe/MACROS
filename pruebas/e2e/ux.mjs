@@ -21,21 +21,14 @@ try {
   await p.locator('dialog .fila-ej').first().waitFor();
   ok('El selector muestra primero lo usado hace poco', (await p.locator('dialog .fila-ej').first().innerText()).includes('Remo con barra'));
   await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 }).catch(() => {});
-  const anim = await p.evaluate(async () => {
-    const d = document.querySelector('dialog .dibujo');
-    const img = new Image(); img.src = getComputedStyle(d).maskImage.slice(5, -2); await img.decode();
-    const pos = () => getComputedStyle(d).maskPosition;
-    const vistas = new Set();
-    for (let i = 0; i < 12; i++) { vistas.add(pos()); await new Promise((r) => setTimeout(r, 200)); }
-    return { ancho: img.naturalWidth, alto: img.naturalHeight, vistas: [...vistas] };
+  await p.locator('dialog .mini-ej.corre').first().waitFor();
+  const lista = await p.evaluate(async () => {
+    const m = document.querySelector('dialog .mini-ej.corre'), vistas = new Set();
+    for (let i = 0; i < 20; i++) { vistas.add(getComputedStyle(m).backgroundPosition); await new Promise((r) => { setTimeout(r, 90); }); }
+    const caja = document.querySelector('#lista').getBoundingClientRect(), todas = [...document.querySelectorAll('dialog .mini-ej')], fuera = todas.filter((x) => { const r = x.getBoundingClientRect(); return r.bottom < caja.top || r.top > caja.bottom; });
+    return { vistas: vistas.size, filas: todas.length, corren: todas.filter((x) => x.classList.contains('corre')).length, correnFuera: fuera.filter((x) => x.classList.contains('corre')).length, bajadas: performance.getEntriesByType('resource').filter((r) => r.name.includes('/img/anim/')).length };
   });
-  ok('El dibujo carga y alterna entre dos posiciones', anim.ancho === 768 && anim.alto === 768 && anim.vistas.length === 2, JSON.stringify(anim));
-  const rotas = await p.evaluate(async () => {
-    const { ejercicios } = await (await fetch('datos/ejercicios.json')).json();
-    const r = await Promise.all(ejercicios.filter((e) => e.img).map(async (e) => ((await fetch(`img/ejercicios/${e.id}.webp`)).ok ? null : e.id)));
-    return { n: r.length, faltan: r.filter(Boolean) };
-  });
-  ok('Todos los dibujos anunciados existen', rotas.n === 254 && !rotas.faltan.length, `${rotas.n}, faltan ${rotas.faltan}`);
+  ok('En la lista se mueven solo los que están a la vista, y solo esos se bajan', lista.vistas > 5 && lista.filas > 200 && lista.corren > 2 && lista.corren < 14 && lista.correnFuera === 0 && lista.bajadas < 20, JSON.stringify(lista));
   await capturar(p, carpeta, '70-selector');
   await p.selectOption('#f-grupo', 'espalda');
   await p.selectOption('#f-equipo', 'polea');
@@ -45,9 +38,19 @@ try {
   await elegir(p, 'Remo con barra').click();
   await elegir(p, 'Dominadas').click();
   await p.locator('dialog [data-ver=b-dominadas]').click();
-  await p.locator('.hoja .grande-ej').waitFor();
-  const capas = await p.$$eval('.hoja .grande-ej .dibujo', (ds) => ds.map((d) => [getComputedStyle(d).backgroundColor, getComputedStyle(d).maskPosition].join(' ')));
-  ok('La ficha muestra el movimiento en grande, con la línea y el músculo en colores distintos', capas.length === 2 && capas[0] !== capas[1] && /100%$/.test(capas[1]), capas.join(' | '));
+  await p.locator('.hoja .mov.listo').waitFor();
+  const pos = () => p.$eval('.mov-tira', (x) => getComputedStyle(x).backgroundPosition), vistas = new Set();
+  for (let i = 0; i < 24; i++) { vistas.add(await pos()); await p.waitForTimeout(60); }
+  const ficha = (await p.locator('.hoja .datos').innerText()).replace(/\n/g, ' ');
+  ok('La ficha muestra el movimiento completo en grande y qué músculos trabajan', vistas.size > 6 && ficha.includes('Trabaja Espalda') && ficha.includes('También ayuda Bíceps, Antebrazo'), `${vistas.size} cuadros. ${ficha}`);
+  await p.getByRole('button', { name: 'Pausar' }).click();
+  const quieta = await pos();
+  await p.waitForTimeout(400);
+  ok('Se puede pausar donde se quiera', await pos() === quieta && await p.getByRole('button', { name: 'Ver el movimiento' }).isVisible());
+  const mov = await p.locator('.mov').boundingBox(), arrastrar = async (u) => { await p.mouse.move(mov.x + mov.width / 2, mov.y + 80); await p.mouse.down(); await p.mouse.move(mov.x + mov.width * u, mov.y + 80, { steps: 5 }); const x = await pos(); await p.mouse.up(); return x; };
+  const [izq, der] = [await arrastrar(0.02), await arrastrar(0.98)];
+  ok('Pasando el dedo se recorre de principio a fin', izq === '0px 0%' && der === '0px 100%' && await pos() === der, `${izq} → ${der}`);
+  await p.getByRole('button', { name: 'Ver el movimiento' }).click();
   await p.waitForTimeout(300);
   await capturar(p, carpeta, '71-ficha');
   await p.locator('.hoja [data-cerrar]').click();
@@ -122,12 +125,17 @@ try {
     `${ejs.map((e) => e.ejercicioId)} ${sr.map((x) => x.tipo)} ${sr[1]?.rir} ${ejs[1].notas}`);
 
   // --- Sin conexión: el selector y sus dibujos ---
-  await p.waitForFunction(async () => (await (await caches.open('macros-img-v2')).keys()).length === 254, null, { timeout: 30000 });
+  await p.waitForFunction(async () => (await (await caches.open('macros-img-v3')).keys()).filter((r) => r.url.includes('/img/mini/')).length === 254, null, { timeout: 30000 });
   await contexto.setOffline(true);
   await p.locator('#agregar-ej').click();
   await p.locator('dialog .fila-ej').first().waitFor();
-  const off = await p.evaluate(async () => { const i = new Image(); i.src = 'img/ejercicios/b-prensa-piernas.webp?x=1'; await i.decode(); return i.naturalWidth; }).catch((e) => e.message);
-  ok('Sin conexión se ven los dibujos', off === 768, String(off));
+  const off = await p.evaluate(async () => { const i = new Image(); i.src = 'img/mini/b-prensa-piernas.webp?x=1'; await i.decode(); return i.naturalWidth; }).catch((e) => e.message);
+  ok('Sin conexión se ven los dibujos', off === 160, String(off));
+  await p.locator('dialog #q, dialog input[type=search]').first().fill('curl araña');
+  await p.locator('dialog [data-ver=b-curl-arana]').click();
+  await p.getByText('Sin conexión. El movimiento se baja').waitFor();
+  ok('Sin conexión, el movimiento que no se ha visto lo dice y deja la figura fija', await p.locator('.mov-fijo').evaluate((x) => x.naturalWidth === 160 && getComputedStyle(x).visibility === 'visible'));
+  await p.locator('.hoja [data-cerrar]').click();
   await p.locator('dialog [data-cerrar]').first().click();
   await contexto.setOffline(false);
   await p.getByRole('button', { name: 'Descartar entrenamiento' }).click(); await aceptar(p);

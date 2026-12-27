@@ -11,14 +11,16 @@ import { conAro, tarjetaRacha, tarjetaMes, vitrina } from './racha.js';
 import { biblioteca, rutinas } from '../datos-entreno.js';
 import { fechaLocal, fechaCorta } from '../fechas.js';
 import { recortar, verFoto } from './recorte.js';
-import { normalizarUsuario, errorUsuario, sugerirUsuario, textoQR, codigoDeQR, hace, vitrinaDe } from '../social.js';
+import { normalizarUsuario, errorUsuario, sugerirUsuario, textoQR, codigoDeQR, vitrinaDe } from '../social.js';
 import {
   leerSocial, leerPrivado, guardarSocial, sincronizarSocial, amigos, personas, publicaciones, solicitudesRecibidas, solicitudesEnviadas,
-  solicitar, aceptar, guardarVitrina, quitarSolicitud, quitarAmigo, cambiarCodigo, leerAvisos, borrarAvisos
+  solicitar, aceptar, guardarVitrina, marcarVistosDe, quitarSolicitud, quitarAmigo, cambiarCodigo
 } from '../datos-social.js';
 
 const avisarNovedades = () => dispatchEvent(new CustomEvent('macros-novedades'));
 const engrane = `<a class="boton redondo" href="#/configuracion" aria-label="Configuración">${ICONOS.ajustes}</a>`;
+export const etiquetaCampana = (n) => (n ? `Novedades, ${n} sin ver` : 'Novedades');
+const campana = (n) => `<a class="boton redondo campana" href="#/novedades" aria-label="${etiquetaCampana(n)}">${ICONOS.campana}<i class="globo" id="globo" ${n ? '' : 'hidden'}>${n || ''}</i></a>`;
 const estado = new Map();   // pestaña abierta de cada perfil
 
 /* ---------- Tu perfil ---------- */
@@ -35,13 +37,13 @@ export async function pantallaPerfil(main, ctx) {
   if (!s) { crear(main, ctx); return; }
   const ejs = await porId();
   main.innerHTML = `
-    <div class="fila entre cab-perfil"><h2>@${esc(s.username)}</h2>${engrane}</div>
+    <div class="fila entre cab-perfil"><h2>@${esc(s.username)}</h2><div class="fila">${campana(ctx.novedades)}${engrane}</div></div>
     <div id="cabecera"></div>
     <div class="acciones-perfil dos"><a class="boton" href="#/editar-perfil">Editar perfil</a><a class="boton primario" href="#/qr">Mi QR</a></div>
     <div id="logros"></div>${htmlPestanas(uid)}<div id="contenido"></div>`;
   let cuantos = null;
   const pintar = () => {
-    main.querySelector('#cabecera').innerHTML = cabecera(s, `<a class="ir-amigos" href="#/amigos"><b id="n-amigos">${cuantos ?? '–'}</b><span>${cuantos === 1 ? 'amigo' : 'amigos'}</span><i class="globo" id="globo" ${ctx.novedades ? '' : 'hidden'}>${ctx.novedades || ''}</i></a>`);
+    main.querySelector('#cabecera').innerHTML = cabecera(s, `<a class="ir-amigos" href="#/amigos"><b id="n-amigos">${cuantos ?? '–'}</b><span>${cuantos === 1 ? 'amigo' : 'amigos'}</span></a>`);
     main.querySelector('#logros').innerHTML = vitrina(s, ejs, { propia: true }) + tarjetaRacha(s, { propia: true }) + tarjetaMes(s);
   };
   pintar();
@@ -166,7 +168,7 @@ function crear(main, ctx) {
   formulario(main, ctx, null, () => { toast('Tu perfil está listo'); main.innerHTML = ''; scrollTo(0, 0); pantallaPerfil(main, ctx); });
 }
 /** Las demás pantallas sociales necesitan que ya tengas perfil. */
-async function conPerfil(main, ctx) {
+export async function conPerfil(main, ctx) {
   main.innerHTML = htmlCarga('Cargando');
   const s = await leerSocial(ctx.usuario.uid);
   if (!s) location.hash = '#/perfil';
@@ -206,29 +208,30 @@ function escanearAmigo(uid) {
 }
 
 /* ---------- Amigos y feed ---------- */
+export const htmlSolicitudes = (rec) => (rec.length ? `<section class="tarjeta vidrio renglones" id="recibidas"><h2 class="cab-lista">Quieren ser tus amigos</h2>${rec.map((r) => `<div class="solicitud" data-id="${esc(r.id)}"><div class="renglon">${avatar(r)}<span class="renglon-texto"><b>${esc(r.nombre)}</b><small>@${esc(r.username)}</small></span></div>
+      <div class="fila"><button type="button" class="boton" data-no>Rechazar</button><button type="button" class="boton primario" data-si>Aceptar</button></div></div>`).join('')}</section>` : '');
+export function activarSolicitudes(main, uid, rec, alResponder) {
+  main.querySelector('#recibidas')?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'), r = rec.find((x) => x.id === b?.closest('[data-id]').dataset.id);
+    if (r) conCarga(b, async () => { if ('si' in b.dataset) { await aceptar(uid, r); toast(`Tú y @${r.username} ya son amigos`); } else await quitarSolicitud(r.id); alResponder(); });
+  });
+}
 export async function pantallaAmigos(main, ctx) {
   const uid = ctx.usuario.uid, s = await conPerfil(main, ctx);
   if (!s) return;
   const vacia = () => [];
-  const [gente, rec, env, avs] = await Promise.all([personas(uid), solicitudesRecibidas(uid).catch(vacia), solicitudesEnviadas(uid).catch(vacia), leerAvisos(uid).catch(vacia)]);
+  const [gente, rec, env] = await Promise.all([personas(uid), solicitudesRecibidas(uid).catch(vacia), solicitudesEnviadas(uid).catch(vacia)]);
   const mapa = Object.fromEntries(gente.map((p) => [p.uid, p])), otros = gente.filter((p) => !p.yo);
   main.innerHTML = `
-    ${rec.length ? `<section class="tarjeta vidrio renglones" id="recibidas"><h2 class="cab-lista">Quieren ser tus amigos</h2>${rec.map((r) => `<div class="solicitud" data-id="${esc(r.id)}"><div class="renglon">${avatar(r)}<span class="renglon-texto"><b>${esc(r.nombre)}</b><small>@${esc(r.username)}</small></span></div>
-      <div class="fila"><button type="button" class="boton" data-no>Rechazar</button><button type="button" class="boton primario" data-si>Aceptar</button></div></div>`).join('')}</section>` : ''}
-    ${avs.length ? `<section class="tarjeta vidrio" id="avisos"><div class="fila entre"><h2 style="margin:0">Novedades</h2><button type="button" class="enlace chico subrayado" id="leidas">Marcar como vistas</button></div>
-      <ul class="lista">${avs.slice(0, 8).map((a) => `<li><span><b>@${esc(a.username)}</b> ${a.tipo === 'animo' ? 'te dio 💪' : 'comentó tu publicación'}<small class="sub">${esc(hace(a.ts))}</small></span></li>`).join('')}</ul>${avs.length > 8 ? `<p class="suave chico" style="margin:8px 0 0">y ${avs.length - 8} más</p>` : ''}</section>` : ''}
+    ${htmlSolicitudes(rec)}
     <div class="tira-amigos">${otros.map((p) => `<a href="#/persona/${esc(p.uid)}">${avatar(p, 60)}<small>${esc(p.username)}</small></a>`).join('')}<a href="#/qr"><span class="avatar mas" style="--tam:60px">${ICONOS.mas}</span><small>Agregar</small></a></div>
     ${env.length ? `<section class="tarjeta vidrio renglones" id="enviadas">${env.map((r) => `<div class="renglon"><span class="renglon-texto"><b>@${esc(r.paraUsername)}</b><small>Falta que acepte tu solicitud</small></span><button type="button" class="boton chico" data-cancelar="${esc(r.id)}">Cancelar</button></div>`).join('')}</section>` : ''}
     ${otros.length ? '<a class="boton bloque comparar-todos" href="#/comparar">Comparar fuerza</a>' : ''}
     <div id="feed"></div>`;
 
   const repetir = () => { if (main.isConnected) pantallaAmigos(main, ctx); avisarNovedades(); };
-  main.querySelector('#recibidas')?.addEventListener('click', (ev) => {
-    const b = ev.target.closest('button'), r = rec.find((x) => x.id === b?.closest('[data-id]').dataset.id);
-    if (r) conCarga(b, async () => { if ('si' in b.dataset) { await aceptar(uid, r); toast(`Tú y @${r.username} ya son amigos`); } else await quitarSolicitud(r.id); repetir(); });
-  });
+  activarSolicitudes(main, uid, rec, repetir);
   main.querySelector('#enviadas')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-cancelar]'); if (b) conCarga(b, async () => { await quitarSolicitud(b.dataset.cancelar); repetir(); }); });
-  main.querySelector('#leidas')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await borrarAvisos(uid, avs.map((a) => a.id)); main.querySelector('#avisos').remove(); avisarNovedades(); }));
 
   const feed = main.querySelector('#feed');
   let cuantas = 10;
@@ -250,6 +253,7 @@ export async function pantallaPersona(main, ctx) {
   if (!yo) return;
   if (!id || id === uid) { location.hash = '#/perfil'; return; }
   const s = (await amigos(uid, { rapida: !navigator.onLine })).includes(id) ? await leerSocial(id, { fresco: navigator.onLine }).catch(() => null) : null;
+  if (s && navigator.onLine) marcarVistosDe(uid, id).then((n) => { if (n) avisarNovedades(); }).catch((e) => console.warn('Avisos:', e.code || e));
   if (!s) { main.innerHTML = '<section class="tarjeta vidrio"><p class="suave" style="margin:0">Este perfil solo lo ven sus amigos.</p></section>'; return; }
   main.innerHTML = `<div class="cab-perfil"><h2>@${esc(s.username)}</h2></div>${cabecera(s)}
     <a class="boton primario bloque acciones-perfil" href="#/comparar/${esc(id)}">Comparar contigo</a>${vitrina(s, await porId())}${tarjetaRacha(s)}${tarjetaMes(s)}${htmlPestanas(id)}<div id="contenido"></div>

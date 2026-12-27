@@ -1,7 +1,7 @@
 // Lógica de la tabla de series: marcas, completar con la vez anterior, y unión de cambios pendientes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { marcasDeSeries, completarSerie, compactarRutas } from '../../js/entreno.js';
 
 const s = (orden, tipo, x = {}) => ({ orden, tipo, valor: null, unidad: 'kg', reps: null, rir: null, hecha: false, ...x });
@@ -46,9 +46,13 @@ test('el catálogo solo usa músculos y equipos que aceptan las reglas y sin rep
   for (const k of ['id', 'nombre']) assert.equal(new Set(ejercicios.map((e) => e[k].toLowerCase())).size, ejercicios.length);
 });
 
-test('cada dibujo anunciado existe y no sobra ninguno', () => {
-  const { ejercicios } = JSON.parse(readFileSync('datos/ejercicios.json', 'utf8'));
-  const con = ejercicios.filter((e) => e.img).map((e) => `${e.id}.webp`).sort();
-  assert.ok(con.length > 0 && con.every((f) => existsSync(`img/ejercicios/${f}`)));
-  assert.deepEqual(readdirSync('img/ejercicios').filter((f) => f.endsWith('.webp')).sort(), con);
+/** Ancho y alto de un WebP sin pérdida (VP8L), leídos de su encabezado. */
+const medidas = (ruta) => { const b = readFileSync(ruta), i = b.indexOf('VP8L') + 9, n = b.readUInt32LE(i); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; };
+test('cada ejercicio tiene su miniatura y sus dos movimientos de 16 cuadros, y no sobra ninguno', () => {
+  const { ejercicios } = JSON.parse(readFileSync('datos/ejercicios.json', 'utf8')), con = ejercicios.filter((e) => e.img).map((e) => `${e.id}.webp`).sort();
+  assert.equal(con.length, 254);
+  for (const [d, ancho, alto, max] of [['mini', 160, 160, 12000], ['anim', 120, 120 * 16, 60000], ['ejercicios', 440, 440 * 16, 260000]]) {
+    assert.deepEqual(readdirSync(`img/${d}`).filter((f) => f.endsWith('.webp')).sort(), con, d);
+    for (const f of con) { assert.deepEqual(medidas(`img/${d}/${f}`), [ancho, alto], `${d}/${f}`); assert.ok(statSync(`img/${d}/${f}`).size < max, `${d}/${f} pesa de más`); }
+  }
 });

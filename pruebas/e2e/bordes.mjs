@@ -138,6 +138,25 @@ try {
     return r;
   }, uid);
   ok('Bajar calorías no cruza las 1500 (ni sube a quien ya estaba abajo)', kcal.join() === '1500,1420,1840,1500,1500', kcal.join());
+
+  /* ---------- La app se cierra en el instante de terminar o descartar un entrenamiento ---------- */
+  const estados = async () => Object.fromEntries(((await leerFS(`users/${uid}/entrenos`)).documents || []).map((d) => [d.name.split('/').pop(), d.fields.estado?.stringValue]));
+  for (const [boton, sigue] of [['#descartar', '#/entreno'], ['#terminar', '#/historial/']]) {
+    await ir('entreno');
+    await p.locator('#libre').click(); await p.locator('#agregar-ej').click();
+    await p.locator('dialog .elegir').first().click(); await p.click('#agregar-elegidos');
+    await p.locator('.serie [data-campo=valor]').first().fill('40'); await p.locator('.serie [data-campo=reps]').first().fill('10');
+    await p.locator('.serie .check').first().click();
+    const id = await hasta(async () => Object.entries(await estados()).find(([, e]) => e === 'activo')?.[0]);
+    await p.locator(boton).click();
+    await p.locator('dialog.confirma [data-si]').click();   // al terminar también pregunta: quedaron series sin marcar
+    await p.waitForFunction((h) => location.hash.startsWith(h), sigue, { polling: 5 });
+    await p.reload();   // sin esperar nada
+    await p.locator('a[data-ruta=hoy]').waitFor();
+    const bien = await hasta(async () => { const e = (await estados())[id]; return boton === '#descartar' ? e === undefined : e === 'terminado' && (await doc(`users/${uid}/dias/${hoy}`)).entreno?.[id]; });
+    await p.waitForTimeout(1200);
+    ok(`Cerrar la app justo al ${boton.slice(1)} no revive el entrenamiento`, Boolean(bien) && await p.evaluate(() => location.hash) !== '#/sesion', JSON.stringify(await estados()));
+  }
 } catch (e) {
   await p.screenshot({ path: `${carpeta}/error-bordes.png` }).catch(() => {});
   ok('Sin excepciones en la prueba', false, e.message.split('\n').slice(0, 4).join(' | '));

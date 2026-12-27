@@ -89,5 +89,6 @@ export async function borrarTodosMisDatos(uid) {
       await b.commit();
     }
   }
+  await deleteDoc(doc(db, 'users', uid, 'privado', 'widget'));
   await deleteDoc(refPerfil(uid));
 }

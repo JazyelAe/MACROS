@@ -5,7 +5,8 @@
  *  - Invitaciones: solo quien canjea un código válido recibe el claim `miembro`, y las reglas de Firestore
  *    exigen ese claim para leer o escribir cualquier dato.
  *  - Asistente: pasa el texto a la IA (Groq) y devuelve lo que entendió. La clave se queda aquí; la app nunca la ve.
- *  - Avisos: un resumen a la semana al teléfono, aunque la app esté cerrada.
+ *  - Avisos: un resumen a la semana y lo que hacen los amigos, al teléfono, aunque la app esté cerrada.
+ *  - Widgets: con una clave secreta de cada persona devuelve los números del día, para el teléfono y el reloj.
  *
  * Configuración (Propiedades del script; NUNCA en el repositorio):
  *   SERVICE_ACCOUNT   contenido completo de la clave JSON de la cuenta de servicio
@@ -24,8 +25,11 @@
  *   {accion:'estadoAsistente',   idToken}                 → {ok, ia, vapid, quedan}     (miembro)
  *   {accion:'asistente',         idToken, mensajes, catalogo, contexto} → {ok, r, quedan}
  *   {accion:'rutina',            idToken, texto | imagenes} → {ok, r, quedan}   (lee una rutina subida)
- *   {accion:'activarAvisos' | 'quitarAvisos' | 'probarAviso', idToken, token} → {ok}
+ *   {accion:'activarAvisos' | 'quitarAvisos' | 'probarAviso', idToken, token, tipos?:['semana','amigos']} → {ok}
+ *   {accion:'avisarAmigos',      idToken, para:[uid], id, solicitud?} → {ok}   (💪, comentario o solicitud ya guardados)
+ *   {accion:'crearClaveWidget' | 'borrarClaveWidget', idToken} → {ok, clave?}   (una por persona: la nueva invalida la anterior)
  *   {accion:'borrarAsistente',   idToken}                 → {ok}   (al eliminar la cuenta)
+ * GET ?w=CLAVE → {ok, kcal, kcalMeta, p, …}   Lo leen los widgets. Solo números del día: ni nombre, ni peso, ni qué comió.
  */
 
 const SCOPES = 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/firebase.messaging';
@@ -38,7 +42,9 @@ const PETICION_MAX = 3000000;    // caracteres: cabe una foto comprimida
 
 /* ======================= ROUTER ======================= */
 
-function doGet() {
+function doGet(e) {
+  const clave = e && e.parameter && e.parameter.w;
+  if (clave !== undefined) return json_(datosWidget_(String(clave)));
   return json_({ ok: true, servicio: 'Macros backend', configurado: Boolean(prop_('SERVICE_ACCOUNT', true)) });
 }
 
@@ -58,6 +64,9 @@ function doPost(e) {
       activarAvisos: accion_activarAvisos,
       quitarAvisos: accion_quitarAvisos,
       probarAviso: accion_probarAviso,
+      avisarAmigos: accion_avisarAmigos,
+      crearClaveWidget: accion_crearClaveWidget,
+      borrarClaveWidget: accion_borrarClaveWidget,
       borrarAsistente: accion_borrarAsistente
     };
     const f = Object.prototype.hasOwnProperty.call(acciones, datos.accion) ? acciones[datos.accion] : null;
@@ -372,7 +381,7 @@ function probarLecturaRutina() {
 }
 
 /* ======================= ASISTENTE (IA) ======================= */
-// Un documento por persona, asistente/{uid}: {fecha, usados, rutinas, pruebas, avisos:[tokens], ultimo}. Las reglas no dejan leerlo desde la app.
+// Un documento por persona, asistente/{uid}: {fecha, usados, rutinas, pruebas, avisos:[tokens], amigos:[tokens], ultimo, widget: hash}. Las reglas no dejan leerlo desde la app.
 
 const MENSAJES_DIA = 15;
 const GROQ = 'https://api.groq.com/openai/v1/chat/completions';
@@ -580,9 +589,73 @@ function accion_rutina(d) {
 
 /** Al eliminar la cuenta: borra el conteo y los teléfonos registrados. */
 function accion_borrarAsistente(d) {
-  const u = verificarToken_(d.idToken);
-  if (leerDocConVersion_(rutaAsistente_(u.localId))) borrarDoc_(rutaAsistente_(u.localId));
+  const u = verificarToken_(d.idToken), doc = leerDocConVersion_(rutaAsistente_(u.localId));
+  if (doc && doc.datos.widget) olvidarClave_(doc.datos.widget);
+  if (doc) borrarDoc_(rutaAsistente_(u.localId));
   return { ok: true };
+}
+
+/* ======================= WIDGETS ======================= */
+// widgets/{SHA-256 de la clave}: {uid, creada}. La clave no se guarda en ningún lado del servidor y las reglas no dejan leer esta colección.
+const LARGO_CLAVE = 32, WIDGET_CACHE = 90;   // segundos: varios widgets pueden preguntar a la vez
+
+function claveNueva_() {
+  let c = '';
+  while (c.length < LARGO_CLAVE) {
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid()).forEach((b) => { const n = (b + 256) % 256; if (n < 248 && c.length < LARGO_CLAVE) c += 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[n % 62]; });
+  }
+  return c;
+}
+function olvidarClave_(hash) {
+  borrarDoc_('widgets/' + hash);
+  CacheService.getScriptCache().put('w-' + hash, 'no', 600);
+}
+function accion_crearClaveWidget(d) {
+  const u = verificarMiembro_(d.idToken), clave = claveNueva_(), hash = hash_(clave);
+  let antes = null;
+  crearDoc_('widgets/' + hash, { uid: u.localId, creada: new Date() });
+  conAsistente_(u.localId, (x) => { antes = x.widget || null; return { widget: hash }; });
+  if (antes) olvidarClave_(antes);
+  return { ok: true, clave };
+}
+function accion_borrarClaveWidget(d) {
+  const u = verificarToken_(d.idToken);
+  let antes = null;
+  conAsistente_(u.localId, (x) => { antes = x.widget || null; return antes ? { widget: null } : null; });
+  if (antes) olvidarClave_(antes);
+  return { ok: true };
+}
+
+/** Lo que muestra el widget. La app deja el resumen en users/{uid}/privado/widget cada vez que se registra algo; aquí solo se le da forma. */
+function datosWidget_(clave) {
+  const no = { ok: false, error: 'Esta clave ya no sirve. Crea otra en Macros › Configuración › Widgets.' };
+  if (!/^[A-Za-z0-9]{32}$/.test(clave)) return no;
+  const cache = CacheService.getScriptCache(), k = 'w-' + hash_(clave), listo = cache.get(k);
+  if (listo) return listo === 'no' ? no : JSON.parse(listo);
+  try {
+    const w = leerDocConVersion_('widgets/' + k.slice(2)), doc = w && leerDocConVersion_('users/' + w.datos.uid + '/privado/widget');
+    if (!doc) { cache.put(k, 'no', w ? 60 : 600); return no; }
+    const r = formaWidget_(doc.datos, hoy_());
+    cache.put(k, JSON.stringify(r), WIDGET_CACHE);
+    return r;
+  } catch (error) {
+    console.error(String((error && error.stack) || error));
+    return { ok: false, error: 'El servidor no pudo leer tus datos. Se intenta otra vez solo.' };
+  }
+}
+function formaWidget_(d, hoy) {
+  const esHoy = d.fecha === hoy, h = esHoy ? d.hoy || {} : {}, m = d.meta || {}, n = (v) => Math.max(0, Math.round(Number(v) || 0));
+  const entreno = String((d.semana || [])[(new Date(hoy + 'T12:00:00Z').getUTCDay() + 6) % 7] || ''), hecho = esHoy && h.hecho === true, metaAgua = n(entreno || hecho ? m.aguaEntreno : m.agua);
+  const faltan = (v, meta) => Math.max(0, n(meta) - n(v)), pct = (v, meta) => (n(meta) ? Math.min(100, Math.round(100 * n(v) / n(meta))) : 0), litros = (ml) => (ml / 1000).toFixed(1).replace('.0', '');
+  const r = { ok: true, fecha: hoy, hora: Utilities.formatDate(new Date(), 'America/Mexico_City', 'HH:mm') };
+  ['kcal', 'p', 'c', 'g'].forEach((x) => { r[x] = n(h[x]); r[x + 'Meta'] = n(m[x]); r[x + 'Faltan'] = faltan(h[x], m[x]); r[x + 'Pct'] = pct(h[x], m[x]); });
+  r.agua = n(h.agua); r.aguaMeta = metaAgua; r.aguaPct = pct(h.agua, metaAgua);
+  r.entreno = entreno.slice(0, 40); r.hecho = hecho; r.racha = n(d.racha);
+  r.kcalTexto = r.kcalMeta ? `${r.kcal} de ${r.kcalMeta} kcal` : `${r.kcal} kcal`;
+  r.pTexto = r.pMeta ? `Proteína ${r.p} de ${r.pMeta} g` : `Proteína ${r.p} g`;
+  r.aguaTexto = metaAgua ? `Agua ${litros(r.agua)} de ${litros(metaAgua)} L` : `Agua ${litros(r.agua)} L`;
+  r.entrenoTexto = hecho ? 'Entreno hecho ✓' : entreno ? `Hoy toca ${r.entreno}` : 'Hoy descansas';
+  return r;
 }
 
 /* ======================= AVISOS AL TELÉFONO ======================= */
@@ -593,25 +666,41 @@ function tokenAviso_(t) {
   if (typeof t !== 'string' || !/^[\w:.-]{20,400}$/.test(t)) throw new Error('Teléfono inválido');
   return t;
 }
+/** Listas de teléfonos: 'avisos' es el resumen semanal y 'amigos', lo que hacen los amigos. */
+function listasAviso_(tipos, si_no) {
+  const l = (Array.isArray(tipos) ? tipos : si_no).map((t) => (t === 'semana' ? 'avisos' : t === 'amigos' ? 'amigos' : '')).filter(Boolean);
+  if (!l.length) throw new Error('Aviso inválido');
+  return l;
+}
 function accion_activarAvisos(d) {
-  const u = verificarMiembro_(d.idToken), t = tokenAviso_(d.token);
-  conAsistente_(u.localId, (x) => ({ avisos: (x.avisos || []).filter((y) => y !== t).concat(t).slice(-TELEFONOS_MAX) }));
+  const u = verificarMiembro_(d.idToken), t = tokenAviso_(d.token), listas = listasAviso_(d.tipos, ['semana']);
+  conAsistente_(u.localId, (x) => {
+    const c = {};
+    listas.forEach((l) => { c[l] = (x[l] || []).filter((y) => y !== t).concat(t).slice(-TELEFONOS_MAX); });
+    return c;
+  });
   return { ok: true };
 }
 function accion_quitarAvisos(d) {
-  const u = verificarToken_(d.idToken), t = tokenAviso_(d.token);
-  conAsistente_(u.localId, (x) => ((x.avisos || []).includes(t) ? { avisos: x.avisos.filter((y) => y !== t) } : null));
+  const u = verificarToken_(d.idToken), t = tokenAviso_(d.token), listas = listasAviso_(d.tipos, ['semana', 'amigos']);
+  conAsistente_(u.localId, (x) => {
+    const c = {};
+    listas.filter((l) => (x[l] || []).includes(t)).forEach((l) => { c[l] = x[l].filter((y) => y !== t); });
+    return Object.keys(c).length ? c : null;
+  });
   return { ok: true };
 }
 function accion_probarAviso(d) {
   const u = verificarMiembro_(d.idToken), t = tokenAviso_(d.token);
+  let semana = false;
   conAsistente_(u.localId, (x) => {
-    if (!(x.avisos || []).includes(t)) throw new Error('Activa los avisos en este teléfono primero.');
+    semana = (x.avisos || []).includes(t);
+    if (!semana && !(x.amigos || []).includes(t)) throw new Error('Activa los avisos en este teléfono primero.');
     const clave = hoy_() + '|', n = String(x.pruebas || '').startsWith(clave) ? Number(x.pruebas.split('|')[1]) : 0;
     if (n >= 5) throw new Error('Ya probaste varias veces hoy.');
     return { pruebas: clave + (n + 1) };
   });
-  if (!enviarAviso_(t, { titulo: 'Avisos activados', cuerpo: 'Tu resumen llega los domingos.', n: 0 })) throw new Error('No se pudo enviar. Desactiva los avisos y vuelve a activarlos.');
+  if (!enviarAviso_(t, { titulo: 'Avisos activados', cuerpo: semana ? 'Tu resumen llega los domingos.' : 'Así te llegará lo que hagan tus amigos.', n: 0 })) throw new Error('No se pudo enviar. Desactiva los avisos y vuelve a activarlos.');
   return { ok: true };
 }
 
@@ -619,12 +708,67 @@ function accion_probarAviso(d) {
 function enviarAviso_(token, a) {
   const r = peticion_(`https://fcm.googleapis.com/v1/projects/${proyecto_()}/messages:send`, {
     method: 'post', headers: auth_(),
-    payload: JSON.stringify({ message: { token, data: { titulo: a.titulo, cuerpo: a.cuerpo, n: String(a.n) }, webpush: { headers: { TTL: '86400', Urgency: 'normal' } } } })
+    payload: JSON.stringify({ message: { token, data: Object.assign({ titulo: a.titulo, cuerpo: a.cuerpo, n: String(a.n) }, a.ir ? { ir: a.ir, tag: a.tag } : {}), webpush: { headers: { TTL: '86400', Urgency: a.ir ? 'high' : 'normal' } } } })
   });
   const codigo = r.getResponseCode();
   if (codigo === 200) return true;
   if (codigo === 404 || codigo === 400) return false;
   throw interno_('Avisos: ' + codigo + ' ' + r.getContentText().slice(0, 200));
+}
+
+/* ---------- Lo que hacen los amigos ---------- */
+const AVISOS_DIA = 40, BUZON = 20;   // avisos al teléfono por persona y día · cuántos del buzón se miran
+
+/** Alguien dio 💪, comentó o mandó una solicitud: les llega al teléfono a quienes lo activaron. El texto sale de lo que quedó guardado con las reglas
+ *  de la base, no de lo que mande la app. La respuesta no dice a quién le llegó. */
+function accion_avisarAmigos(d) {
+  const u = verificarMiembro_(d.idToken), id = String(d.id || '');
+  const para = (Array.isArray(d.para) ? d.para : []).filter((x, i, l) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x) && x !== u.localId && l.indexOf(x) === i).slice(0, 12);
+  if (!para.length || !/^[\w-]{1,300}$/.test(id)) throw new Error('Aviso inválido');
+  para.forEach((uid) => {
+    try { avisarA_(uid, u.localId, id, d.solicitud === true); } catch (e) { console.warn('Aviso de amigo no enviado: ' + e); }   // que una cuenta no detenga a las demás
+  });
+  return { ok: true };
+}
+function avisarA_(uid, de, id, solicitud) {
+  const cache = CacheService.getScriptCache(), una = 'am-' + hash_(uid + '|' + id).slice(0, 40), dia = 'amd-' + hash_(uid + hoy_()).slice(0, 40);
+  if (cache.get(una) || Number(cache.get(dia) || 0) >= AVISOS_DIA) return;   // quitar y volver a dar 💪 no vuelve a sonar
+  const doc = leerDocConVersion_(rutaAsistente_(uid)), tels = (doc && doc.datos.amigos) || [];
+  if (!tels.length) return;
+  const a = solicitud ? avisoSolicitud_(uid, de, id) : avisoAmigo_(uid, de, id);
+  if (!a) return;
+  cache.put(una, '1', 21600);
+  cache.put(dia, String(Number(cache.get(dia) || 0) + 1), 21600);
+  const muertos = tels.filter((t) => !enviarAviso_(t, a));
+  if (muertos.length) conAsistente_(uid, (x) => ({ amigos: (x.amigos || []).filter((t) => !muertos.includes(t)) }));
+}
+function avisoSolicitud_(uid, de, id) {
+  const s = id === de + '_' + uid ? leerDocConVersion_('solicitudes/' + id) : null;
+  if (!s || s.datos.de !== de || s.datos.para !== uid) return null;
+  return { titulo: 'Solicitud de amistad', cuerpo: `@${s.datos.username} quiere ser tu amigo.`, n: 1, ir: '#/novedades', tag: 'macros-solicitudes' };
+}
+/** Busca el aviso en el buzón de la persona y lo redacta. null = no existe, no es de quien dice o ya lo vio. */
+function avisoAmigo_(uid, de, id) {
+  const r = peticion_(urlDoc_('social/' + uid) + ':runQuery', { method: 'post', headers: auth_(), payload: JSON.stringify({ structuredQuery: {
+    from: [{ collectionId: 'avisos' }], orderBy: [{ field: { fieldPath: 'ts' }, direction: 'DESCENDING' }], limit: BUZON
+  } }) });
+  if (r.getResponseCode() !== 200) throw interno_('No se pudo leer el buzón');
+  const nuevos = JSON.parse(r.getContentText()).filter((x) => x.document).map((x) => Object.assign({ id: x.document.name.split('/').pop() }, aObjeto_(x.document.fields))).filter((x) => x.visto !== true);
+  const a = nuevos.filter((x) => x.id === id && x.uid === de)[0];
+  if (!a) return null;
+  const quien = '@' + a.username, donde = a.rutina ? ' en ' + a.rutina : '', cita = a.texto ? `“${String(a.texto).slice(0, 90)}”` : '';
+  const grupos = {};
+  nuevos.forEach((x) => { grupos[x.tipo === 'animo' ? 'animo|' + x.pub : x.id] = true; });   // se cuentan como se ven en la app
+  const base = { n: Object.keys(grupos).length, tag: 'macros-' + (a.tipo === 'amistad' ? 'amistad' : a.pub), ir: '#/novedades' };
+  if (/^[\w-]{1,64}$/.test(String(a.pub || ''))) base.ir = `#/publicacion/${encodeURIComponent(a.de || uid)}/${a.pub}/${a.tipo === 'animo' ? 'animos' : a.id}`;
+  if (a.tipo === 'animo') {
+    const mas = nuevos.filter((x) => x.tipo === 'animo' && x.pub === a.pub && x.uid !== de).length;
+    return Object.assign(base, { titulo: mas ? `${quien} y ${mas} más te dieron 💪` : `${quien} te dio 💪`, cuerpo: a.rutina ? `En tu entrenamiento ${a.rutina}.` : 'En tu publicación.', tag: base.tag + '-animo' });
+  }
+  if (a.tipo === 'comentario') return Object.assign(base, { titulo: `${quien} comentó${donde}`, cuerpo: cita || 'Toca para verlo.' });
+  if (a.tipo === 'respuesta') return Object.assign(base, { titulo: `${quien} ${a.de === de ? 'te respondió' : 'también comentó'}${donde}`, cuerpo: cita || 'Toca para verlo.' });
+  if (a.tipo === 'amistad') return Object.assign(base, { titulo: 'Ya son amigos', cuerpo: `${quien} aceptó tu solicitud.`, ir: '#/persona/' + encodeURIComponent(de) });
+  return null;
 }
 
 /** Ejecutar UNA VEZ a mano: programa el resumen de los domingos a las 7 p. m. Repetirla no duplica nada. */

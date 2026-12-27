@@ -170,3 +170,32 @@ test('racha y récords de arriba: solo el dueño los cambia y con límites', asy
   await no(con({ peso: 70 }));
   await no(updateDoc(doc(db('beto'), 'social/ana'), { vitrina: [], modificado: serverTimestamp() }));
 });
+test('buzón de avisos: lo llenan los amigos a su nombre; solo su dueño marca lo que ya vio', async () => {
+  await amistad('ana', 'beto');
+  const a = db('ana'), b = db('beto'), av = (x = {}) => ({ tipo: 'respuesta', uid: 'beto', username: 'beto.x', pub: 'p1', de: 'beto', rutina: 'Jalón', texto: 'Gracias', ts: 1, ...x }), r = (d, id) => doc(d, 'social/ana/avisos/' + id);
+  await si(setDoc(r(b, 'c1'), av()));
+  await si(setDoc(r(b, 'amistad_beto'), { tipo: 'amistad', uid: 'beto', username: 'beto.x', ts: 1 }));
+  await no(setDoc(r(b, 'amistad_beto2'), { tipo: 'amistad', uid: 'beto', username: 'beto.x', ts: 1, pub: 'x'.repeat(5000) }));
+  for (const malo of [{ tipo: 'otro' }, { uid: 'ana' }, { username: 'ana.x' }, { rutina: 'x'.repeat(61) }, { texto: 'x'.repeat(121) }, { texto: 5 }, { de: 7 }, { visto: true }, { extra: 1 }, { ts: 'hoy' }]) await no(setDoc(r(b, 'c2'), av(malo)));
+  await no(setDoc(r(b, 'c2'), { tipo: 'animo', uid: 'beto', username: 'beto.x', ts: 1 }));   // sin publicación
+  await no(updateDoc(r(b, 'c1'), { visto: true }));
+  await si(updateDoc(r(a, 'c1'), { visto: true }));
+  await no(updateDoc(r(a, 'c1'), { visto: false }));
+  await no(updateDoc(r(a, 'c1'), { visto: true, texto: 'otra cosa' }));
+  await no(updateDoc(r(db('caro'), 'c1'), { visto: true }));
+  await si(getDocs(query(collection(a, 'social/ana/avisos'), orderBy('ts', 'desc'), limit(30))));
+  await si(getDocs(query(collection(a, 'social/ana/avisos'), where('ts', '<', 5), limit(100))));
+  await si(deleteDoc(r(b, 'c1')));
+  await no(setDoc(doc(db('caro'), 'social/ana/avisos/c3'), av({ uid: 'caro', username: 'caro.x' })));   // no son amigos
+});
+test('widget: su resumen solo lo escribe y lo lee su dueño, y nadie ve las claves', async () => {
+  const w = (x = {}) => ({ fecha: '2026-12-01', hoy: { kcal: 1 }, meta: { kcal: 2 }, semana: ['', '', '', '', '', '', ''], racha: 3, modificado: serverTimestamp(), ...x }), r = (d) => doc(d, 'users/ana/privado/widget');
+  await si(setDoc(r(db('ana')), w()));
+  await si(getDoc(r(db('ana'))));
+  await no(getDoc(r(db('beto'))));
+  await no(setDoc(r(db('beto')), w()));
+  for (const malo of [{ fecha: 'hoy' }, { semana: [] }, { semana: 'x' }, { hoy: 5 }, { racha: 'x' }, { extra: 1 }, { modificado: 1 }]) await no(setDoc(r(db('ana')), w(malo)));
+  await si(deleteDoc(r(db('ana'))));
+  await no(getDoc(doc(db('ana'), 'widgets/' + 'a'.repeat(64))));
+  await no(setDoc(doc(db('ana'), 'widgets/' + 'a'.repeat(64)), { uid: 'ana' }));
+});

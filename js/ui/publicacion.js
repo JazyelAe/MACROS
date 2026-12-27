@@ -4,7 +4,7 @@ import { abrirModal, confirmar } from './modal.js';
 import { biblioteca } from '../datos-entreno.js';
 import { miniatura } from './ilustracion.js';
 import { hace, publicacionDe } from '../social.js';
-import { animar, comentar, leerComentarios, borrarComentario, despublicar, fotoDe, publicar } from '../datos-social.js';
+import { animar, comentar, leerComentarios, borrarComentario, despublicar, fotoDe, publicar, leerSocial } from '../datos-social.js';
 import { fotoPublicacion } from '../foto.js';
 
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
@@ -18,8 +18,17 @@ export function avatar(p, tam = 44) {
 const marcaDe = (e) => (e.valor > 0 ? `${e.valor} ${esc(e.unidad)} × ${e.reps}` : `${e.series} × ${e.reps}`);
 const datosDe = (p) => [p.minutos && `${p.minutos} min`, p.series && `${p.series} ${p.series === 1 ? 'serie' : 'series'}`, p.volumenKg && `${p.volumenKg.toLocaleString('es-MX')} kg`].filter(Boolean).join(' · ');
 
-/** Pinta una lista de publicaciones. `personas`: {uid: perfil social}; `yo`: {uid, username}. */
-export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar) {
+/** Quiénes dieron 💪: «@beto, @caro y tú». A quien no es tu amigo solo se le cuenta. */
+async function quienesDieron(uids, yo) {
+  const nombres = await Promise.all(uids.slice(0, 12).filter((u) => u !== yo.uid).map((u) => leerSocial(u).then((s) => s && `@${s.username}`).catch(() => null)));
+  const l = [...nombres.filter(Boolean), ...(uids.includes(yo.uid) ? ['tú'] : [])], mas = uids.length - l.length;
+  if (mas) l.push(l.length ? `${mas} más` : `${mas} ${mas === 1 ? 'persona' : 'personas'}`);
+  return l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l.join('');
+}
+
+/** Pinta una lista de publicaciones. `personas`: {uid: perfil social}; `yo`: {uid, username}. Con `detalle` es una sola, completa y con los
+ *  comentarios abiertos; `detalle.ver` es lo que se vino a ver (el id de un comentario o 'animos') y queda a la vista y resaltado. */
+export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, detalle = null) {
   const { ejercicios } = await biblioteca();
   const ej = Object.fromEntries(ejercicios.map((e) => [e.id, e]));
   cont.innerHTML = lista.map((p, i) => {
@@ -30,22 +39,38 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar) {
       ${p.foto ? '<div class="foto-pub"></div>' : ''}
       ${p.texto ? `<p class="texto-pub">${esc(p.texto)}</p>` : ''}
       <b class="titulo-pub">${esc(p.rutina)}</b><small class="sub">${datosDe(p)}</small>
-      <div class="ejs">${p.ejercicios.map((e, k) => `<div${k > 2 ? ' hidden' : ''}>${miniatura(ej[e.id])}<span>${esc(e.n)}</span><b>${marcaDe(e)}</b>${e.record ? '<em>Récord</em>' : ''}</div>`).join('')}</div>
-      ${p.ejercicios.length > 3 ? `<button type="button" class="enlace subrayado chico" data-todos>Ver los ${p.ejercicios.length} ejercicios</button>` : ''}
+      <div class="ejs">${p.ejercicios.map((e, k) => `<div${k > 2 && !detalle ? ' hidden' : ''}>${miniatura(ej[e.id])}<span>${esc(e.n)}</span><b>${marcaDe(e)}</b>${e.record ? '<em>Récord</em>' : ''}</div>`).join('')}</div>
+      ${p.ejercicios.length > 3 && !detalle ? `<button type="button" class="enlace subrayado chico" data-todos>Ver los ${p.ejercicios.length} ejercicios</button>` : ''}
       <div class="fila pie-pub"><button type="button" class="chip-boton" data-animo aria-pressed="${dada}" aria-label="Dar ánimo">💪 <span>${p.animos.length || ''}</span></button>
-        <button type="button" class="chip-boton" data-comentar aria-expanded="false">Comentarios <span></span></button></div>
-      <div class="comentarios" hidden></div></article>`;
+        <button type="button" class="chip-boton" data-comentar aria-expanded="${Boolean(detalle)}">Comentarios <span></span></button></div>
+      ${detalle ? '<p class="quienes chico" hidden></p>' : ''}<div class="comentarios" ${detalle ? '' : 'hidden'}></div></article>`;
   }).join('');
 
   // La foto y el número de comentarios se piden al acercarse a la pantalla: ahorra datos y lecturas.
   const vista = new IntersectionObserver((es) => es.filter((e) => e.isIntersecting).forEach((e) => {
     vista.unobserve(e.target);
     const p = lista[e.target.dataset.i], hueco = e.target.querySelector('.foto-pub');
-    if (hueco) fotoDe(p.uid, p.id).then((d) => { const s = imagenSegura(d); if (s) hueco.innerHTML = `<img src="${s}" alt="Foto de ${esc(personas[p.uid]?.nombre || 'la publicación')}">`; else hueco.remove(); }).catch(() => hueco.classList.add('sin-foto'));
-    leerComentarios(p.uid, p.id).then((c) => { p.comentarios = c; contar(e.target, p); }).catch(() => {});
+    const foto = hueco && fotoDe(p.uid, p.id).then((d) => { const s = imagenSegura(d); if (s) hueco.innerHTML = `<img src="${s}" alt="Foto de ${esc(personas[p.uid]?.nombre || 'la publicación')}">`; else hueco.remove(); }).catch(() => hueco.classList.add('sin-foto'));
+    const comentarios = leerComentarios(p.uid, p.id).then((c) => { p.comentarios = c; contar(e.target, p); return true; }).catch(() => false);
+    if (detalle) Promise.all([comentarios, foto, ponerQuienes(e.target, p)]).then(([si]) => mostrarLoVisto(e.target, si));   // con la foto ya puesta: no se mueve después
   }), { rootMargin: '300px' });
   cont.querySelectorAll('.publicacion').forEach((a) => vista.observe(a));
 
+  const ponerQuienes = async (art, p) => {
+    const linea = art.querySelector('.quienes');
+    if (!linea) return;
+    const texto = p.animos.length ? await quienesDieron(p.animos, yo) : '';
+    linea.textContent = texto && `💪 de ${texto}`;
+    linea.hidden = !texto;
+  };
+  const mostrarLoVisto = async (art, cargo) => {
+    if (!detalle.ver || !art.isConnected) return;
+    const animos = detalle.ver === 'animos', el = animos ? art.querySelector('.quienes:not([hidden])') : [...art.querySelectorAll('[data-c]')].find((x) => x.dataset.c === detalle.ver);
+    if (!el) { if (cargo && !animos) toast('Ese comentario ya se borró.', 'info'); return; }
+    await art.querySelector('.foto-pub img')?.decode().catch(() => {});
+    el.classList.add('resaltado');
+    el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   const contar = (art, p) => {
     art.querySelector('[data-comentar] span').textContent = p.comentarios?.length || '';
     const caja = art.querySelector('.comentarios');
@@ -53,9 +78,11 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar) {
   };
   const pintarComentarios = (caja, p) => {
     if (!caja.firstChild) caja.innerHTML = `<ul class="lista"></ul><form class="fila"><input maxlength="300" placeholder="Escribe un comentario" aria-label="Escribe un comentario" autocomplete="off" enterkeyhint="send"><button class="boton primario chico" type="submit">Enviar</button></form>`;
-    caja.querySelector('ul').innerHTML = !p.comentarios ? '<li class="suave">Cargando…</li>' : p.comentarios.map((c) => `<li><span><b>@${esc(c.username)}</b> ${esc(c.texto)}<small class="sub">${esc(hace(c.ts))}</small></span>
+    caja.querySelector('ul').innerHTML = !p.comentarios ? '<li class="suave">Cargando…</li>' : p.comentarios.map((c) => `<li data-c="${esc(c.id)}"><span><b>@${esc(c.username)}</b> ${esc(c.texto)}<small class="sub">${esc(hace(c.ts))}</small></span>
       ${c.uid === yo.uid || p.uid === yo.uid ? `<button type="button" class="enlace chico" data-borrar="${esc(c.id)}" aria-label="Borrar comentario de ${esc(c.username)}">Borrar</button>` : ''}</li>`).join('');
   };
+
+  if (detalle) cont.querySelectorAll('.publicacion').forEach((a) => pintarComentarios(a.querySelector('.comentarios'), lista[a.dataset.i]));
 
   cont.onclick = async (ev) => {
     const art = ev.target.closest('.publicacion'), b = ev.target.closest('button');
@@ -67,6 +94,7 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar) {
       const poner = (d) => { p.animos = d ? [...p.animos.filter((u) => u !== yo.uid), yo.uid] : p.animos.filter((u) => u !== yo.uid); b.setAttribute('aria-pressed', String(d)); b.querySelector('span').textContent = p.animos.length || ''; };
       poner(dar); b.disabled = true;
       try { await animar(yo.uid, yo.username, p, dar); } catch (e) { poner(!dar); toast(mensajeError(e), 'error'); } finally { b.disabled = false; }
+      ponerQuienes(art, p);
     }
     if ('comentar' in b.dataset) {
       const caja = art.querySelector('.comentarios');

@@ -45,6 +45,7 @@ export async function leerDias(uid, inicio, fin, { rapida = '' } = {}) {
 export function escribirDia(uid, fecha, cambios) {
   const p = escribir(setDoc(refDia(uid, fecha), { ...cambios, fecha, modificado: serverTimestamp() }, { merge: true }));
   marcarSucios(uid, fecha);
+  dispatchEvent(new CustomEvent('macros-dia'));   // los widgets se ponen al día (app.js)
   return p;
 }
 

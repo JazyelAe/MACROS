@@ -113,7 +113,7 @@ try {
     await capturar(p, carpeta, `claro20-${h.split('/')[0]}`);
     ok(`Claro con letra máxima, ${h.split('/')[0]}: nada se sale`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('main b, main small, main span, main button, main a')].every((x) => { const r = x.getBoundingClientRect(); return !r.width || (r.right <= innerWidth + 1 && r.left >= -1); })));
   }
-  await p.locator('#racha').scrollIntoViewIfNeeded();
+  await p.evaluate(() => document.querySelector('#racha').scrollIntoView({ block: 'center' }));   // el perfil se repinta al llegar los datos: no se espera a que quede quieto
   await capturar(p, carpeta, 'claro20-perfil-racha');
   await p.evaluate(() => { window.macrosApariencia.cambiar({ tema: 'claro', letra: 15 }); scrollTo(0, 0); });
   await capturar(p, carpeta, 'claro-perfil');

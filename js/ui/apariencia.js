@@ -23,7 +23,7 @@ export function pantallaApariencia(main) {
       <section class="tarjeta">
         <h2>Botón del asistente</h2>
         <div class="segmentado tres" role="group" aria-label="Botón del asistente">${[['0', 'A la vista'], ['1', 'A un lado']].map(([k, n]) => `<button data-lado="${k}" aria-pressed="${botonEscondido() === (k === '1')}">${n}</button>`).join('')}</div>
-        <p class="suave chico" style="margin:10px 0 0">También se esconde deslizándolo a la izquierda. Para sacarlo, jala hacia la derecha la pestañita que queda en el borde.</p>
+        <p class="suave chico" style="margin:10px 0 0">También se esconde deslizándolo a la derecha. Para sacarlo, jala hacia la izquierda la pestañita que queda en el borde.</p>
       </section>`;
   };
   main.addEventListener('click', (ev) => {

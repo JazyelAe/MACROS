@@ -4,7 +4,7 @@ import { esc, conCarga, toast } from '../util.js';
 import { catalogo, rutinas, guardarRutina, borrarRutina, guardarEjercicio, biblioteca, valoresPorEquipo } from '../datos-entreno.js';
 import { nuevoId } from '../ids.js';
 import { abrirModal, confirmar } from './modal.js';
-import { miniatura, verEjercicio, EQUIPOS } from './ilustracion.js';
+import { miniatura, verEjercicio, moverVisibles, EQUIPOS } from './ilustracion.js';
 import { editarDetalle, aplicarDetalle } from './detalle-rutina.js';
 import { textoPlan } from '../plan.js';
 
@@ -34,7 +34,7 @@ function filtros(grupos) {
 }
 
 /**
- * Selector de ejercicios con dibujos animados. alElegir recibe una lista de ids.
+ * Selector de ejercicios: los dibujos a la vista se mueven. alElegir recibe una lista de ids.
  * varios: se marcan varios y se agregan juntos; si no, el primer toque elige.
  */
 export async function elegirEjercicio(ctx, alElegir, { varios = true } = {}) {
@@ -66,6 +66,7 @@ export async function elegirEjercicio(ctx, alElegir, { varios = true } = {}) {
       caja.innerHTML = (filtro.vacio && usados.length ? `<h3>Usados hace poco</h3>${usados.map(fila).join('')}<h3>Todos</h3>` : '')
         + (f.map(fila).join('') || '<p class="suave">Sin resultados. Cambia los filtros o toca Crear.</p>');
       caja.scrollTop = y;
+      moverVisibles(caja);
       d.querySelector('.picker-pie').hidden = !elegidos.length;
       d.querySelector('#agregar-elegidos').textContent = `Agregar ${elegidos.length} ejercicio${elegidos.length === 1 ? '' : 's'}`;
     };
@@ -152,6 +153,7 @@ export async function pantallaEjercicios(main, ctx) {
         <span class="fila-ej-texto"><b>${esc(e.nombre)}${e.oculto ? ' (oculto)' : ''}</b>
         <span class="suave chico">${esc(b.grupos[e.grupo] || e.grupo)}, ${esc(e.unidad)}${e.records?.unoRMKg ? `, 1RM ${e.records.unoRMKg} kg` : ''}</span></span></button>
         <button class="boton chico" data-id="${esc(e.id)}" aria-label="Editar ${esc(e.nombre)}">Editar</button></div>`).join('') || '<p class="suave">Sin resultados.</p>';
+    moverVisibles(main);
   };
   filtro.conectar(main, pintar);
   main.querySelector('#lista').addEventListener('click', (ev) => {

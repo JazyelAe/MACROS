@@ -1,6 +1,6 @@
 // Datos de entrenamiento en Firestore: ejercicios, rutinas, entrenos y resumen del día.
 import {
-  doc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, startAfter, getDocs, getDocsFromCache, getDoc,
+  doc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, startAfter, getDocs, getDocsFromCache, getDoc, getDocFromCache,
   serverTimestamp, deleteField
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
@@ -69,6 +69,8 @@ export function actualizarEntreno(uid, id, cambios) {
 export const quitarCampo = () => deleteField();
 
 export const borrarEntreno = (uid, id) => escribir(deleteDoc(ref(uid, 'entrenos', id)));
+/** Espera a que lo recién escrito quede en el teléfono (no en el servidor): Firestore atiende en orden, así que una lectura local va después. */
+export const asentar = (uid, id) => Promise.race([getDocFromCache(ref(uid, 'entrenos', id)).catch(() => {}), new Promise((si) => { setTimeout(si, 1500); })]);
 
 /** `local`: solo lo guardado en el teléfono, sin esperar a internet. */
 export async function entrenoActivo(uid, { local = false } = {}) {

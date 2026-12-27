@@ -63,3 +63,31 @@ test('hace cuánto', () => {
   const t = 1e12;
   assert.deepEqual([0, 5, 130, 1500, 4400].map((m) => S.hace(t - m * 60000, t)), ['ahora', 'hace 5 min', 'hace 2 h', 'hace 1 día', 'hace 3 días']);
 });
+
+/* ---------- Avisos de amigos ---------- */
+const av = (x) => S.avisoLimpio({ id: 'x', tipo: 'animo', uid: 'beto', username: 'beto', pub: 'p1', ts: 10, ...x });
+test('avisos: lo que no se entiende no entra y los textos quedan cortos', () => {
+  for (const malo of [{ tipo: 'otro' }, { uid: 5 }, { uid: '' }, { pub: undefined }, { pub: '../x' }, { pub: { a: 1 } }]) assert.equal(av(malo), null, JSON.stringify(malo));
+  const a = av({ tipo: 'comentario', rutina: 'R'.repeat(99), texto: 'T'.repeat(500), ts: 'ayer', visto: 'sí' });
+  assert.deepEqual([a.rutina.length, a.texto.length, a.ts, a.visto], [60, 120, 0, false]);
+  assert.equal(av({ tipo: 'amistad', pub: undefined }).tipo, 'amistad');
+});
+test('avisos: los 💪 de una publicación van juntos; comentarios y vistos, aparte', () => {
+  const g = S.agruparAvisos([av({ id: '1', ts: 1 }), av({ id: '2', ts: 5, uid: 'caro', username: 'caro' }), av({ id: '3', ts: 3, uid: 'dani', username: 'dani' }), av({ id: '4', ts: 4, pub: 'p2' }),
+    av({ id: '5', ts: 2, visto: true }), av({ id: '6', ts: 9, tipo: 'comentario' }), av({ id: '7', ts: 8, tipo: 'comentario' })]);
+  assert.deepEqual(g.map((x) => x.ids.join()), ['6', '7', '2,3,1', '4', '5']);
+  assert.deepEqual([S.nombrar(g[2].quienes), S.nombrar(g[2].quienes.slice(0, 2)), S.nombrar(g[3].quienes)], ['@caro y 2 más', '@caro y @dani', '@beto']);
+  assert.deepEqual([S.queHizo(g[2]), S.queHizo(g[3])], ['te dieron 💪', 'te dio 💪']);
+});
+test('avisos: cada uno dice qué pasó y lleva a donde pasó', () => {
+  const casos = [
+    [{ rutina: 'Jalón' }, 'te dio 💪 en Jalón', '#/publicacion/ana/p1/animos'],
+    [{ tipo: 'comentario', id: 'c9', rutina: 'Jalón' }, 'comentó en Jalón', '#/publicacion/ana/p1/c9'],
+    [{ tipo: 'comentario', id: 'c9' }, 'comentó tu publicación', '#/publicacion/ana/p1/c9'],
+    [{ tipo: 'respuesta', id: 'c9', de: 'beto', rutina: 'Empuje' }, 'te respondió en Empuje', '#/publicacion/beto/p1/c9'],
+    [{ tipo: 'respuesta', id: 'c9', de: 'caro', rutina: 'Empuje' }, 'también comentó en Empuje', '#/publicacion/caro/p1/c9'],
+    [{ tipo: 'amistad', pub: undefined }, 'aceptó tu solicitud', '#/persona/beto']
+  ];
+  for (const [x, dice, ir] of casos) { const [g] = S.agruparAvisos([av(x)]); assert.deepEqual([S.queHizo(g), S.destinoAviso(g, 'ana')], [dice, ir]); }
+  assert.equal(S.destinoAviso({ tipo: 'comentario', de: 'a/../b', pub: 'p', id: 'c' }, 'ana'), '#/publicacion/a%2F..%2Fb/p/c');
+});

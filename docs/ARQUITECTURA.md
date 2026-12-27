@@ -55,9 +55,11 @@
 | `interprete.js` | Lo que entendió la IA → comidas, cambios y etapas válidos, con antes y después. *(puro)* |
 | `semana.js` | Resumen, logros, consejos y decisiones de *Mi semana*. *(puro)* |
 | `datos-asistente.js` | Llama al servidor del asistente y guarda lo confirmado con su deshacer. |
-| `avisos.js` | Activar, probar y quitar los avisos de este teléfono. |
+| `avisos.js` | Activar, probar y quitar los avisos de este teléfono (resumen semanal y amigos) y pedir que les lleguen a los amigos. |
+| `destino.js` | A dónde lleva el último aviso que se tocó. |
+| `widget.js`, `datos-widget.js` | Resumen del día para los widgets *(puro)* y su clave. |
 | `foto.js` | Reduce fotos a JPEG dentro del límite de un documento. |
-| `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin; social: social, publicacion, calendario, comparar. |
+| `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin, widgets; social: social, publicacion, novedades, calendario, comparar. |
 
 Los módulos *puros* no tocan DOM ni red: se prueban con `node --test`.
 
@@ -121,12 +123,15 @@ social/{uid}                        username, nombre, bio, foto (JPEG ≤80 KB),
   /publicaciones/{entreno}          fecha, rutina, texto, ejercicios[], foto:bool, animos:[uid], ts
     /comentarios/{id}               uid, username, texto, ts
   /fotos/{entreno}                  datos (JPEG ≤420 KB); aparte, para bajarla solo al verla
-  /avisos/{id}                      quién reaccionó o comentó; solo los lee el dueño
+  /avisos/{id}                      buzón: tipo (animo, comentario, respuesta, amistad), uid, username, pub, de?, rutina?, texto?, ts, visto?; lo llenan los amigos
+                                    y solo su dueño lo lee y lo marca como visto. El id de un comentario es el de su aviso
 usernames/{nombre}                  uid (reserva; no se puede listar)
 codigos/{codigo del QR}             uid, username (hay que conocer el código; no se puede listar)
 solicitudes/{de_para}               exige el código vigente de quien la recibe
 amistades/{a_b}                     uids; la crea quien recibió la solicitud y la borra cualquiera de los dos
 users/{uid}/privado/social          codigo, sexo, relativa (nadie más lo ve)
+users/{uid}/privado/widget          fecha, hoy, meta, semana, racha: lo que enseñan sus widgets
+widgets/{sha256 de la clave}        uid, creada (solo el servidor)
 users/{uid}/huellas/{publicación}   dónde comenté o reaccioné, para borrarlo con la cuenta
 ```
 
@@ -162,7 +167,7 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 
 ## 6. Flujo offline y sincronización
 - Firestore con `persistentLocalCache` (IndexedDB). Su **cola de escrituras pendientes sobrevive** si iOS cierra la app y se envía al reconectar.
-- **Borrador propio** (`macros-borrador`, IndexedDB): entreno activo (serie actual, hora de fin del descanso) y sesión de sueño abierta. Se escribe antes que Firestore; al abrir la app se compara y se reanuda. Si el sitio pierde la caché de Firestore, el borrador re-envía lo que falte.
+- **Borrador propio** (`macros-borrador`, IndexedDB): entreno activo (serie actual, hora de fin del descanso) y sesión de sueño abierta. Se escribe antes que Firestore; al abrir la app se compara y se reanuda. Si el sitio pierde la caché de Firestore, el borrador re-envía lo que falte. Al terminar o descartar se suelta hasta que Firestore ya lo tiene anotado en el teléfono (`asentar`): cerrar la app en ese instante no revive el entrenamiento.
 - **Indicador**: `hasPendingWrites` de los snapshots + `waitForPendingWrites` + `navigator.onLine` → "En línea", "3 pendientes", "Sin conexión", "Error (toca para ver)".
 - **Conflictos**: fusión por campo (mapas con ID: series, comidas, tomas de agua, siestas). Si el mismo campo cambió en dos dispositivos, gana el último que llega al servidor. No hay colección `conflictos/`: con un solo usuario y mapas con ID el caso es raro, y el respaldo semanal cubre el resto.
 
@@ -220,10 +225,31 @@ Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con bue
 ## 13. Asistente y avisos
 - **Flujo**: `ui/chat.js` arma catálogo y contexto (`interprete.js`) → Apps Script (`asistente`) → Groq → JSON con esquema estricto → `interprete.js` lo valida y calcula → tarjeta → al confirmar, `datos-asistente.js` escribe con las mismas funciones del resto de la app y devuelve cómo deshacer.
 - **La IA no calcula ni decide**: propone alimento y gramos; los macros salen de `alimentos.json`, los propios y las recetas. Un parecido de nombre solo se acepta si las calorías por 100 g también se parecen. Lo demás queda como `ref: 'ia'`, *estimado*, con valores acotados a lo posible. Metas y ritmos pasan por los mismos límites (≥ 1,500 kcal, bajar ≤ 1 % y subir ≤ 0.5 % por semana).
-- **Botón** (`ui/chat.js`): en el borde izquierdo y en todas las pantallas. Sigue al dedo y al soltar decide por distancia (30 px) o velocidad; la pestañita se agarra en 26 px y cancela el gesto de iOS de volver desde el borde. Se guarda en `macros-asistente-lado`, en el teléfono.
+- **Botón** (`ui/chat.js`): en el borde derecho y en todas las pantallas; entrenando empieza recogido y solo sale si se jala. Sigue al dedo y al soltar decide por distancia (30 px) o velocidad; la pestañita se agarra en 26 px y cancela el gesto de iOS de cambiar de pantalla desde el borde. Se guarda en `macros-asistente-lado`, en el teléfono.
 - **Entrenando**, el contexto lleva las series hechas, lo que indica la rutina y la vez pasada (`entrenoTexto`, hasta 1,000 letras).
 - **Rutinas**: `ui/subir-rutina.js` lee el archivo en el teléfono (`leer-archivo.js` → `rutina.js`). Si la persona lo permite y hace falta, manda el texto sin datos personales o hasta 3 fotos reducidas a la acción `rutina` (8 al día). La respuesta se compara con el archivo: lo que la IA agregue o cambie sale como duda, y nada se guarda sin revisar.
 - **Servidor**: solo miembros, 15 mensajes al día (`asistente/{uid}`, que las reglas no dejan leer ni escribir desde la app), tres modelos en orden si uno falla o llega a su límite, lo fallido no gasta mensaje y fuera de tema devuelve un texto fijo.
 - **Mi semana** (`semana.js`): reglas puras, sin IA. Se calcula una vez al día y lo visto se guarda en `localStorage` (`macros-semana-{uid}`).
 - **Etapas**: metas de peso encadenadas con `siguienteId`; *mantener* es `inicio = objetivo`. Al activar una se conserva su duración y empieza en la tendencia actual. Calorías = gasto adaptativo + ritmo × 7700 / 7; sin gasto calculado, se quita el déficit de la etapa que termina.
 - **Avisos**: Cloud Messaging con el service worker de la app (mensajes de datos). Un disparador de Apps Script los domingos a las 7 p. m. arma un solo aviso por persona, sin peso ni grasa. La regla de "3 semanas sin cambios" está en los dos lados y una prueba compara que respondan igual. La clave pública de avisos la entrega el servidor.
+
+## 14. Avisos de amigos
+- **Buzón**: quien da 💪, comenta, responde o acepta deja un documento en `social/{uid}/avisos` de cada persona (las reglas exigen que sean amigos y que vaya a su nombre). Lleva lo necesario para leerse sin abrir nada: quién, en qué entrenamiento y el principio del texto. Borrar el comentario o quitar el 💪 retira el aviso.
+- **A dónde lleva** (`destinoAviso` en `social.js`): `#/publicacion/{dueño}/{id}/{comentario}` o `…/animos`, y `#/persona/{uid}` para amistades. `ui/novedades.js` pinta la lista y la publicación suelta; `pintarPublicaciones` con `detalle` espera a que carguen la foto y los comentarios para dejar lo resaltado a la vista.
+- **Visto**: se marca al enseñar la lista o al abrir la publicación por cualquier camino. Los 💪 de una misma publicación se juntan (`agruparAvisos`), y el número cuenta lo que se ve. A los 60 días se borran.
+- **Número del ícono** (`numeroIcono` en `avisos.js`): la suma de lo que la app señala adentro, la campana y la pesa del asistente.
+- **Al teléfono**: la app pide `avisarAmigos` con el id del aviso ya guardado; Apps Script lo busca en el buzón, revisa que sea de quien lo pide y redacta el texto. Uno por aviso cada 6 horas y 40 al día por persona. La respuesta no dice quién tiene avisos.
+- **Tocar el aviso**: `sw.js` solo acepta destinos de la app, lo guarda en la caché `macros-destino` y abre la dirección o manda un mensaje. La app lo recoge al arrancar y al volver (`destino.js`), porque el iPhone a veces abre en la pantalla de inicio o no entrega el mensaje. Los dos caminos llevan la misma marca de tiempo: un toque se atiende una vez, y si esa publicación ya estaba abierta se vuelve a cargar.
+
+## 15. Widgets
+- **Camino**: `escribirDia` avisa (`macros-dia`); a los 2.5 s, o en cuanto se bloquea el teléfono, `datos-widget.js` guarda el resumen en `users/{uid}/privado/widget` → el widget pide `GET /exec?w=CLAVE` → Apps Script busca `widgets/{sha256}`, lee el resumen y le da forma. Lo que sabe calcular metas es la app; el servidor solo resta y, si el resumen es de ayer, empieza en cero con las mismas metas. Caché de 90 s.
+- **Clave**: 32 letras al azar, una por persona. El servidor guarda solo su hash; la app la conserva en el teléfono donde se creó.
+- **iPhone**: `widgets/macros-scriptable.js` lleva la dirección puesta al copiarse. Una prueba lo ejecuta en sus cinco tamaños con un Scriptable simulado que falla si se usa algo que no existe en su documentación, y mide que nada se corte en ningún iPhone o iPad. Sin red enseña lo último de hoy; lo de ayer no.
+
+## 16. Dibujos de los ejercicios
+- **Figura** (`tools/figuras`): el cuerpo es una función de distancia con unos 60 músculos. Los que cruzan una articulación (pecho, dorsal, hombro, trapecio, glúteo) tienen cada punta en su hueso: se estiran y engruesan con el movimiento. Codos y rodillas se calculan desde manos y pies. Se dibuja por rayos en WebGL2 con cámara sin perspectiva, y el estilo *Tinta* sale de la normal, la profundidad y el músculo de cada punto.
+- **En la app** (`ui/ilustracion.js`): miniatura fija en todos lados; en las listas se mueven solo las que están a la vista, y se bajan cuando la lista se detiene; en la ficha, el movimiento en grande se pausa o se recorre con el dedo.
+- **Peso**: sin pérdida y con pocos colores, los cuadros se parecen tanto entre sí que comprimen a la mitad de lo que pesaban con pérdida. El service worker guarda las miniaturas al instalar (1 MB); los movimientos, al verlos y los de tus rutinas.
+
+## 17. Pantalla de carga
+`ui/carga-trazo.js` son curvas sacadas de la misma figura en 3D: lo fijo y los brazos en 9 momentos. `ui/press.js` interpola entre ellos y calcula la barra, que se dobla con el esfuerzo; `ui/carga.js` la mueve con el avance real. El primer cuadro va dentro de `index.html` (`node tools/carga-inicial.mjs`), para verse antes de que bajen los módulos.

@@ -1,6 +1,6 @@
 // Estado del entrenamiento activo: borrador local primero, Firestore después.
 import { leerBorrador, guardarBorrador, borrarBorrador } from './borrador.js';
-import { crearEntreno, actualizarEntreno, entrenoActivo, borrarEntreno, guardarEjercicio, sumarAlDia, catalogo as leerCatalogo } from './datos-entreno.js';
+import { crearEntreno, actualizarEntreno, entrenoActivo, borrarEntreno, asentar, guardarEjercicio, sumarAlDia, catalogo as leerCatalogo } from './datos-entreno.js';
 import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes, compactarRutas } from './entreno.js';
 import { actualizarRecords } from './fuerza.js';
 import { fechaLocal } from './fechas.js';
@@ -156,12 +156,13 @@ export async function terminar(uid, perfil) {
   actualizarEntreno(uid, id, { estado: 'terminado', fin, resumen: r });
   sumarAlDia(uid, sesion.fecha, id, r);   // el día guarda el resumen completo: los reportes solo leen días
   alTerminar(uid, perfil, sesion).catch((e) => console.warn('Perfil social sin actualizar:', e));
+  await asentar(uid, id);   // el borrador se suelta hasta que lo terminado quedó en el teléfono: si la app se cierra en este instante, no revive
   await limpiar(uid);
   return { id, resumen: r, recordsNuevos };
 }
 
 export async function descartar(uid) {
   const id = activa.id;
+  if (id) { borrarEntreno(uid, id); await asentar(uid, id); }
   await limpiar(uid);
-  if (id) borrarEntreno(uid, id);
 }

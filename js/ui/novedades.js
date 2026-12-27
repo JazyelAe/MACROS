@@ -1,0 +1,99 @@
+// Novedades: lo que hicieron tus amigos. Cada una lleva a donde pasó: la publicación, con ese comentario o esos 💪 resaltados. También los
+// avisos que llegan al teléfono.
+import { esc, conCarga, toast, mensajeError, ICONOS } from '../util.js';
+import { avatar, pintarPublicaciones } from './publicacion.js';
+import { conPerfil, htmlSolicitudes, activarSolicitudes } from './social.js';
+import { leerSocial, leerAvisos, solicitudesRecibidas, marcarVistos, marcarVistosDe, borrarAvisosViejos, leerPublicacion, amigos } from '../datos-social.js';
+import { agruparAvisos, nombrar, queHizo, destinoAviso, hace } from '../social.js';
+import { estadoAvisos, activarAvisos, desactivarAvisos, probarAviso } from '../avisos.js';
+import { estadoGuardado, leerEstado } from '../datos-asistente.js';
+
+const avisarNovedades = () => dispatchEvent(new CustomEvent('macros-novedades'));
+const reglas = (e) => console.warn('Avisos:', e.code || e);
+const NO_GRACIAS = 'macros-sin-avisos-amigos';
+
+async function claveAvisos() {
+  return estadoGuardado()?.vapid || (navigator.onLine ? (await leerEstado().catch(() => null))?.vapid : null) || null;
+}
+
+/* ---------- La lista ---------- */
+export async function pantallaNovedades(main, ctx) {
+  const uid = ctx.usuario.uid;
+  if (!await conPerfil(main, ctx)) return;
+  const [rec, avs, otros] = await Promise.all([solicitudesRecibidas(uid), leerAvisos(uid), amigos(uid).catch(() => [])]);
+  const grupos = agruparAvisos(avs), nuevas = grupos.filter((g) => !g.visto), antes = grupos.filter((g) => g.visto);
+  const caras = [...new Set(grupos.map((g) => g.quienes[0].uid))];
+  const gente = Object.fromEntries(await Promise.all(caras.map(async (u) => [u, await leerSocial(u).catch(() => null)])));   // quien ya no es tu amigo sale con su inicial
+  const fila = (g) => `<a class="renglon novedad ${g.visto ? '' : 'sin-ver'}" href="${esc(destinoAviso(g, uid))}">${avatar(gente[g.quienes[0].uid] || g.quienes[0], 44)}
+    <span class="renglon-texto"><span><b>${esc(nombrar(g.quienes))}</b> ${esc(queHizo(g))}</span>${g.texto ? `<q>${esc(g.texto)}</q>` : ''}<small>${esc(hace(g.ts))}</small></span>${g.visto ? '' : '<i class="punto" role="img" aria-label="Sin ver"></i>'}</a>`;
+  const bloque = (titulo, l) => (l.length ? `<section class="tarjeta vidrio renglones"><h2 class="cab-lista">${titulo}</h2>${l.map(fila).join('')}</section>` : '');
+  main.innerHTML = `${htmlSolicitudes(rec)}${bloque('Nuevas', nuevas)}<div id="al-telefono"></div>${bloque(nuevas.length ? 'Anteriores' : 'Lo más reciente', antes)}
+    ${rec.length || grupos.length ? '' : `<section class="tarjeta vidrio pila"><p class="suave" style="margin:0">Aquí verás quién te da 💪, te comenta o acepta tu solicitud. Al tocarlo llegas directo a esa publicación.</p>
+      ${otros.length ? '<a class="boton bloque" href="#/amigos">Ver a mis amigos</a>' : '<a class="boton primario bloque" href="#/qr">Agregar un amigo</a>'}</section>`}`;
+  activarSolicitudes(main, uid, rec, () => { if (main.isConnected) pantallaNovedades(main, ctx); avisarNovedades(); });
+  ofrecerTelefono(main.querySelector('#al-telefono'), uid);
+
+  // Con verlas basta: el número se quita solo y en esta visita siguen señaladas.
+  const sinVer = nuevas.flatMap((g) => g.ids);
+  if (sinVer.length) setTimeout(() => { if (main.isConnected && !document.hidden) marcarVistos(uid, sinVer).then(avisarNovedades).catch(reglas); }, 900);
+  borrarAvisosViejos(uid).catch(reglas);
+}
+
+/** Se ofrece aquí, donde se entiende para qué sirve, y una sola vez. */
+async function ofrecerTelefono(caja, uid) {
+  if (estadoAvisos(uid, 'amigos') !== 'apagado' || localStorage.getItem(NO_GRACIAS)) return;
+  const vapid = await claveAvisos();
+  if (!vapid || !caja.isConnected) return;
+  caja.innerHTML = `<section class="tarjeta vidrio oferta-avisos">${ICONOS.campana}<div><b>Que te lleguen al teléfono</b><p class="suave chico">Cuando un amigo te dé 💪 o te comente, aunque tengas la app cerrada.</p>
+    <div class="fila"><button type="button" class="boton" id="ahora-no">Ahora no</button><button type="button" class="boton primario" id="ahora-si">Activar</button></div></div></section>`;
+  caja.querySelector('#ahora-no').addEventListener('click', () => { localStorage.setItem(NO_GRACIAS, '1'); caja.innerHTML = ''; toast('Los puedes activar en Configuración › Avisos', 'info'); });
+  caja.querySelector('#ahora-si').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await activarAvisos(uid, vapid, 'amigos'); caja.innerHTML = ''; toast('Listo, te avisaremos'); }));
+}
+
+/* ---------- Una publicación, abierta desde un aviso ---------- */
+const esId = (x) => /^[\w-]{1,128}$/.test(x || '');
+export async function pantallaPublicacion(main, ctx) {
+  const uid = ctx.usuario.uid, [de, id, ver] = ctx.params, yo = await conPerfil(main, ctx);
+  if (!yo) return;
+  const [p, autor] = esId(de) && esId(id) ? await Promise.all([leerPublicacion(de, id), de === uid ? yo : leerSocial(de).catch(() => null)]) : [null, null];
+  if (navigator.onLine && esId(id)) marcarVistosDe(uid, de, id).then((n) => { if (n) avisarNovedades(); }).catch(reglas);
+  if (!p || !autor) {
+    main.innerHTML = `<section class="tarjeta vidrio pila"><h2 style="margin:0">Ya no está disponible</h2><p class="suave" style="margin:0">Se quitó la publicación, o ya no son amigos.</p><a class="boton primario bloque" href="#/novedades">Ver novedades</a></section>`;
+    return;
+  }
+  main.innerHTML = '';
+  await pintarPublicaciones(main, [p], { [de]: autor }, { uid, username: yo.username }, () => { location.hash = '#/perfil'; }, { ver });
+}
+
+/* ---------- Avisos al teléfono ---------- */
+const TIPOS = [
+  ['amigos', 'Lo que hacen tus amigos', 'Cuando te dan 💪, comentan, te responden o te mandan solicitud. Tocar el aviso abre esa publicación.'],
+  ['semana', 'Resumen de la semana', 'Los domingos en la noche. Tu peso y tu grasa no salen a la vista.']
+];
+export async function pantallaAvisos(main, ctx) {
+  const uid = ctx.usuario.uid, vapid = await claveAvisos();
+  const pintar = () => {
+    const e = estadoAvisos(uid), activo = (t) => estadoAvisos(uid, t) === 'activo';
+    const problema = e === 'instalar' ? 'Para recibirlos, abre Macros desde el ícono de tu pantalla de inicio.' : e === 'sin-soporte' ? 'Este navegador no permite avisos.'
+      : e === 'bloqueado' ? 'Están bloqueados en tu teléfono. Actívalos en Ajustes → Notificaciones → Macros y vuelve aquí.' : !vapid ? (navigator.onLine ? 'Todavía no están activados en el servidor.' : 'Necesitas conexión para cambiarlos.') : '';
+    main.innerHTML = `<section class="tarjeta vidrio"><p class="suave chico" style="margin-top:0">Llegan a este teléfono aunque la app esté cerrada.</p>
+      ${problema ? `<p class="aviso-caja">${problema}</p>` : ''}
+      ${TIPOS.map(([t, n, d]) => `<label class="interruptor"><span><b>${n}</b><small>${d}</small></span><input type="checkbox" role="switch" data-tipo="${t}" ${activo(t) ? 'checked' : ''} ${problema ? 'disabled' : ''}></label>`).join('')}
+      ${TIPOS.some(([t]) => activo(t)) ? '<button type="button" class="boton bloque" id="probar">Enviarme uno de prueba</button>' : ''}</section>`;
+    main.querySelector('#probar')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await probarAviso(); toast('Enviado. Llega en unos segundos.'); }));
+  };
+  pintar();
+  main.addEventListener('change', async (ev) => {
+    const c = ev.target.closest('[data-tipo]');
+    if (!c) return;
+    const si = c.checked;
+    main.querySelectorAll('[data-tipo]').forEach((x) => { x.disabled = true; });
+    try { if (si) await activarAvisos(uid, vapid, c.dataset.tipo); else await desactivarAvisos(c.dataset.tipo); toast(si ? 'Avisos activados' : 'Avisos desactivados'); } catch (e) { toast(mensajeError(e), 'error', 5000); }
+    if (main.isConnected) pintar();
+  });
+}
+/** Para el renglón de Configuración. */
+export function resumenAvisos(uid) {
+  const l = [['amigos', 'amigos'], ['semana', 'semana']].filter(([t]) => estadoAvisos(uid, t) === 'activo').map(([, n]) => n);
+  return l.join(' y ') || 'apagados';
+}

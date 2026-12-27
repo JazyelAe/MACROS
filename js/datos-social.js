@@ -6,7 +6,8 @@ import {
 import { db } from './servicios.js';
 import { leerConsulta } from './lectura.js';
 import { catalogo, entrenosEntre, rutinas } from './datos-entreno.js';
-import { recordsPublicos, idPar, socialLimpio, publicacionLimpia } from './social.js';
+import { recordsPublicos, idPar, socialLimpio, publicacionLimpia, avisoLimpio, agruparAvisos } from './social.js';
+import { avisarAmigos } from './avisos.js';
 import { fechaLocal, sumarDias } from './fechas.js';
 import { diasDeRutinas, planAlDia, cargaDe, sumarCarga, mejoresHasta } from './racha.js';
 import { resumen } from './entreno.js';
@@ -198,6 +199,7 @@ export async function solicitar(uid, codigo) {
   await setDoc(doc(db, 'solicitudes', `${uid}_${c.uid}`), {
     de: uid, para: c.uid, paraUsername: username, codigo, username: yo.username, nombre: yo.nombre, ...(yo.foto ? { foto: yo.foto } : {}), ts: Date.now()
   });
+  avisarAmigos([c.uid], `${uid}_${c.uid}`, true);
   return { estado: 'enviada', username };
 }
 export async function aceptar(uid, s) {
@@ -208,6 +210,7 @@ export async function aceptar(uid, s) {
   b.delete(doc(db, 'solicitudes', s.id));
   if (cruzada) b.delete(doc(db, 'solicitudes', cruzada.id));
   await b.commit();
+  leerSocial(uid).then((yo) => dejarAviso(uid, yo.username, [s.de], `amistad_${uid}`, { tipo: 'amistad' })).catch((e) => console.warn('Aviso:', e));
 }
 export async function quitarSolicitud(id) { exigirRed(); await deleteDoc(doc(db, 'solicitudes', id)); }
 export async function quitarAmigo(uid, otro) {
@@ -221,6 +224,11 @@ export async function quitarAmigo(uid, otro) {
 export async function publicaciones(uid, cuantas = 10, yo = uid) {
   const s = await leerConsulta(query(collection(db, 'social', uid, 'publicaciones'), orderBy('ts', 'desc'), limit(cuantas)), (uid === yo || !navigator.onLine) && `${yo}/pub-${uid}-${cuantas}`);
   return s.docs.map((d) => publicacionLimpia({ ...d.data(), id: d.id, uid }));
+}
+/** Una sola, para abrirla desde un aviso. null = ya no existe o ya no se puede ver. */
+export async function leerPublicacion(uid, id) {
+  const s = await getDoc(publicacion(uid, id)).catch((e) => { if (e.code === 'permission-denied') return null; throw e; });
+  return s?.exists() ? publicacionLimpia({ ...s.data(), id, uid }) : null;
 }
 export const estaPublicado = async (uid, id) => (await getDoc(publicacion(uid, id))).exists();
 export async function publicar(uid, id, p, foto = null) {
@@ -251,9 +259,8 @@ export async function animar(uid, username, p, dar) {
   await huella(uid, p.uid, p.id);
   await updateDoc(publicacion(p.uid, p.id), { animos: dar ? arrayUnion(uid) : arrayRemove(uid) });
   if (p.uid === uid) return;
-  const a = doc(avisos(p.uid), `animo_${p.id}_${uid}`);
-  (dar ? setDoc(a, { tipo: 'animo', uid, username, pub: p.id, ts: Date.now() }) : getDocs(query(avisos(p.uid), where('uid', '==', uid)))
-    .then((s) => borrarRefs(s.docs.filter((d) => d.id === a.id).map((d) => d.ref)))).catch((e) => console.warn('Aviso:', e));
+  const id = `animo_${p.id}_${uid}`;
+  if (dar) dejarAviso(uid, username, [p.uid], id, { tipo: 'animo', pub: p.id, rutina: p.rutina }); else quitarAviso([p.uid], id);
 }
 export async function leerComentarios(uid, id) {
   return (await getDocs(query(comentarios(uid, id), orderBy('ts'), limit(100)))).docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -263,19 +270,54 @@ export async function comentar(uid, username, p, texto) {
   await huella(uid, p.uid, p.id);
   const r = doc(comentarios(p.uid, p.id)), c = { uid, username, texto, ts: Date.now() };
   await setDoc(r, c);
-  if (p.uid !== uid) setDoc(doc(avisos(p.uid), r.id), { tipo: 'comentario', uid, username, pub: p.id, ts: c.ts }).catch((e) => console.warn('Aviso:', e));
+  const que = { pub: p.id, rutina: p.rutina, texto: texto.replace(/\s+/g, ' ').slice(0, 100), ts: c.ts };
+  if (p.uid !== uid) dejarAviso(uid, username, [p.uid], r.id, { tipo: 'comentario', ...que });
+  dejarAviso(uid, username, tambien(p, uid), r.id, { tipo: 'respuesta', de: p.uid, ...que });
   return { id: r.id, ...c };
 }
-export async function borrarComentario(p, id) { exigirRed(); await deleteDoc(doc(comentarios(p.uid, p.id), id)); }
+/** Quienes ya habían comentado esa publicación, sin contar a su dueño ni a quien escribe. */
+const tambien = (p, uid) => [...new Set((p.comentarios || []).map((c) => c.uid))].filter((u) => u !== uid && u !== p.uid);
+/** Al borrar un comentario se retiran sus avisos: nadie llega a algo que ya no está. */
+export async function borrarComentario(p, id) {
+  exigirRed();
+  await deleteDoc(doc(comentarios(p.uid, p.id), id));
+  quitarAviso([p.uid, ...tambien(p, '')], id);
+}
 
 /* ---------- Avisos ---------- */
-export const leerAvisos = async (uid) => lista(await getDocs(avisos(uid)));
-export const borrarAvisos = (uid, ids) => borrarRefs(ids.map((id) => doc(avisos(uid), id)));
-/** Cuántas cosas nuevas hay (solicitudes y avisos). 0 si no hay red o todavía no hay perfil social. */
+// Cada quien tiene su buzón, social/{uid}/avisos: lo llenan sus amigos y él marca lo que ya vio.
+const BUZON = 30, DIAS_BUZON = 60;
+/** Deja el aviso a varios amigos y, si lo pidieron, les llega al teléfono. Lo que hizo la persona ya quedó guardado: si esto falla, no se le molesta. */
+async function dejarAviso(uid, username, para, id, a) {
+  const r = await Promise.allSettled(para.map((u) => setDoc(doc(avisos(u), id), { uid, username, ts: Date.now(), ...a })));   // a quien no es tu amigo no se le puede avisar
+  const llego = para.filter((_, i) => r[i].status === 'fulfilled');
+  r.forEach((x) => { if (x.status === 'rejected' && x.reason?.code !== 'permission-denied') console.warn('Aviso:', x.reason); });
+  if (llego.length) avisarAmigos(llego, id);
+}
+const quitarAviso = (para, id) => Promise.allSettled(para.map((u) => deleteDoc(doc(avisos(u), id))));
+
+export const leerAvisos = async (uid) => (await getDocs(query(avisos(uid), orderBy('ts', 'desc'), limit(BUZON)))).docs.map((d) => avisoLimpio({ ...d.data(), id: d.id })).filter(Boolean);
+export async function marcarVistos(uid, ids) {
+  if (!ids.length) return;
+  const b = writeBatch(db);
+  ids.forEach((id) => b.update(doc(avisos(uid), id), { visto: true }));
+  await b.commit();
+}
+/** Lo que se abrió directo (desde el teléfono o el perfil) también cuenta como visto. */
+export async function marcarVistosDe(uid, de, pub) {
+  const l = (await leerAvisos(uid)).filter((a) => !a.visto && (pub ? a.pub === pub && (a.de || uid) === de : a.tipo === 'amistad' && a.uid === de));
+  await marcarVistos(uid, l.map((a) => a.id));
+  return l.length;
+}
+export async function borrarAvisosViejos(uid) {
+  const s = await getDocs(query(avisos(uid), where('ts', '<', Date.now() - DIAS_BUZON * 86400000), limit(100)));
+  await borrarRefs(s.docs.map((d) => d.ref));
+}
+/** Cuántas cosas sin ver hay (solicitudes y avisos, contados como se muestran). 0 si no hay red o todavía no hay perfil social. */
 export async function novedades(uid) {
   if (!navigator.onLine || !await leerSocial(uid)) return 0;
   const [s, a] = await Promise.all([solicitudesRecibidas(uid), leerAvisos(uid)]);
-  return s.length + a.length;
+  return s.length + agruparAvisos(a.filter((x) => !x.visto)).length;
 }
 
 /* ---------- Eliminar la cuenta ---------- */

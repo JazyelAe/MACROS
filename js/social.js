@@ -36,6 +36,40 @@ export function publicacionLimpia(p) {
   };
 }
 
+/* ---------- Avisos de amigos ---------- */
+const TIPOS_AVISO = ['animo', 'comentario', 'respuesta', 'amistad'];
+/** Un aviso del buzón, o null si no se entiende. `de` es el dueño de la publicación cuando no eres tú. */
+export function avisoLimpio(a) {
+  if (!TIPOS_AVISO.includes(a.tipo) || typeof a.uid !== 'string' || !a.uid || (a.tipo !== 'amistad' && (typeof a.pub !== 'string' || !ID.test(a.pub)))) return null;
+  return { id: a.id, tipo: a.tipo, uid: a.uid, username: frase(a.username, 20), ts: Number.isFinite(a.ts) ? a.ts : 0, visto: a.visto === true, ...(a.tipo === 'amistad' ? {} : { pub: a.pub }),
+    ...(typeof a.de === 'string' && a.de ? { de: a.de } : {}), rutina: frase(a.rutina, 60), texto: frase(a.texto, 120) };
+}
+/** Para mostrarlos, del más nuevo al más viejo: los 💪 de una misma publicación van juntos y lo demás, uno por uno. */
+export function agruparAvisos(avisos) {
+  const grupos = [], juntos = {};
+  for (const a of [...avisos].sort((x, y) => y.ts - x.ts)) {
+    const k = a.tipo === 'animo' ? `${a.pub}|${a.visto}` : '';
+    if (k && juntos[k]) { juntos[k].ids.push(a.id); if (!juntos[k].quienes.some((q) => q.uid === a.uid)) juntos[k].quienes.push({ uid: a.uid, username: a.username }); continue; }
+    const g = { ...a, ids: [a.id], quienes: [{ uid: a.uid, username: a.username }] };
+    grupos.push(g);
+    if (k) juntos[k] = g;
+  }
+  return grupos;
+}
+/** «@beto», «@beto y @caro» o «@beto y 2 más». */
+export const nombrar = (q) => (q.length < 3 ? q.map((x) => `@${x.username}`).join(' y ') : `@${q[0].username} y ${q.length - 1} más`);
+/** Lo que hizo, para leerse después del nombre. */
+export function queHizo(g) {
+  const donde = g.rutina ? ` en ${g.rutina}` : '';
+  if (g.tipo === 'animo') return `te ${g.quienes.length > 1 ? 'dieron' : 'dio'} 💪${donde}`;
+  if (g.tipo === 'comentario') return donde ? `comentó${donde}` : 'comentó tu publicación';
+  if (g.tipo === 'respuesta') return `${g.uid === g.de ? 'te respondió' : 'también comentó'}${donde}`;
+  return 'aceptó tu solicitud';
+}
+/** A dónde lleva: la publicación con ese comentario o con quienes dieron 💪, o el perfil del amigo nuevo. */
+export const destinoAviso = (g, yo) => (g.tipo === 'amistad' ? `#/persona/${encodeURIComponent(g.uid)}`
+  : `#/publicacion/${encodeURIComponent(g.de || yo)}/${encodeURIComponent(g.pub)}/${g.tipo === 'animo' ? 'animos' : encodeURIComponent(g.id)}`);
+
 /* ---------- Identidad ---------- */
 export const normalizarUsuario = (t) => String(t || '').trim().replace(/^@/, '').toLowerCase();
 /** Devuelve el motivo por el que no sirve, o null si está bien. */

@@ -280,6 +280,18 @@ service cloud.firestore {
         && (!('relativa' in request.resource.data) || request.resource.data.relativa is bool)
         && (!('sexo' in request.resource.data) || request.resource.data.sexo in ['h', 'm']);
     }
+    // Resumen del día para sus widgets: lo escribe su app y lo lee el servidor con la clave secreta de la persona.
+    match /users/{uid}/privado/widget {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid)
+        && request.resource.data.keys().hasOnly(['fecha', 'hoy', 'meta', 'semana', 'racha', 'modificado'])
+        && fechaValida(request.resource.data.fecha)
+        && request.resource.data.hoy is map && request.resource.data.hoy.size() <= 8
+        && request.resource.data.meta is map && request.resource.data.meta.size() <= 8
+        && request.resource.data.semana is list && request.resource.data.semana.size() == 7
+        && num(request.resource.data.racha, 0, 100000)
+        && request.resource.data.modificado == request.time;
+    }
     // Dónde ha comentado o reaccionado, para poder borrarlo al eliminar la cuenta.
     match /users/{uid}/huellas/{pub} {
       allow read, delete: if dueno(uid);
@@ -354,17 +366,27 @@ service cloud.firestore {
         allow delete: if dueno(uid);
         allow create: if dueno(uid) && id.size() <= 64 && request.resource.data.keys().hasOnly(['datos']) && imagen(request.resource.data.datos, 420000);
       }
-      // Avisos para el dueño: alguien reaccionó o comentó.
+      // Buzón de avisos: lo llenan sus amigos, cada quien a su nombre, y solo su dueño marca lo que ya vio.
       match /avisos/{id} {
         allow read, delete: if dueno(uid) || (miembro() && resource.data.uid == yo());
         allow create, update: if amigo(uid) && id.size() <= 200
           && (resource == null || resource.data.uid == yo())
-          && request.resource.data.keys().hasOnly(['tipo', 'uid', 'username', 'pub', 'ts'])
-          && request.resource.data.tipo in ['animo', 'comentario']
-          && request.resource.data.uid == yo()
-          && request.resource.data.username == get(ruta('social', yo())).data.username
-          && textoCorto(request.resource.data.pub, 64) && request.resource.data.ts is number;
+          && avisoValido(request.resource.data);
+        allow update: if dueno(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto'])
+          && request.resource.data.visto == true;
       }
+    }
+    function avisoValido(a) {
+      return a.keys().hasOnly(['tipo', 'uid', 'username', 'pub', 'de', 'rutina', 'texto', 'ts'])
+          && a.tipo in ['animo', 'comentario', 'respuesta', 'amistad']
+          && a.uid == yo()
+          && a.username == get(ruta('social', yo())).data.username
+          && (a.tipo == 'amistad' ? !('pub' in a) : textoCorto(a.pub, 64))
+          && (!('de' in a) || textoCorto(a.de, 128))
+          && (!('rutina' in a) || textoCorto(a.rutina, 60))
+          && (!('texto' in a) || textoCorto(a.texto, 120))
+          && a.ts is number;
     }
     function publicacionValida(p) {
       return p.keys().hasOnly(['fecha', 'rutina', 'texto', 'minutos', 'series', 'volumenKg', 'ejercicios', 'foto', 'animos', 'ts'])

@@ -171,7 +171,7 @@ try {
   const num = await a.locator('.cab-datos .numeros > *').evaluateAll((l) => l.map((x) => ({ linea: getComputedStyle(x).textDecorationLine, alinea: getComputedStyle(x).textAlign, y: Math.round(x.getBoundingClientRect().y), alto: x.offsetHeight, flecha: x.textContent.includes('›') })));
   ok('Los tres números se ven igual: centrados, sin subrayado ni flecha', num.length === 3 && num.every((x) => x.linea === 'none' && x.alinea === 'center' && !x.flecha && x.y === num[0].y && x.alto >= 44), JSON.stringify(num));
   await a.locator('.ir-amigos').click();
-  ok('El número de amigos avisa de la solicitud y abre la lista', await a.evaluate(() => location.hash) === '#/amigos');
+  ok('El número de amigos abre la lista, con la solicitud arriba', await a.evaluate(() => location.hash) === '#/amigos');
   await a.getByRole('button', { name: 'Aceptar' }).waitFor();
   await capturar(a, carpeta, '94-solicitud');
   await a.getByRole('button', { name: 'Aceptar' }).click();
@@ -237,12 +237,10 @@ try {
 
   /* ---------- Ana ve avisos y su perfil ---------- */
   await a.evaluate(() => { location.hash = '#/hoy'; });
-  await ir(a, 'amigos');
-  await a.locator('#avisos').waitFor();
-  const av = await a.locator('#avisos').innerText();
-  ok('Ana ve quién reaccionó y comentó', av.includes('te dio 💪') && av.includes('comentó tu publicación'), av.replace(/\n/g, ' '));
-  await a.locator('#leidas').click();
-  await a.locator('#avisos').waitFor({ state: 'detached' });
+  await ir(a, 'novedades');
+  await a.locator('.novedad').nth(1).waitFor();
+  const av = (await a.locator('main').innerText()).replace(/\n/g, ' ');
+  ok('Ana ve quién reaccionó y comentó', av.includes('te dio 💪 en Jalón') && av.includes('comentó en Jalón'), av);
   await a.click('a[data-ruta=perfil]');
   // Al llegar datos nuevos la pantalla se vuelve a dibujar: no debe saltar hacia arriba
   await a.locator('.publicacion').first().waitFor();

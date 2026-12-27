@@ -30,6 +30,12 @@ await pagina.getByText('Instálala en tu iPhone').waitFor();
 ok('Pantalla "Instálala en tu iPhone" en Safari no instalado', true);
 ok('Sin barra, pestañas ni aviso de versión antes de entrar', await pagina.evaluate(() => ['barra-superior', 'pestanas', 'aviso-version'].every((id) => getComputedStyle(document.getElementById(id)).display === 'none')));
 await foto('01-instalar');
+ok('Los pasos para instalar se leen de corrido, sin partirse en columnas ni salirse en un iPhone chico', await (async () => {
+  await pagina.setViewportSize({ width: 320, height: 568 });
+  const r = await pagina.evaluate(() => ({ sale: document.documentElement.scrollWidth > innerWidth, pasos: [...document.querySelectorAll('ol.pasos li')].map((li) => { const x = document.createRange(); x.selectNodeContents(li); const c = [...x.getClientRects()], izq = Math.min(...c.map((y) => y.left)); return getComputedStyle(li).display === 'list-item' && li.getBoundingClientRect().height < 80 && izq < 70; }) }));
+  await pagina.setViewportSize(devices['iPhone 14'].viewport);
+  return !r.sale && r.pasos.length === 3 && r.pasos.every(Boolean);
+})());
 await pagina.getByText('Continuar en el navegador de todos modos').click();
 
 // 2) Registro

@@ -3,14 +3,16 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v22';
+const VERSION = 'v23';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
-// Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian.
-const CACHE_IMG = `${PREFIJO}img-v2`;
+// Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian. Las miniaturas se bajan todas
+// (1 MB); los movimientos, al verlos y los de tus rutinas (js/ui/ilustracion.js).
+const CACHE_IMG = `${PREFIJO}img-v3`;
 // Lector de estudios (PDF y fotos, unos 8 MB): se baja solo la primera vez que se usa y se conserva entre versiones.
 const CACHE_LECTOR = `${PREFIJO}lector-v1`;
-const CACHES_VIGENTES = [CACHE_APP, CACHE_IMG, CACHE_LECTOR];
+const CACHE_DESTINO = `${PREFIJO}destino`;   // a dónde lleva el último aviso que se tocó
+const CACHES_VIGENTES = [CACHE_APP, CACHE_IMG, CACHE_LECTOR, CACHE_DESTINO];
 
 const APP_SHELL = [
   './',
@@ -21,13 +23,13 @@ const APP_SHELL = [
   'js/pwa.js', 'js/fechas.js', 'js/unidades.js', 'js/vendor/firebase.js',
   'js/ids.js', 'js/borrador.js', 'js/sonido.js', 'js/fuerza.js', 'js/entreno.js', 'js/datos-entreno.js', 'js/sesion-estado.js',
   'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/ui/perfil.js', 'js/ui/apariencia.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
-  'js/ui/modal.js', 'js/ui/carga.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
+  'js/ui/modal.js', 'js/ui/carga.js', 'js/ui/press.js', 'js/ui/carga-trazo.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
   'js/datos-dias.js', 'js/lectura.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
   'js/social.js', 'js/datos-social.js', 'js/foto.js', 'js/ui/calendario.js', 'js/ui/publicacion.js', 'js/ui/social.js', 'js/ui/comparar.js',
   'js/nombres-ejercicio.js', 'js/plan.js', 'js/rutina.js', 'js/ui/detalle-rutina.js', 'js/ui/subir-rutina.js',
   'js/musculos.js', 'js/racha.js', 'js/ui/cuerpo.js', 'js/ui/musculos.js', 'js/ui/racha.js', 'js/recorte.js', 'js/ui/recorte.js',
-  'js/interprete.js', 'js/semana.js', 'js/datos-asistente.js', 'js/avisos.js', 'js/ui/pesa.js', 'js/ui/chat.js', 'js/ui/mi-semana.js', 'js/vendor/avisos.js',
+  'js/interprete.js', 'js/semana.js', 'js/datos-asistente.js', 'js/avisos.js', 'js/destino.js', 'js/ui/novedades.js', 'js/widget.js', 'js/datos-widget.js', 'js/ui/widgets.js', 'widgets/macros-scriptable.js', 'js/ui/pesa.js', 'js/ui/chat.js', 'js/ui/mi-semana.js', 'js/vendor/avisos.js',
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
   'js/ui/progreso.js', 'js/ui/metas-ui.js', 'js/ui/reportes.js', 'js/ui/respaldo.js',
   'datos/ejercicios.json', 'datos/alimentos.json', 'datos/habilidades.json',
@@ -45,7 +47,7 @@ self.addEventListener('install', (evento) => {
 async function guardarDibujos(cacheApp) {
   const { ejercicios } = await (await cacheApp.match('datos/ejercicios.json')).json();
   const img = await caches.open(CACHE_IMG);
-  const faltan = ejercicios.filter((e) => e.img).map((e) => `img/ejercicios/${e.id}.webp`);
+  const faltan = ejercicios.filter((e) => e.img).map((e) => `img/mini/${e.id}.webp`);
   // De ocho en ocho para no saturar la red; si uno falla, los demás siguen y ese se guarda al verlo.
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let u = faltan.pop(); u; u = faltan.pop()) if (!(await img.match(u))) await img.add(new Request(u, { cache: 'reload' })).catch(() => {});
@@ -71,17 +73,26 @@ self.addEventListener('push', (evento) => {
   let d = {};
   try { d = evento.data.json().data || {}; } catch { /* sin contenido: se muestra el aviso general */ }
   evento.waitUntil(Promise.all([
-    self.registration.showNotification(d.titulo || 'Macros', { body: d.cuerpo || 'Hay novedades en tu semana.', icon: 'iconos/icon-192.png', tag: 'macros-semana', lang: 'es-MX' }),
-    Number(d.n) > 0 ? self.navigator.setAppBadge?.(Number(d.n))?.catch(() => {}) : null
+    self.registration.showNotification(d.titulo || 'Macros', { body: d.cuerpo || 'Hay novedades en tu semana.', icon: 'iconos/icon-192.png', lang: 'es-MX',
+      ...(DESTINO.test(d.ir) ? { tag: d.tag || 'macros-amigos', renotify: true, data: { ir: d.ir } } : { tag: 'macros-semana' }) }),
+    Number(d.n) > 0 ? self.navigator.setAppBadge?.(Number(d.n))?.catch(() => {}) : null,
+    DESTINO.test(d.ir) ? ventanas().then((l) => l.forEach((c) => c.postMessage({ tipo: 'novedad' }))) : null   // con la app abierta, el número se actualiza al momento
   ]));
 });
+const DESTINO = /^#\/(publicacion|persona|novedades)(\/[\w-]{1,128}){0,3}$/;   // solo pantallas de la app
+const ventanas = async () => (await self.clients.matchAll({ type: 'window' })).filter((c) => c.url.startsWith(self.registration.scope));
+// Tocar un aviso de amigos abre esa interacción; el semanal, Mi semana. El destino también se deja guardado: el iPhone a veces abre la app en su
+// pantalla de inicio, o la despierta sin entregarle el mensaje, y ella lo recoge de ahí (js/destino.js).
 self.addEventListener('notificationclick', (evento) => {
+  const ir = evento.notification.data?.ir;
   evento.notification.close();
   evento.waitUntil((async () => {
-    const abierta = (await self.clients.matchAll({ type: 'window' })).find((c) => c.url.startsWith(self.registration.scope));
-    if (!abierta) { await self.clients.openWindow('./?ver=semana'); return; }
+    const ts = Date.now();   // para que la app sepa que el mensaje y lo guardado son el mismo toque
+    if (ir) try { await (await caches.open(CACHE_DESTINO)).put('destino', new Response(JSON.stringify({ ir, ts }))); } catch { /* sin espacio: queda el mensaje o la dirección */ }
+    const [abierta] = await ventanas();
+    if (!abierta) { await self.clients.openWindow(ir ? `./${ir}` : './?ver=semana'); return; }
     await abierta.focus().catch(() => {});
-    abierta.postMessage({ tipo: 'ver-semana' });
+    abierta.postMessage(ir ? { tipo: 'ir', ir, ts } : { tipo: 'ver-semana' });
   })());
 });
 
@@ -111,7 +122,7 @@ const abrir = (nombre) => (abiertas[nombre] ||= caches.open(nombre).catch((e) =>
 // Archivos propios: de la caché de ESTA app (no de cualquier caché del origen); si faltan, de la red.
 async function cachePrimero(peticion) {
   const ruta = new URL(peticion.url).pathname;
-  const cache = await abrir(ruta.includes('/img/ejercicios/') ? CACHE_IMG : ruta.includes('/vendor/lector/') ? CACHE_LECTOR : CACHE_APP);
+  const cache = await abrir(/\/img\/(mini|anim|ejercicios)\//.test(ruta) ? CACHE_IMG : ruta.includes('/vendor/lector/') ? CACHE_LECTOR : CACHE_APP);
   const guardada = await cache.match(peticion, { ignoreSearch: true });
   if (guardada) return guardada;
   try {

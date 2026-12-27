@@ -8,8 +8,9 @@ import { pantallaSinConfig, pantallaInstalar, pantallaAcceso, pantallaInvitacion
 import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
 import { pantallaApariencia } from './ui/apariencia.js';
-import { pantallaPerfil, pantallaEditarPerfil, pantallaQR, pantallaAmigos, pantallaPersona } from './ui/social.js';
+import { pantallaPerfil, pantallaEditarPerfil, pantallaQR, pantallaAmigos, pantallaPersona, etiquetaCampana } from './ui/social.js';
 import { pantallaComparar } from './ui/comparar.js';
+import { pantallaNovedades, pantallaPublicacion, pantallaAvisos } from './ui/novedades.js';
 import { novedades, olvidarSocial } from './datos-social.js';
 import { pantallaAdmin } from './ui/admin.js';
 import { pantallaEntreno, pantallaHistorial } from './ui/entreno.js';
@@ -30,7 +31,12 @@ import { generarReportes } from './datos-progreso.js';
 import { cargando, htmlCarga } from './ui/carga.js';
 import { fechaLocal } from './fechas.js';
 import { montarAsistente, mostrarBoton, cerrarSesionAsistente, abrirAsistente } from './ui/chat.js';
-import { refrescarAvisos } from './avisos.js';
+import { refrescarAvisos, numeroIcono } from './avisos.js';
+import { tomarDestino } from './destino.js';
+import { guardarMovimientos } from './ui/ilustracion.js';
+import { pantallaWidgets } from './ui/widgets.js';
+import { actualizarWidget } from './datos-widget.js';
+import { rutinas } from './datos-entreno.js';
 import { pantallaConfiguracion, pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
 
 const main = $('#app');
@@ -49,6 +55,10 @@ const RUTAS = {
   qr: { titulo: 'Mi QR', pantalla: pantallaQR, pestanaDe: 'perfil' },
   amigos: { titulo: 'Amigos', pantalla: pantallaAmigos, pestanaDe: 'perfil' },
   persona: { titulo: 'Perfil', pantalla: pantallaPersona, pestanaDe: 'perfil' },
+  novedades: { titulo: 'Novedades', pantalla: pantallaNovedades, pestanaDe: 'perfil' },
+  publicacion: { titulo: 'Publicación', pantalla: pantallaPublicacion, pestanaDe: 'perfil' },
+  avisos: { titulo: 'Avisos', pantalla: pantallaAvisos, pestanaDe: 'perfil' },
+  widgets: { titulo: 'Widgets', pantalla: pantallaWidgets, pestanaDe: 'perfil' },
   comparar: { titulo: 'Comparar', pantalla: pantallaComparar, pestanaDe: 'perfil' },
   agregar: { titulo: 'Agregar', pantalla: pantallaAgregar, pestanaDe: 'comida' },
   alimentos: { titulo: 'Alimentos y recetas', pantalla: pantallaAlimentos, pestanaDe: 'comida' },
@@ -95,21 +105,47 @@ function modoApp() {
   irA();
   // Lo que no se ve en la primera pantalla espera a que se pinte: al mismo tiempo la haría más lenta.
   setTimeout(() => revisarNovedades(true), 1200);
+  setTimeout(() => { if (ctx.usuario) rutinas(ctx.usuario.uid, { rapida: true }).then((l) => guardarMovimientos(l.flatMap((r) => (r.ejercicios || []).map((e) => e.ejercicioId)))).catch((e) => console.warn('Movimientos:', e)); }, 9000);
   setTimeout(() => { if (ctx.usuario) refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message)); }, 4000);
+  alDiaWidget(7000);
   abrirDesdeAviso();
 }
 
-/* Tocar un aviso del teléfono abre "Mi semana". */
+/* Lo que leen los widgets se pone al día al registrar algo y al abrir la app. */
+let esperaWidget = 0;
+function widgetYa() {
+  clearTimeout(esperaWidget); esperaWidget = 0;
+  if (ctx.perfil) actualizarWidget(ctx.usuario.uid, ctx.perfil).catch((e) => console.warn('Widget:', e.code || e));
+}
+function alDiaWidget(ms = 2500) { clearTimeout(esperaWidget); esperaWidget = setTimeout(widgetYa, ms); }
+addEventListener('macros-dia', () => alDiaWidget());
+addEventListener('online', () => alDiaWidget());
+
+/* Tocar un aviso del teléfono abre "Mi semana" o, si es de un amigo, lo que hizo. */
+let atendido = 0;   // el mismo toque llega por dos caminos: el mensaje y lo guardado
+async function irADestino(mensaje = null, alAbrir = false) {
+  if (!ctx.perfil) return;   // todavía está abriendo: lo recoge modoApp
+  const d = await tomarDestino().catch(() => null) || mensaje;
+  if (!d || d.ts === atendido) return;
+  atendido = d.ts;
+  if (location.hash !== d.ir) location.hash = d.ir; else if (!alAbrir) irA();   // ya estaba ahí: se vuelve a pintar, con lo nuevo
+}
 function abrirDesdeAviso() {
+  irADestino(null, true);
   const q = new URLSearchParams(location.search);
   if (q.get('ver') !== 'semana') return;
   q.delete('ver');
   history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
   if (!activa.sesion) abrirAsistente('semana');
 }
-navigator.serviceWorker?.addEventListener('message', (ev) => { if (ev.data?.tipo === 'ver-semana' && ctx.perfil && !activa.sesion) abrirAsistente('semana'); });
+navigator.serviceWorker?.addEventListener('message', (ev) => {
+  const { tipo } = ev.data || {};
+  if (tipo === 'ver-semana' && ctx.perfil && !activa.sesion) abrirAsistente('semana');
+  if (tipo === 'ir') irADestino(ev.data);
+  if (tipo === 'novedad') revisarNovedades(true);
+});
 
-/* Solicitudes, 💪 y comentarios: se revisan al abrir y al volver a la app (como mucho cada 2 minutos), no con notificaciones. */
+/* Solicitudes, 💪 y comentarios sin ver: se revisan al abrir y al volver a la app (como mucho cada 2 minutos) y cuando llega un aviso al teléfono. */
 let ultimaRevision = 0;
 async function revisarNovedades(ya = false) {
   if (!ctx.perfil || (!ya && Date.now() - ultimaRevision < 120000)) return;
@@ -119,15 +155,18 @@ async function revisarNovedades(ya = false) {
   a?.classList.toggle('con-novedad', ctx.novedades > 0);
   if (ctx.novedades) a?.setAttribute('aria-label', `Perfil, ${ctx.novedades} ${ctx.novedades === 1 ? 'novedad' : 'novedades'}`); else a?.removeAttribute('aria-label');
   const g = main.querySelector('#globo');
-  if (g) { g.textContent = ctx.novedades; g.hidden = !ctx.novedades; }
+  if (g) { g.textContent = ctx.novedades; g.hidden = !ctx.novedades; g.parentElement.setAttribute('aria-label', etiquetaCampana(ctx.novedades)); }
+  numeroIcono('amigos', ctx.novedades);
 }
 addEventListener('macros-novedades', () => revisarNovedades(true));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarNovedades(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { irADestino(); revisarNovedades(); } else if (esperaWidget) widgetYa();   // al bloquear el teléfono no se espera: es cuando se ve el widget
+});
 
 function mostrarBarras() {
   barra.hidden = false;
   pestanas.hidden = false;
-  mostrarBoton(true);
+  mostrarBoton(true, { alLado: visita.ruta === 'sesion' });
 }
 
 // Volver: a la pantalla anterior de la app; si se abrió directo aquí, a la pestaña a la que pertenece.
@@ -187,7 +226,7 @@ function irA() {
   });
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
-  if (!pestanas.hidden) mostrarBoton(true);
+  if (!pestanas.hidden) mostrarBoton(true, { alLado: ruta === 'sesion' });
 }
 
 /* ---------- Datos nuevos: la pantalla se pintó con lo guardado y el servidor trajo algo distinto ---------- */
@@ -326,7 +365,7 @@ function iniciar() {
   }
   alCambiarSesion((usuario) => {
     if (usuario) alEntrar(usuario);
-    else if (!saliendo) { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; olvidarSocial(); cerrarSesionAsistente(); modoSinBarra(); pantallaAcceso(main); }
+    else if (!saliendo) { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; numeroIcono('amigos', 0); olvidarSocial(); cerrarSesionAsistente(); modoSinBarra(); pantallaAcceso(main); }
   });
 }
 

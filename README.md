@@ -21,6 +21,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 7 | Pulido, documentación y pruebas de extremo a extremo de todas las fases | ✅ |
 | 8 | Asistente con IA, plan por etapas, *Mi semana* y avisos al teléfono (se activan en el servidor, paso 6) | ✅ |
 | 9 | Subir una rutina en PDF, Word o foto; revisión de seguridad, velocidad y experiencia de uso | ✅ |
+| 10 | Los 254 ejercicios redibujados con su movimiento, avisos de amigos que llevan a la interacción y widgets para teléfono y reloj | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
@@ -67,12 +68,13 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Músculos de la semana** (Progreso): cuerpo de frente y de espalda, más verde con más series (1 a 5, 6 a 9, 10 o más). El músculo que ayuda cuenta media serie. Tócalo para ver qué ejercicios lo trabajaron o ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
 - **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario, tu racha, tus récords y cuánto entrenaste cada día (series, volumen y minutos). **Nunca** tu peso, comidas, sueño, estudios, músculos ni notas.
 - **Comparar**: tabla por ejercicio y duelo uno a uno. *Fuerza total* usa kilos (1RM estimado o mejor peso). *Fuerza relativa* usa puntos DOTS (peso corporal y sexo) y solo aparece quien la activa: con los puntos y los kilos alguien podría calcular su peso aproximado. Solo se comparan los ejercicios de la biblioteca que tengan peso.
-- Las solicitudes, 💪 y comentarios se ven al abrir la app (punto en *Perfil*), no como notificación del teléfono (los avisos del teléfono son solo el resumen semanal).
+- **Novedades** (la campana de tu perfil): quién te dio 💪, comentó, te respondió donde comentaste o aceptó tu solicitud, y en qué entrenamiento. Tócala y llegas directo: la publicación se abre con ese comentario, o con quiénes te dieron 💪, resaltado. Con verlas basta: el número se quita solo.
+- **Al teléfono**: actívalo desde *Novedades* o en *Perfil → Configuración → Avisos*, aparte del resumen de la semana. Tocar el aviso abre lo mismo. Si la gente quita y vuelve a dar 💪, no suena dos veces.
 - Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
 
 ## Uso: asistente
-- **Abrirlo**: botón redondo con la pesa, abajo a la izquierda, también durante el entrenamiento.
-- **Esconderlo**: deslízalo a la izquierda y queda una pestañita delgada en el borde (verde si hay algo nuevo). Jálala a la derecha, o tócala, para sacarlo. Al bajar por la pantalla se recoge solo y al subir vuelve. También se cambia en *Perfil → Configuración → Apariencia y letra*.
+- **Abrirlo**: botón redondo con la pesa, abajo a la derecha. Durante el entrenamiento empieza recogido en el borde, para no tapar las palomitas.
+- **Esconderlo**: deslízalo a la derecha y asoma solo su orilla en el borde (verde si hay algo nuevo). Jálala a la izquierda, o tócala, para sacarlo. Al bajar por la pantalla se recoge solo y al subir vuelve. También se cambia en *Perfil → Configuración → Apariencia y letra*.
 - **Entrenando**: pregúntale si subes el peso, cuánto descansar o con qué cambiar un ejercicio. Contesta con tus series de hoy, lo que pide tu rutina y lo de la vez pasada.
 - **Comida**: escribe lo que comiste como te salga, una comida o el día completo ("desayuné 3 huevos con 2 tortillas, a las 3 comí…"). Sale una tabla con cada alimento y **nada se guarda hasta que toques *Agregar***. Toca un renglón para cambiar gramos o alimento, y la hora para moverla; *Corregir* lo hace por escrito. Después de guardar puedes *Deshacer*.
 - **De dónde salen los macros**: la IA solo identifica el alimento y la cantidad; los números son de la tabla de la app. *supuesto* = no lo dijiste y se asumió. *estimado* = no está en la tabla y el valor es aproximado.
@@ -80,9 +82,23 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Cambios**: "pesé 79.4", "sube mi proteína a 160", "dormí de 11 a 6", "mi meta es 75 kg". Ves el antes y el después y confirmas. No acepta metas de menos de 1,500 kcal.
 - **Plan por etapas**: "quiero bajar grasa y luego subir músculo" arma etapas con fecha. Al terminar una, *Mi semana* propone la siguiente con sus calorías.
 - **Mi semana**: números, logros, qué mejorar y lo que toca decidir. El número verde avisa que hay algo nuevo. No usa IA: son reglas de la app, y funciona aunque el chat no esté activado.
-- **Avisos**: un resumen los domingos entre 7 y 8 p. m., aunque la app esté cerrada. Se activan en *Mi semana*. Nunca muestran tu peso ni tu grasa. En el iPhone requieren iOS 16.4 o posterior y la app instalada.
+- **Avisos**: un resumen los domingos entre 7 y 8 p. m., aunque la app esté cerrada. Se activan en *Mi semana* o en *Perfil → Configuración → Avisos*. Nunca muestran tu peso ni tu grasa. En el iPhone requieren iOS 16.4 o posterior y la app instalada.
 - **Límites**: 15 mensajes al día por persona (las lecturas de rutinas se cuentan aparte). Solo habla de comida, entrenamiento, cuerpo, sueño y metas. No es consejo médico.
 - **Qué sale del teléfono**: tu mensaje, la lista de alimentos (con los tuyos) y un resumen (tu día, tus metas, último peso, sueño y semana; si estás entrenando, también esas series), sin tu nombre ni tu correo, van a Groq para responder. Lo que escribas en el mensaje va tal cual.
+
+## Uso: widgets
+- *Perfil → Configuración → Widgets → Crear mi widget*. Enseña tus kcal, proteína, agua y el entreno de hoy. La pantalla detecta tu teléfono y da los pasos de tu reloj; arriba se puede cambiar.
+- **Por qué hacen falta otras apps**: una app web no puede poner widgets por sí sola, ni en iPhone ni en Android. Se usan apps gratuitas de la tienda, que leen tus números con una dirección secreta.
+
+| Aparato | App | Qué se pone |
+|---|---|---|
+| iPhone (inicio y bloqueo) | [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), gratis | Un widget ya diseñado: se copia el código y se pega |
+| Apple Watch | [Complica](https://apps.apple.com/app/complica/id6769922711), gratis con 2 datos | Un dato en la carátula |
+| Android | [KWGT](https://play.google.com/store/apps/details?id=org.kustom.widget), gratis con anuncios en su app | Un texto por dato, con la fórmula que se copia |
+| Galaxy Watch (Wear OS) | [Complica](https://play.google.com/store/apps/details?id=com.tridana.complica), gratis con 2 datos | Un dato en la carátula |
+
+- Se ponen al día cada 15 minutos, más o menos: lo decide el teléfono.
+- **Privacidad**: la dirección solo enseña números del día, metas y el nombre de la rutina que toca; nunca tu nombre, tu peso ni lo que comiste. Quien la tenga puede verlos, así que no la compartas. *Dejar de usar widgets* la apaga, y crear otra invalida la anterior.
 
 ## Uso: reportes
 Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana (lunes a domingo), un mes o un año; si corriges un día pasado, ese periodo se recalcula. Cada reporte compara contra el periodo anterior y trae una gráfica de los últimos 8. **Exportar PDF** abre la hoja de impresión de iOS: pellizca la vista previa hacia afuera y comparte/guarda el PDF.
@@ -248,12 +264,16 @@ Lo que no se puede probar en un navegador de computadora:
 17. **Ícono nuevo**: iOS suele conservar el anterior. Si no cambia, quita la app de la pantalla de inicio y agrégala otra vez desde Safari (tendrás que iniciar sesión; tus datos están en la nube).
 
 18. **Subir rutina**: *Entreno → Subir* con un PDF y con una foto de tu rutina. Revisa los ejercicios marcados, guarda y empieza el entrenamiento: deben verse las series, las repeticiones y el descanso que indica.
-19. **Pestañita del asistente**: deslízalo a la izquierda y vuelve a sacarlo jalando desde el borde. No debe regresar a la pantalla anterior, que es lo que hace iOS al deslizar desde ahí. Pruébalo también entrenando, con el descanso corriendo.
+19. **Pestañita del asistente**: deslízalo a la derecha y vuelve a sacarlo jalando desde el borde. No debe cambiar de pantalla, que es lo que hace iOS al deslizar desde ahí. Pruébalo también entrenando, con el descanso corriendo.
 20. **Mala señal**: con la app ya usada una vez, ábrela con una sola raya de señal o en el gimnasio: debe abrir en uno o dos segundos con tus datos.
 21. **Versión**: *Perfil → Configuración*, hasta abajo, dice la versión instalada.
+22. **Avisos de amigos**: actívalos en *Configuración → Avisos*, bloquea el teléfono y pide a un amigo que comente una publicación tuya. Al tocar el aviso debe abrirse esa publicación con el comentario resaltado, con la app cerrada y también abierta.
+23. **Ejercicios**: toca un ejercicio y pasa el dedo de lado a lado sobre la figura: el movimiento va con tu dedo. Revisa uno de tus rutinas en modo avión.
+24. **Widget**: *Configuración → Widgets*, sigue los pasos, registra agua y revisa que cambie en unos 15 minutos. Hazlo también en el reloj.
+25. **Barras de desplazamiento**: desliza en todas las pantallas; no deben verse.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
 - Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
-- Dibujos de ejercicios: los 254 son propios, con el músculo que trabaja en color (`node tools/dibujos.mjs`; con `--hoja carpeta` hace hojas para revisarlos). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
+- Dibujos de ejercicios: los 254 son propios, generados con una figura en 3D hecha para esta app (`tools/figuras`). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
 - Lector de estudios: PDF.js y Tesseract.js (Apache-2.0). Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).

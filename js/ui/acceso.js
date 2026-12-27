@@ -23,7 +23,7 @@ export function pantallaInstalar(main, alContinuar) {
       </ol>
       <p class="suave chico">Inicia sesión <b>después</b> de instalarla: Safari y la app instalada no comparten la sesión ni los datos guardados en el teléfono.</p>
     </section>
-    <button class="enlace" id="seguir">Continuar en el navegador de todos modos</button>`;
+    <button class="enlace centro-bloque" id="seguir">Continuar en el navegador de todos modos</button>`;
   main.querySelector('#seguir').addEventListener('click', alContinuar);
 }
 

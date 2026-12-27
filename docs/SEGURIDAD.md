@@ -24,6 +24,14 @@ También: la app no se deja mostrar dentro de otra página; otro archivo del sit
 usuario solo lo reserva quien lo usa y una amistad solo nace de una solicitud vigente; el servidor limita el tamaño de las peticiones,
 revisa que la sesión sea de este proyecto antes de consultar a Google y no muestra errores internos.
 
+## Nuevo en la versión 23
+
+- **Dirección de los widgets.** Una app de widgets no puede iniciar sesión, así que lee con una clave secreta de 32 letras al azar. Solo enseña números
+  del día, metas y el nombre de la rutina que toca: nunca nombre, peso ni comidas. El servidor guarda su huella, no la clave. Se apaga desde la app y crear
+  otra invalida la anterior. Quien tenga la dirección puede ver esos números: no la compartas.
+- **Avisos de amigos.** Nadie puede mandarte un texto inventado: el servidor lo arma con lo que quedó guardado con las reglas de la base, y solo si es de
+  quien lo pide. Solo te avisan tus amigos, con un tope de 40 al día. El aviso solo puede abrir pantallas de Macros.
+
 ## Contra la lista OWASP Top 10
 
 [OWASP Top 10:2025](https://owasp.org/Top10/2025/) es la lista de riesgos web más usada.
@@ -75,7 +83,7 @@ Son opcionales y están en orden de utilidad.
 
 ```powershell
 npm test                          # incluye datos ajenos, respaldos y el servidor
-npm run test:reglas               # 26 pruebas de acceso
+npm run test:reglas               # 28 pruebas de acceso
 node pruebas/e2e/seguridad.mjs    # intentos de ataque en la app (con los emuladores corriendo)
 npm audit
 ```

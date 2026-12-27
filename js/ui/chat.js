@@ -13,6 +13,7 @@ import { listarMetas } from '../datos-progreso.js';
 import { catalogoTexto, contextoTexto, entrenoTexto, prepararComidas, prepararCambios, prepararEtapas, horasHabituales, totalComida, existente, renglon } from '../interprete.js';
 import { estadoGuardado, leerEstado, preguntar, guardarComidas, guardarCambios, guardarEtapas } from '../datos-asistente.js';
 import { nuevoId } from '../ids.js';
+import { numeroIcono } from '../avisos.js';
 
 const r0 = Math.round, miles = (x) => r0(x).toLocaleString('es-MX');
 const icono = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -27,10 +28,11 @@ let mensajes = [];            // {de:'yo'|'ia', texto, tarjeta?, error?}: dura m
 let corrige = null, pensando = false, cambio = false, consultado = false;
 
 /* ---------- Botón ---------- */
-// Vive en el borde izquierdo, también al entrenar. Deslizarlo a la izquierda lo esconde y deja una pestañita delgada; jalarla a la derecha
+// Vive en el borde derecho, también al entrenar. Deslizarlo a la derecha lo esconde y deja una pestañita delgada; jalarla a la izquierda
 // (o tocarla) lo saca. Cómo quedó se recuerda en este teléfono. Al bajar por la pantalla se recoge solo a la pestañita y al subir vuelve.
+// Entrenando empieza recogido y solo sale si se jala: de ese lado están las palomitas de cada serie.
 const LADO = 'macros-asistente-lado', PISTA = 'macros-asistente-pista';
-let lado = null, asa = null, escondido = false, bajando = false, ultimoY = 0, visible = false;
+let lado = null, asa = null, escondido = false, bajando = false, discreto = false, ultimoY = 0, visible = false;
 const recogido = () => escondido || bajando;
 export const botonEscondido = () => localStorage.getItem(LADO) === '1';
 export function esconderBoton(si) {
@@ -47,7 +49,7 @@ function aplicarLado() {
 /** Sigue al dedo y decide al soltar. Un movimiento corto pero rápido también cuenta. */
 function deslizar(el) {
   let x0 = null, dx = 0, t0 = 0;
-  const fuera = () => -(boton.offsetLeft + 72);
+  const fuera = () => 12 - boton.offsetLeft;   // px para salir por la derecha (el contenedor está en el borde)
   const soltar = (e, cancelado = false) => {
     if (x0 === null) return;
     const rapido = Math.abs(dx) > 8 && Math.abs(dx) / Math.max(1, e.timeStamp - t0) > 0.35, movio = el.dataset.movio === '1';
@@ -55,8 +57,8 @@ function deslizar(el) {
     lado.classList.remove('jalando');
     boton.style.transform = '';
     if (cancelado) return;
-    if (recogido()) { if (!movio || dx > 30 || (rapido && dx > 0)) esconderBoton(false); }
-    else if (movio && (dx < -30 || (rapido && dx < 0))) esconderBoton(true);
+    if (recogido()) { if (!movio || dx < -30 || (rapido && dx < 0)) esconderBoton(false); }
+    else if (movio && (dx > 30 || (rapido && dx > 0))) esconderBoton(true);
   };
   el.addEventListener('pointerdown', (e) => { if (e.button) return; x0 = e.clientX; dx = 0; t0 = e.timeStamp; el.dataset.movio = ''; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', (e) => {
@@ -65,7 +67,7 @@ function deslizar(el) {
     if (el.dataset.movio !== '1' && Math.abs(dx) < 6) return;
     el.dataset.movio = '1';
     lado.classList.add('jalando');
-    boton.style.transform = `translateX(${Math.max(fuera(), Math.min(0, recogido() ? fuera() + dx * 1.4 : dx))}px)`;
+    boton.style.transform = `translateX(${Math.min(fuera(), Math.max(0, recogido() ? fuera() + dx * 1.4 : dx))}px)`;
   });
   el.addEventListener('pointerup', soltar);
   el.addEventListener('pointercancel', (e) => soltar(e, true));
@@ -82,9 +84,9 @@ export function montarAsistente(contexto, refrescar) {
     document.body.append(lado);
     deslizar(boton); deslizar(asa);
     boton.addEventListener('click', () => { if (boton.dataset.movio !== '1') abrirAsistente(); boton.dataset.movio = ''; });
-    boton.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { esconderBoton(true); asa.focus(); } });
+    boton.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { esconderBoton(true); asa.focus(); } });
     asa.addEventListener('click', () => { if (recogido()) { esconderBoton(false); boton.focus(); } });   // teclado y lector de pantalla
-    // Desde el borde, iOS entiende «volver a la pantalla anterior»: en la pestañita ese gesto es nuestro.
+    // Desde el borde, iOS entiende «cambiar de pantalla»: en la pestañita ese gesto es nuestro.
     asa.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     escondido = botonEscondido();
     aplicarLado();
@@ -93,25 +95,26 @@ export function montarAsistente(contexto, refrescar) {
       if (Math.abs(y - ultimoY) < 8 && !fin) return;
       const baja = y > ultimoY && y > 40 && !fin;   // al bajar estorba; al subir o llegar al final, vuelve
       ultimoY = y;
-      if (baja !== bajando) { bajando = baja; aplicarLado(); }
+      if (baja !== bajando && (baja || !discreto)) { bajando = baja; aplicarLado(); }
     }, { passive: true });
   }
   contar();
 }
-/** Se ve en toda la app, menos antes de entrar. */
-export function mostrarBoton(si) {
-  if (!lado || (visible === si && lado.hidden === !si)) { visible = si; return; }   // ya estaba: no lo saca si se recogió al bajar
-  visible = si;
-  lado.hidden = !si; ultimoY = scrollY; bajando = false;
+/** Se ve en toda la app, menos antes de entrar. `alLado`: empieza recogido y no sale solo (entrenamiento). */
+export function mostrarBoton(si, { alLado = false } = {}) {
+  if (!lado || (visible === si && lado.hidden === !si && discreto === alLado)) { visible = si; discreto = alLado; return; }   // ya estaba: no lo saca si se recogió al bajar
+  visible = si; discreto = alLado;
+  lado.hidden = !si; ultimoY = scrollY; bajando = alLado;
   aplicarLado();
 }
-export function cerrarSesionAsistente() { mostrarBoton(false); mensajes = []; ctx = null; ventana?.close(); ventana?.remove(); ventana = null; }
+export function cerrarSesionAsistente() { mostrarBoton(false); numeroIcono('semana', 0); mensajes = []; ctx = null; ventana?.close(); ventana?.remove(); ventana = null; }
 
 async function contar() {
   const n = await pendientes(ctx).then((l) => l.length).catch((e) => { console.warn('Mi semana:', e.code || e); return 0; });
   pintarNumero(n);
 }
 function pintarNumero(n) {
+  numeroIcono('semana', n);
   for (const i of document.querySelectorAll('.numero-ia')) { i.textContent = n || ''; i.hidden = !n; }
   boton?.setAttribute('aria-label', n ? `Asistente, ${n} ${n === 1 ? 'novedad' : 'novedades'} en tu semana` : 'Asistente');
   lado?.classList.toggle('con-novedad', n > 0);
@@ -160,7 +163,7 @@ async function cerrar() {
   d.close(); d.remove();
   ventana = null; corrige = null;
   if (cambio) alGuardar();
-  if (!localStorage.getItem(PISTA) && !escondido) { localStorage.setItem(PISTA, '1'); toast('Si te estorba la pesa, deslízala a la izquierda.', 'info', 4500); }
+  if (!localStorage.getItem(PISTA) && !escondido) { localStorage.setItem(PISTA, '1'); toast('Si te estorba la pesa, deslízala a la derecha.', 'info', 4500); }
 }
 addEventListener('hashchange', () => { if (ventana) { cambio = false; cerrar(); } });   // un enlace de adentro llevó a otra pantalla
 

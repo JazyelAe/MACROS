@@ -40,9 +40,25 @@ try {
   const propias = despues.filter((n) => n.startsWith('macros-'));
   // La caché de dibujos se conserva: no se bajan otra vez en cada versión.
   ok('Al actualizar se activa la versión nueva y se borra solo la caché vieja de Macros',
-    propias.length === 2 && propias.some((n) => n.endsWith('-prueba')) && propias.includes('macros-img-v2'), `${antes} → ${despues}`);
+    propias.length === 2 && propias.some((n) => n.endsWith('-prueba')) && propias.includes('macros-img-v3'), `${antes} → ${despues}`);
   ok('Las cachés de otras apps del mismo origen siguen ahí',
     despues.includes('alertavecinal-v7') && despues.includes('recetario-app-v2'));
+
+  // Recién instalada y sin haberla cerrado nunca: actualizar también debe funcionar.
+  writeFileSync('sw.js', original);
+  const q = await (await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1 })).newPage();
+  let cargas = 0;
+  q.on('load', () => { cargas++; });
+  await q.goto('http://localhost:3000/?emu=1');
+  await q.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
+  await q.waitForTimeout(500);
+  const primera = cargas;
+  writeFileSync('sw.js', original.replace(/const VERSION = '(v\d+)';/, "const VERSION = '$1-prueba';"));
+  await q.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+  await q.locator('#aviso-version').waitFor({ state: 'visible', timeout: 15000 });
+  await q.click('#boton-actualizar', { noWaitAfter: true });
+  await q.waitForTimeout(2500);
+  ok('Recién instalada y sin haberla cerrado, no se recarga sola y «Actualizar» sí la recarga', primera === 1 && cargas === 2, `${primera} → ${cargas}`);
 } finally {
   writeFileSync('sw.js', original);
   await navegador.close();

@@ -65,7 +65,7 @@ export async function backend(accion, datos = {}) {
   if (!navigator.onLine) throw Object.assign(new Error(), { code: 'auth/network-request-failed' });
   const idToken = await auth.currentUser.getIdToken();
   const r = await fetch(url, {
-    method: 'POST',
+    method: 'POST', keepalive: accion === 'avisarAmigos',   // sale aunque se cierre la app enseguida
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // evita el preflight CORS, que Apps Script no admite
     body: JSON.stringify({ accion, idToken, ...datos })
   });

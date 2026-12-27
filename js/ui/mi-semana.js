@@ -43,7 +43,6 @@ export function marcarVisto(ctx) {
   const uid = ctx.usuario.uid, m = memoria(uid);
   m.vistos = [...new Set([...m.vistos, ...(m.ids || [])])].slice(-60);
   recordar(uid, m);
-  navigator.clearAppBadge?.().catch(() => {});
 }
 
 async function reunir(ctx) {
@@ -173,6 +172,6 @@ async function pintarAvisos(caja, ctx) {
     : e === 'apagado' && vapid ? '<div class="ia-botones"><button type="button" class="si" id="av-si">Activar avisos</button></div>' : ''}`;
   const hacer = (id, fn, listo) => caja.querySelector(id)?.addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await fn(); toast(listo); if (id !== '#av-probar') pintarAvisos(caja, ctx); }));
   hacer('#av-si', () => activarAvisos(uid, vapid), 'Avisos activados');
-  hacer('#av-no', desactivarAvisos, 'Avisos desactivados');
+  hacer('#av-no', () => desactivarAvisos('semana'), 'Avisos desactivados');
   hacer('#av-probar', probarAviso, 'Enviado. Llega en unos segundos.');
 }

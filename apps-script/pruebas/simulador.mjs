@@ -8,6 +8,7 @@ import vm from 'node:vm';
 const PROYECTO = 'demo-macros';
 const FS = `https://firestore.googleapis.com/v1/projects/${PROYECTO}/databases/(default)/documents`;
 const resp = (codigo, cuerpo) => ({ getResponseCode: () => codigo, getContentText: () => JSON.stringify(cuerpo ?? {}) });
+const num = (f) => Number(f?.integerValue ?? f?.doubleValue ?? 0);
 const firmados = (buf) => [...buf].map((b) => (b > 127 ? b - 256 : b));   // Apps Script devuelve bytes con signo
 
 /** Token con la forma de los de Firebase (sin firma válida: aquí la comprueba el simulador). */
@@ -60,11 +61,12 @@ export function crearEntorno() {
       avisos.push(cuerpo.message);
       return resp(responderAviso(cuerpo.message));
     }
-    const deUsuario = url.startsWith(FS + '/users/') && url.endsWith(':runQuery');
-    if (deUsuario) {
+    const deUnDocumento = url.startsWith(FS + '/') && url.endsWith(':runQuery');
+    if (deUnDocumento) {
       if (!servicio) return resp(403);
       const q = cuerpo.structuredQuery, padre = `${url.slice(FS.length + 1, -':runQuery'.length)}/${q.from[0].collectionId}/`, desde = q.where?.fieldFilter.value.stringValue;
-      return resp(200, [...docs.entries()].filter(([r, d]) => r.startsWith(padre) && (!desde || d.fields.fecha.stringValue >= desde)).map(([r, d]) => ({ document: { name: `${FS}/${r}`, fields: d.fields } })));
+      return resp(200, [...docs.entries()].filter(([r, d]) => r.startsWith(padre) && (!desde || d.fields.fecha.stringValue >= desde)).sort((a, b) => (q.orderBy ? num(b[1].fields[q.orderBy[0].field.fieldPath]) - num(a[1].fields[q.orderBy[0].field.fieldPath]) : 0)).slice(0, q.limit)
+        .map(([r, d]) => ({ document: { name: `${FS}/${r}`, fields: d.fields } })));
     }
     if (url === `${FS}:runQuery`) {
       if (!servicio) return resp(403);

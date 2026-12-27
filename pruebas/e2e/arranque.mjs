@@ -47,6 +47,17 @@ try {
   await p.getByText('Hola, Otro nombre').waitFor();
   ok('Un cambio del perfil hecho en otro teléfono aparece solo', (await p.locator('#tarjeta-macros').innerText()).includes('1,940'), (await p.locator('#tarjeta-macros').innerText()).replace(/\n/g, ' ').slice(0, 60));
 
+  // En el gimnasio sin señal: el movimiento de los ejercicios de tus rutinas ya está en el teléfono, y solo ese.
+  await escribirFS(`users/${uid}/rutinas/r`, { nombre: 'Empuje', dias: [], orden: 0, ejercicios: [{ ejercicioId: 'b-press-banca', series: 3 }, { ejercicioId: 'b-fondos', series: 3 }] });
+  await p.reload();
+  await p.locator('a[data-ruta=entreno]').click();
+  await p.getByText('Empuje').first().waitFor();
+  await p.reload();
+  const guardados = () => p.evaluate(async () => (await (await caches.open('macros-img-v3')).keys()).map((r) => r.url).filter((u) => u.includes('/img/ejercicios/')).map((u) => u.split('/').pop()).sort().join());
+  let mov = '';
+  for (let i = 0; i < 80 && mov.split(',').length < 2; i++) { await p.waitForTimeout(200); mov = await guardados(); }
+  ok('Los movimientos de tus rutinas quedan en el teléfono sin haberlos abierto', mov === 'b-fondos.webp,b-press-banca.webp', mov);
+
   await escribirFS(`users/${uid}/entrenos/otro`, { fecha: hoy, inicio: Date.now() - 600000, estado: 'activo', rutinaNombre: 'Desde otro teléfono', notas: '', ejercicios: { e1: { ejercicioId: 'b-press-banca', nombre: 'Press de banca', grupo: 'pecho', unidad: 'kg', incremento: 2.5, plantilla: 'libre', orden: 0, notas: '', series: { s1: { orden: 0, tipo: 'normal', valor: 60, unidad: 'kg', kg: 60, reps: 8, rir: null, hecha: true } } } } });
   await p.goto(BASE, { waitUntil: 'commit' });
   await p.getByText('Desde otro teléfono').first().waitFor();
