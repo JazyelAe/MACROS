@@ -29,47 +29,21 @@ let mensajes = [];            // {de:'yo'|'ia', texto, tarjeta?, error?}: dura m
 let corrige = null, pensando = false, cambio = false, consultado = false;
 
 /* ---------- Botón ---------- */
-// Vive en el borde derecho, también al entrenar. Deslizarlo a la derecha lo esconde y deja una barrita; jalarla a la izquierda
-// (o tocarla) lo saca. Cómo quedó se recuerda en este teléfono. Al bajar por la pantalla se recoge solo a la barrita y al subir vuelve; y si donde
-// va hay un botón o un campo, se queda recogido para no taparlo. Entrenando empieza recogido y solo sale si se jala: de ese lado están las palomitas.
-const LADO = 'macros-asistente-lado', PISTA = 'macros-asistente-pista';
-let lado = null, asa = null, escondido = false, bajando = false, estorba = false, discreto = false, ultimoY = 0, visible = false, quieta = 0;
-const recogido = () => escondido || bajando || estorba;
+// Vive en el borde derecho, en todas las pantallas y también al entrenar. Nunca se esconde solo: deslizarlo a la derecha lo guarda y deja una
+// barrita; jalarla a la izquierda (o tocarla) lo saca. Cómo quedó se recuerda en este teléfono.
+const LADO = 'macros-asistente-lado';
+let lado = null, asa = null, escondido = false, visible = false;
 export const botonEscondido = () => localStorage.getItem(LADO) === '1';
 export function esconderBoton(si) {
-  escondido = si; bajando = estorba = false;
-  try { if (si) localStorage.setItem(LADO, '1'); else localStorage.removeItem(LADO); localStorage.setItem(PISTA, '1'); } catch { /* sin espacio: dura mientras la app esté abierta */ }
+  escondido = si;
+  try { if (si) localStorage.setItem(LADO, '1'); else localStorage.removeItem(LADO); } catch { /* sin espacio: dura mientras la app esté abierta */ }
   aplicarLado();
 }
 function aplicarLado() {
   if (!lado) return;
-  lado.classList.toggle('a-un-lado', recogido());
-  boton.inert = recogido(); asa.inert = !recogido();
+  lado.classList.toggle('a-un-lado', escondido);
+  boton.inert = escondido; asa.inert = !escondido;
   document.body.classList.toggle('con-asistente', visible && !escondido);
-}
-/** ¿Hay algo que se toca donde va el botón? Los renglones a todo lo ancho no cuentan: se tocan por el resto. */
-function tapaAlgo() {
-  const l = lado.getBoundingClientRect(), x = l.right + boton.offsetLeft - lado.offsetWidth, y = l.top, n = boton.offsetWidth;
-  for (const [i, j] of [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5], [0.5, 0.1], [0.5, 0.9], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) {
-    const e = document.elementsFromPoint(x + n * i, y + n * j).find((k) => !lado.contains(k))?.closest('#app :is(button, a, input, select, textarea, summary, label, .historia-numeros b, .ejs b)');
-    if (!e) continue;
-    const r = e.getBoundingClientRect(), cubre = (Math.min(r.right, x + n) - Math.max(r.left, x)) * (Math.min(r.bottom, y + n) - Math.max(r.top, y)) / (r.width * r.height);
-    if (cubre > (e.matches('.boton, input, select, textarea, .historia-numeros b, .ejs b') ? 0.04 : 0.22)) return true;
-  }
-  return false;
-}
-/** Con la pantalla quieta se decide si cabe. Mientras tanto se queda como estaba: salir y volver a esconderse distrae. */
-function acomodar(ms = 180) {
-  clearTimeout(quieta);
-  quieta = setTimeout(() => {
-    if (!lado || !visible || escondido || discreto) return;
-    if (document.querySelector('dialog[open]')) { acomodar(600); return; }   // al cerrarla puede haber cambiado lo de abajo
-    if (document.documentElement.dataset.paso || lado.classList.contains('jalando')) { acomodar(); return; }
-    const antes = recogido();
-    estorba = tapaAlgo();
-    if (antes !== recogido()) aplicarLado();
-    if (estorba && !antes && !localStorage.getItem(PISTA)) { try { localStorage.setItem(PISTA, '1'); } catch { /* sin espacio: se dirá otra vez */ } toast('La pesa se hizo a un lado para no tapar. Tócala en la orilla para sacarla.', 'info', 4500); }
-  }, ms);
 }
 /** Sigue al dedo y decide al soltar. Un movimiento corto pero rápido también cuenta. */
 function deslizar(el) {
@@ -82,7 +56,7 @@ function deslizar(el) {
     lado.classList.remove('jalando');
     boton.style.transform = '';
     if (cancelado) return;
-    if (recogido()) { if (!movio || dx < -30 || (rapido && dx < 0)) esconderBoton(false); }
+    if (escondido) { if (!movio || dx < -30 || (rapido && dx < 0)) esconderBoton(false); }
     else if (movio && (dx > 30 || (rapido && dx > 0))) esconderBoton(true);
   };
   el.addEventListener('pointerdown', (e) => { if (e.button) return; x0 = e.clientX; dx = 0; t0 = e.timeStamp; el.dataset.movio = ''; el.setPointerCapture(e.pointerId); });
@@ -92,7 +66,7 @@ function deslizar(el) {
     if (el.dataset.movio !== '1' && Math.abs(dx) < 6) return;
     el.dataset.movio = '1';
     lado.classList.add('jalando');
-    boton.style.transform = `translateX(${Math.min(fuera(), Math.max(0, recogido() ? fuera() + dx * 1.4 : dx))}px)`;
+    boton.style.transform = `translateX(${Math.min(fuera(), Math.max(0, escondido ? fuera() + dx * 1.4 : dx))}px)`;
   });
   el.addEventListener('pointerup', soltar);
   el.addEventListener('pointercancel', (e) => soltar(e, true));
@@ -110,32 +84,20 @@ export function montarAsistente(contexto, refrescar) {
     deslizar(boton); deslizar(asa);
     boton.addEventListener('click', () => { if (boton.dataset.movio !== '1') abrirAsistente(); boton.dataset.movio = ''; });
     boton.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { esconderBoton(true); asa.focus(); } });
-    asa.addEventListener('click', () => { if (recogido()) { esconderBoton(false); boton.focus(); } });   // teclado y lector de pantalla
+    asa.addEventListener('click', () => { if (escondido) { esconderBoton(false); boton.focus(); } });   // teclado y lector de pantalla
     // Desde el borde, iOS entiende «cambiar de pantalla»: en la barrita ese gesto es nuestro.
     asa.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     escondido = botonEscondido();
     aplicarLado();
-    addEventListener('scroll', () => {
-      const y = Math.max(0, scrollY), fin = y + innerHeight >= document.documentElement.scrollHeight - 4;
-      acomodar();
-      if (Math.abs(y - ultimoY) < 8 && !fin) return;
-      const baja = y > ultimoY && y > 40 && !fin;   // al bajar estorba; al subir o llegar al final, vuelve
-      ultimoY = y;
-      if (baja !== bajando && (baja || !discreto)) { bajando = baja; if (!baja) estorba = tapaAlgo(); aplicarLado(); }
-    }, { passive: true });
-    addEventListener('resize', () => acomodar());
-    addEventListener('macros-descanso', () => acomodar(300));   // con la barra de descanso, la pesita va más arriba
-    new MutationObserver(() => acomodar(300)).observe(document.getElementById('app'), { childList: true, subtree: true });   // cambió lo que hay debajo
   }
   contar();
 }
-/** Se ve en toda la app, menos antes de entrar. `alLado`: empieza recogido y no sale solo (entrenamiento). */
-export function mostrarBoton(si, { alLado = false } = {}) {
-  if (!lado || (visible === si && lado.hidden === !si && discreto === alLado)) { visible = si; discreto = alLado; return; }   // ya estaba: no lo saca si se recogió al bajar
-  visible = si; discreto = alLado;
-  lado.hidden = !si; ultimoY = scrollY; bajando = alLado;
+/** Se ve en toda la app, menos antes de entrar y cuando la burbuja del entrenamiento ocupa su lugar. */
+export function mostrarBoton(si) {
+  visible = si;
+  if (!lado) return;
+  lado.hidden = !si;
   aplicarLado();
-  acomodar(60);
 }
 export function cerrarSesionAsistente() { mostrarBoton(false); numeroIcono('semana', 0); mensajes = []; ctx = null; ventana?.close(); ventana?.remove(); ventana = null; }
 
@@ -199,7 +161,6 @@ async function cerrar() {
   d.close(); d.remove();
   ventana = null; corrige = null;
   if (cambio) alGuardar();
-  acomodar();
 }
 addEventListener('hashchange', () => { if (ventana) { cambio = false; cerrar(); } });   // un enlace de adentro llevó a otra pantalla
 

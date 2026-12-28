@@ -365,7 +365,6 @@ export function iniciarBarraDescanso() {
   if (!activa.finDescanso) { ocultarBarraDescanso(); return; }
   const b = barra(), sale = b.hidden && !activa.burbuja, tiempo = b.querySelector('#descanso-tiempo'), etiqueta = b.querySelector('#descanso-etiqueta'), queda = () => (activa.finDescanso - Date.now()) / 1000;   // la verdad es la hora de fin, no un contador
   b.hidden = activa.burbuja;   // fuera de esta pantalla el descanso va en la burbuja; aquí se sigue contando para avisar con el sonido
-  dispatchEvent(new Event('macros-descanso'));
   b.classList.remove('terminado');
   if (sale && !sinMovimiento()) b.animate([{ opacity: 0, translate: '0 70px' }, { opacity: 1, translate: '0 0' }], { duration: 300, delay: 80, easing: ENTRA, fill: 'backwards' });
   avisado = activa.finDescanso <= Date.now();   // si ya terminó mientras estaba bloqueado, no suena tarde
@@ -392,7 +391,6 @@ export function ocultarBarraDescanso() {
   const b = document.getElementById('descanso');
   if (!b || b.hidden) return;
   b.hidden = true;
-  dispatchEvent(new Event('macros-descanso'));
 }
 
 // Al volver de segundo plano, la barra se recalcula con la hora real.

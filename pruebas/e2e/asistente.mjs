@@ -47,10 +47,9 @@ try {
   const cuando = (f) => p.waitForFunction(f, null, { timeout: 4000 }).then(() => true, () => false), enX = () => p.evaluate(() => Math.round(document.querySelector('#asistente').getBoundingClientRect().x));
   const recogido = () => cuando(() => document.querySelector('#asistente').getBoundingClientRect().x >= innerWidth && getComputedStyle(document.querySelector('#asistente-asa')).opacity === '1');
   const afuera = () => cuando(() => Math.round(document.querySelector('#asistente').getBoundingClientRect().x) === innerWidth - 76 && getComputedStyle(document.querySelector('#asistente-asa')).visibility === 'hidden');
-  await p.evaluate(() => scrollTo(0, 500));
-  ok('Al bajar se recoge a la pestañita', await recogido());
-  await p.evaluate(() => scrollTo(0, 400));
-  ok('Vuelve al subir', await afuera());
+  await p.evaluate(() => scrollTo(0, 500)); await p.waitForTimeout(700);
+  const alBajar = await afuera(); await p.evaluate(() => scrollTo(0, 400)); await p.waitForTimeout(400);
+  ok('Al bajar y al subir se queda a la vista', alBajar && await afuera());
   await p.evaluate(() => { document.querySelector('main').style.minHeight = ''; scrollTo(0, 0); }); await afuera(); await p.waitForTimeout(300);
 
   ok('No se dibuja ninguna barra de desplazamiento', await p.evaluate(() => { const t = document.createElement('div'); t.style.cssText = 'width:80px;height:80px;overflow:scroll'; t.innerHTML = '<p style="height:300px"></p>'; document.body.append(t); const r = t.offsetWidth === t.clientWidth && getComputedStyle(document.documentElement).scrollbarWidth === 'none'; t.remove(); return r; }));
@@ -73,11 +72,11 @@ try {
   await p.reload(); await p.locator('#tarjeta-agua button').first().waitFor(); await asa.waitFor(); await p.locator('#carga-app').waitFor({ state: 'detached' });
   ok('Sigue escondido al volver a abrir', await recogido());
   await jalar(387, 330);
-  ok('Jalar la pestañita de derecha a izquierda lo saca', await afuera(), String(await enX()));
+  ok('Jalar la barrita de derecha a izquierda lo saca', await afuera(), String(await enX()));
   await jalar(b.x + 20, b.x + 36, 12); await p.waitForTimeout(500);
   ok('Un movimiento corto no lo esconde ni abre el chat', await afuera() && (await p.locator('dialog.ia').count()) === 0, String(await enX()));
   await jalar(b.x + 20, b.x + 65); await recogido(); await asa.tap();
-  ok('Tocar la pestañita también lo saca', await afuera() && (await p.locator('dialog.ia').count()) === 0);
+  ok('Tocar la barrita también lo saca', await afuera() && (await p.locator('dialog.ia').count()) === 0);
   await p.evaluate(() => { location.hash = '#/apariencia'; });
   await p.getByRole('button', { name: 'A un lado' }).click();
   const ap = await recogido();
@@ -91,10 +90,7 @@ try {
   await p.locator('dialog .elegir').first().click(); await p.click('#agregar-elegidos'); await p.locator('.serie').first().waitFor();
   await p.locator('.serie [data-campo=valor]').first().fill('40'); await p.locator('.serie [data-campo=reps]').first().fill('10');
   await p.locator('.serie .check').first().click(); await p.locator('#descanso').waitFor(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500);
-  ok('Entrenando empieza recogido: no tapa las palomitas', await recogido());
-  const yy = (await asa.boundingBox()).y + 44;
-  await jalar(387, 330, 8, yy);
-  ok('Entrenando se saca jalando', await afuera());
+  ok('Entrenando también está a la vista', await afuera());
   const enSesion = await boton.boundingBox(), des0 = await p.locator('#descanso').boundingBox();
   ok('Y queda arriba del descanso', Math.round(enSesion.x) === 314 && enSesion.y + 60 <= des0.y, JSON.stringify([enSesion, des0]));
   await capturar(p, carpeta, '90-entrenando');

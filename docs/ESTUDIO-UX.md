@@ -19,7 +19,7 @@ navegador: falta probarlo en un iPhone real.
 | Cuerpo de Progreso | Dibujo nuevo con 69 músculos por separado, en vez de 14 zonas planas. El verde sube sin escalones; al tocar uno dice cuál es y con qué grupo se cuenta |
 | Metas | Un solo lugar con dos partes: *Diarias* y *A futuro*. Cada meta enseña su camino |
 | Rutinas y ejercicios | Un renglón por ejercicio que se abre y se arrastra. Los músculos se eligen en botones que se deslizan |
-| Pesita y avisos | Se hace a un lado si taparía un botón. Los mensajes salen por arriba del descanso |
+| Pesita y avisos | La pesita se queda siempre a la vista y solo la esconde la persona (v26; antes se hacía a un lado sola). Los mensajes salen por arriba del descanso |
 | Carga al abrir | Se ve la repetición completa, unos 3 s: baja en gris, toca el pecho y sube llenándose de verde. Un toque la apura y a media rutina va más rápida |
 | Animaciones de los ejercicios | Solo se mueven los que están a la vista, seis a la vez como máximo |
 
@@ -90,7 +90,7 @@ La imagen es la propuesta original; la columna *Decisión* dice cómo quedó.
 | # | Mejora | Por qué | Decisión |
 |---|---|---|---|
 | 1 | Ordenar las rutinas | El orden es el de creación y no se puede cambiar; «Subir rutina» puede crear varias a la vez | Hecha: *Mover* ↑ ↓ en cada rutina |
-| 2 | Quitar el botón del asistente en formularios | Al abrir, tapa algún control en 15 de 30 pantallas, y ahí no hace falta | No se quita: se usa para pedir consejos al entrenar. Se esconde a un lado como pestañita y ahora también está en el entrenamiento |
+| 2 | Quitar el botón del asistente en formularios | Al abrir, tapa algún control en 15 de 30 pantallas, y ahí no hace falta | No se quita: se usa para pedir consejos al entrenar. Se esconde a un lado como barrita y ahora también está en el entrenamiento |
 | 3 | Metas con su avance | La lista solo dice el tipo; Progreso ya muestra si vas bien | Hecha |
 | 4 | Escribir el peso directo | La ventana empieza en la fecha, que casi nunca cambia: baja de 3 a 2 toques | Hecha |
 | 5 | Historial sin repetir «Normal» | La palabra se repite en cada serie y no dice nada | Se queda como está |

@@ -101,7 +101,7 @@ function modoSinBarra() {
   guardadas.clear(); puesta = null; camino.length = 0;   // al cambiar de cuenta no queda nada de la anterior
 }
 /** El botón que flota: la pesita del asistente o, si hay un entrenamiento abierto en otra pantalla, su burbuja. */
-const botones = () => mostrarBoton(!mostrarBurbuja(visita.ruta, abrirAsistente), { alLado: visita.ruta === 'sesion' });
+const botones = () => mostrarBoton(!mostrarBurbuja(visita.ruta, abrirAsistente));
 
 function modoApp() {
   mostrarBarras();   // todo se arma debajo de la pantalla de carga, que lo descubre ya completo

@@ -31,7 +31,7 @@ const orden = await p.evaluate(async () => {   // en qué momento aparece cada n
 });
 await p.waitForTimeout(1900); await foto('fin');
 const encima = () => p.evaluate(() => { const b = document.querySelector('#asistente'), q = b.getBoundingClientRect(); return getComputedStyle(b).visibility === 'hidden' ? [] : [...document.querySelectorAll('#app .boton')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > q.x + 6 && r.x < q.right - 6 && r.bottom > q.y + 6 && r.y < q.bottom - 6; }).map((e) => e.textContent.trim()); });
-ok('La pesita tampoco tapa aquí', (await encima()).length === 0, (await encima()).join(', '));
+{ await p.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })); await p.waitForTimeout(250); const e = await encima(), ve = await p.locator('#asistente').isVisible(); await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); ok('La pesita sigue a la vista y, hasta abajo, no tapa ningún botón', ve && !e.length, e.join(', ')); }
 const fin = await p.evaluate(() => ({ ruta: location.hash.split('/')[1], titulo: document.querySelector('#titulo-pantalla').textContent, numeros: [...document.querySelectorAll('.fin-numeros b')].map((b) => b.textContent), records: document.querySelectorAll('.fin-record').length, barra: document.querySelector('#descanso')?.hidden !== false }));
 ok('Terminar tiene su propia pantalla, con tiempo, volumen, series y récords', fin.ruta === 'terminado' && fin.titulo === 'Terminado' && fin.numeros[1] === '1,920' && fin.numeros[2] === '4' && fin.records === 2 && fin.barra, JSON.stringify(fin));
 const van = orden.filter((x) => x);   // los minutos quedan en 0: no hay nada que rodar

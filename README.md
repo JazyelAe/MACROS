@@ -78,8 +78,8 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
 
 ## Uso: asistente
-- **Abrirlo**: botón redondo con la pesa, abajo a la derecha. Durante el entrenamiento empieza recogido en el borde, para no tapar las palomitas.
-- **Esconderlo**: deslízalo a la derecha y asoma solo su orilla en el borde (verde si hay algo nuevo). Jálala a la izquierda, o tócala, para sacarlo. Al bajar por la pantalla se recoge solo y al subir vuelve. También se cambia en *Perfil → Configuración → Apariencia y letra*.
+- **Abrirlo**: botón redondo con la pesa, abajo a la derecha. Está siempre a la vista, también al entrenar: nunca se esconde solo.
+- **Esconderlo**: deslízalo a la derecha y queda una barrita en el borde, que se enciende en verde si hay algo nuevo. Jálala a la izquierda, o tócala, para sacarlo. Se queda como lo dejes, aunque cierres la app. También se cambia en *Perfil → Configuración → Apariencia y letra*.
 - **Entrenando**: pregúntale si subes el peso, cuánto descansar o con qué cambiar un ejercicio. Contesta con tus series de hoy, lo que pide tu rutina y lo de la vez pasada.
 - **Comida**: escribe lo que comiste como te salga, una comida o el día completo ("desayuné 3 huevos con 2 tortillas, a las 3 comí…"). Sale una tabla con cada alimento y **nada se guarda hasta que toques *Agregar***. Toca un renglón para cambiar gramos o alimento, y la hora para moverla; *Corregir* lo hace por escrito. Después de guardar puedes *Deshacer*.
 - **De dónde salen los macros**: la IA solo identifica el alimento y la cantidad; los números son de la tabla de la app. *supuesto* = no lo dijiste y se asumió. *estimado* = no está en la tabla y el valor es aproximado.
@@ -241,7 +241,7 @@ node pruebas/e2e/historia.mjs docs/capturas   # tarjeta a pantalla, editor que s
 node pruebas/e2e/terminar.mjs docs/capturas   # empezar y terminar un entrenamiento; barras de Agua y Sueño
 node pruebas/e2e/serie.mjs                    # la serie responde en el mismo toque, también en un teléfono lento
 node pruebas/e2e/detalles.mjs                 # números que ruedan, «En línea», unidades y respaldo
-node pruebas/e2e/pesita.mjs                   # la pesita no tapa botones en 26 pantallas
+node pruebas/e2e/pesita.mjs                   # la pesita siempre a la vista: solo tú la escondes
 ```
 - `npm run servir` levanta la app con la misma política de seguridad que en producción; con `node tools/servir.mjs 3000 --como-pages` responde como GitHub Pages (comprimido y con caché), para medir velocidad.
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`. También genera `js/vendor/avisos.js` (Cloud Messaging), que se carga solo al activar los avisos.
@@ -281,7 +281,7 @@ Lo que no se puede probar en un navegador de computadora:
 17. **Ícono nuevo**: iOS suele conservar el anterior. Si no cambia, quita la app de la pantalla de inicio y agrégala otra vez desde Safari (tendrás que iniciar sesión; tus datos están en la nube).
 
 18. **Subir rutina**: *Entreno → Subir* con un PDF y con una foto de tu rutina. Revisa los ejercicios marcados, guarda y empieza el entrenamiento: deben verse las series, las repeticiones y el descanso que indica.
-19. **Barrita del asistente**: se enciende en verde y late cuando hay algo que ver en *Mi semana*. Deslízalo a la derecha y vuelve a sacarlo jalando desde el borde. No debe cambiar de pantalla, que es lo que hace iOS al deslizar desde ahí. Pruébalo también entrenando, con el descanso corriendo.
+19. **Pesita del asistente**: no se esconde sola al bajar, al entrenar ni al cambiar de pantalla. Deslízala a la derecha y queda una barrita, que se enciende en verde y late cuando hay algo que ver en *Mi semana*. Sácala jalando desde el borde: no debe cambiar de pantalla, que es lo que hace iOS al deslizar desde ahí. Pruébalo también entrenando, con el descanso corriendo.
 20. **Mala señal**: con la app ya usada una vez, ábrela con una sola raya de señal o en el gimnasio: al terminar la repetición de la carga (unos 3 segundos) ya deben estar tus datos.
 21. **Versión**: *Perfil → Configuración*, hasta abajo, dice la versión instalada.
 22. **Avisos de amigos**: actívalos en *Configuración → Avisos*, bloquea el teléfono y pide a un amigo que comente una publicación tuya. Al tocar el aviso debe abrirse esa publicación con el comentario resaltado, con la app cerrada y también abierta.
