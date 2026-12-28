@@ -8,6 +8,8 @@ import { agruparAvisos, nombrar, queHizo, destinoAviso, hace } from '../social.j
 import { estadoAvisos, activarAvisos, desactivarAvisos, probarAviso } from '../avisos.js';
 import { estadoGuardado, leerEstado } from '../datos-asistente.js';
 import { avisoAlSalir, ponerAvisoAlSalir } from './burbuja.js';
+import { timbreActivo, ponerTimbre, quererAvisoFuera } from '../fin-descanso.js';
+import { desbloquearAudio, timbre } from '../sonido.js';
 import { htmlVacio } from './vacio.js';
 
 const avisarNovedades = () => dispatchEvent(new CustomEvent('macros-novedades'));
@@ -77,28 +79,37 @@ export async function pantallaAvisos(main, ctx) {
     const e = estadoAvisos(uid), activo = (t) => estadoAvisos(uid, t) === 'activo';
     const problema = e === 'instalar' ? 'Para recibirlos, abre Macros desde el ícono de tu pantalla de inicio.' : e === 'sin-soporte' ? 'Este navegador no permite avisos.'
       : e === 'bloqueado' ? 'Están bloqueados en tu teléfono. Actívalos en Ajustes → Notificaciones → Macros y vuelve aquí.' : !vapid ? (navigator.onLine ? 'Todavía no están activados en el servidor.' : 'Necesitas conexión para cambiarlos.') : '';
-    const local = e === 'instalar' || e === 'sin-soporte' || e === 'bloqueado';   // el del entrenamiento lo pone el teléfono: no depende del servidor ni de internet
-    main.innerHTML = `<section class="tarjeta vidrio">
-      ${problema ? `<p class="aviso-caja">${problema}</p>` : ''}
-      ${TIPOS.map(([t, n, d]) => `<label class="interruptor"><span><b>${n}</b><small>${d}</small></span><input type="checkbox" role="switch" data-tipo="${t}" ${activo(t) ? 'checked' : ''} ${problema ? 'disabled' : ''}></label>`).join('')}
-      <label class="interruptor"><span><b>Volver a tu entrenamiento</b><small>Si sales de la app a media rutina</small></span><input type="checkbox" role="switch" data-salir ${avisoAlSalir() ? 'checked' : ''} ${local ? 'disabled' : ''}></label>
-      ${TIPOS.some(([t]) => activo(t)) ? '<button type="button" class="boton bloque" id="probar">Enviarme uno de prueba</button>' : ''}
-      ${explica('Llegan a este teléfono aunque la app esté cerrada. Tocar el de un amigo abre esa publicación. En el resumen de la semana, tu peso y tu grasa no salen a la vista. El de tu entrenamiento se quita solo al volver.', '¿Cómo funcionan?')}</section>`;
+    const local = e === 'instalar' || e === 'sin-soporte' || e === 'bloqueado';   // el de volver lo pone el teléfono: no depende del servidor ni de internet
+    const renglon = (nombre, detalle, atributo, si, no) => `<label class="interruptor"><span><b>${nombre}</b><small>${detalle}</small></span><input type="checkbox" role="switch" ${atributo} ${si ? 'checked' : ''} ${no ? 'disabled' : ''}></label>`;
+    main.innerHTML = `${problema ? `<p class="aviso-caja">${problema}</p>` : ''}
+      <section class="tarjeta vidrio"><h2>Al entrenar</h2>
+      ${renglon('Timbre al terminar el descanso', 'Con la app abierta, encima de tu música', 'data-timbre', timbreActivo())}
+      ${renglon('Aviso al terminar el descanso', 'Suena aunque uses otra app o bloquees el teléfono', 'data-tipo="descanso"', activo('descanso'), problema)}
+      ${renglon('Volver a tu entrenamiento', 'Si sales de la app a media rutina', 'data-salir', avisoAlSalir(), local)}
+      <button type="button" class="boton bloque" id="oir">Oír el timbre</button>
+      ${explica('El timbre se oye en la bocina o en tus audífonos sin pausar la música. Con el iPhone en silencio puede no oírse por la bocina. El aviso lo manda el servidor a la hora: necesita internet y sirve para descansos de hasta 5 minutos. Los dos avisos se quitan solos al volver.', '¿Cómo suenan?')}</section>
+      <section class="tarjeta vidrio"><h2>Lo demás</h2>
+      ${TIPOS.map(([t, n, d]) => renglon(n, d, `data-tipo="${t}"`, activo(t), problema)).join('')}
+      ${['descanso', ...TIPOS.map(([t]) => t)].some(activo) ? '<button type="button" class="boton bloque" id="probar">Enviarme uno de prueba</button>' : ''}
+      ${explica('Llegan a este teléfono aunque la app esté cerrada. Tocar el de un amigo abre esa publicación. En el resumen de la semana, tu peso y tu grasa no salen a la vista.', '¿Cómo funcionan?')}</section>`;
     main.querySelector('#probar')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await probarAviso(); toast('Enviado. Llega en unos segundos.'); }));
+    main.querySelector('#oir').addEventListener('click', async () => { desbloquearAudio(); if (!await timbre()) toast('Tu teléfono no lo dejó sonar. Toca otra vez.', 'error'); });
   };
   pintar();
   main.addEventListener('change', async (ev) => {
-    const c = ev.target.closest('[data-tipo]'), s = ev.target.closest('[data-salir]');
+    const c = ev.target.closest('[data-tipo]'), s = ev.target.closest('[data-salir]'), t = ev.target.closest('[data-timbre]');
+    if (t) { ponerTimbre(t.checked); return; }
     if (s) { try { await ponerAvisoAlSalir(s.checked); } catch (e) { toast(mensajeError(e), 'error', 5000); } pintar(); return; }
     if (!c) return;
-    const si = c.checked;
+    const si = c.checked, { tipo } = c.dataset;
     main.querySelectorAll('[data-tipo]').forEach((x) => { x.disabled = true; });
-    try { if (si) await activarAvisos(uid, vapid, c.dataset.tipo); else await desactivarAvisos(c.dataset.tipo); toast(si ? 'Avisos activados' : 'Avisos desactivados'); } catch (e) { toast(mensajeError(e), 'error', 5000); }
+    if (tipo === 'descanso') quererAvisoFuera(si);
+    try { if (si) await activarAvisos(uid, vapid, tipo); else await desactivarAvisos(tipo); toast(si ? 'Aviso activado' : 'Aviso desactivado'); } catch (e) { toast(mensajeError(e), 'error', 5000); }
     if (main.isConnected) pintar();
   });
 }
 /** Para el renglón de Configuración. */
 export function resumenAvisos(uid) {
-  const l = [['amigos', 'amigos'], ['semana', 'semana']].filter(([t]) => estadoAvisos(uid, t) === 'activo').map(([, n]) => n);
-  return l.join(' y ') || 'apagados';
+  const l = ['descanso', 'amigos', 'semana'].filter((t) => estadoAvisos(uid, t) === 'activo');
+  return l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0] || 'apagados';
 }

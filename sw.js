@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v26';
+const VERSION = 'v27';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios y del cuerpo: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian. Las miniaturas y el
@@ -21,7 +21,7 @@ const APP_SHELL = [
   'css/temas.css', 'css/app.css', 'js/apariencia.js', 'js/rescate.js',
   'js/app.js', 'js/config.js', 'js/servicios.js', 'js/util.js', 'js/auth.js', 'js/datos.js',
   'js/pwa.js', 'js/transicion.js', 'js/fechas.js', 'js/unidades.js', 'js/vendor/firebase.js',
-  'js/ids.js', 'js/borrador.js', 'js/sonido.js', 'js/fuerza.js', 'js/entreno.js', 'js/datos-entreno.js', 'js/sesion-estado.js',
+  'js/ids.js', 'js/borrador.js', 'js/sonido.js', 'js/fin-descanso.js', 'js/fuerza.js', 'js/entreno.js', 'js/datos-entreno.js', 'js/sesion-estado.js',
   'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/ui/perfil.js', 'js/ui/apariencia.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
   'js/ui/modal.js', 'js/ui/numeros.js', 'js/ui/barras.js', 'js/ui/terminado.js', 'js/ui/deslizar.js', 'js/ui/arrastrar.js', 'js/ui/camino.js', 'js/ui/vacio.js', 'img/reposo.webp', 'js/ui/carga.js', 'js/movimiento.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
@@ -68,12 +68,14 @@ self.addEventListener('activate', (evento) => {
 
 self.addEventListener('message', (evento) => {
   if (evento.data?.tipo === 'activar') self.skipWaiting();
+  if (evento.data?.tipo === 'fin-descanso') evento.waitUntil(finDescanso(String(evento.data.id), evento.data.suena === true));
 });
 
 // Avisos: llegan aunque la app esté cerrada. iOS exige mostrar siempre algo por cada uno.
 self.addEventListener('push', (evento) => {
   let d = {};
   try { d = evento.data.json().data || {}; } catch { /* sin contenido: se muestra el aviso general */ }
+  if (d.tipo === 'descanso') { evento.waitUntil(finDescanso(String(d.id))); return; }
   evento.waitUntil(Promise.all([
     self.registration.showNotification(d.titulo || 'Macros', { body: d.cuerpo || 'Hay novedades en tu semana.', icon: 'iconos/icon-192.png', lang: 'es-MX',
       ...(DESTINO.test(d.ir) ? { tag: d.tag || 'macros-amigos', renotify: true, data: { ir: d.ir } } : { tag: 'macros-semana' }) }),
@@ -81,6 +83,18 @@ self.addEventListener('push', (evento) => {
     DESTINO.test(d.ir) ? ventanas().then((l) => l.forEach((c) => c.postMessage({ tipo: 'novedad' }))) : null   // con la app abierta, el número se actualiza al momento
   ]));
 });
+// Se acabó el descanso. Lo piden el servidor y, si sigue despierta, la app (js/fin-descanso.js): suena una sola vez y qué sigue lo dejó anotado la app.
+const sonados = new Set();
+async function finDescanso(id, suena = false) {
+  const repetido = sonados.has(id);
+  sonados.add(id);
+  const c = await abrir(CACHE_DESTINO), nota = await (await c.match('descanso'))?.json().catch(() => null), todas = await self.registration.getNotifications(), TAG = 'macros-descanso';
+  const ya = repetido || todas.some((n) => n.tag === TAG && n.data?.id === id), aLaVista = !suena && (await ventanas()).some((v) => v.visibilityState === 'visible');
+  todas.filter((n) => n.tag === 'macros-entreno').forEach((n) => n.close());   // el de «en curso» ya no hace falta
+  await self.registration.showNotification('¡Descanso terminado!', { body: nota?.id === id ? nota.cuerpo : 'Toca para volver a tu serie.', icon: 'iconos/icon-192.png', lang: 'es-MX', tag: TAG, data: { burbuja: 'entreno', id },
+    ...(ya || aLaVista ? { silent: true } : { renotify: true, vibrate: [250, 120, 250, 120, 500] }) });
+  if (aLaVista) (await self.registration.getNotifications({ tag: TAG })).forEach((n) => n.close());   // volvió justo antes: lo oye en la app
+}
 const DESTINO = /^#\/(publicacion|persona|novedades)(\/[\w-]{1,128}){0,3}$/;   // solo pantallas de la app
 const ventanas = async () => (await self.clients.matchAll({ type: 'window' })).filter((c) => c.url.startsWith(self.registration.scope));
 // Tocar un aviso de amigos abre esa interacción; el semanal, Mi semana. El destino también se deja guardado: el iPhone a veces abre la app en su

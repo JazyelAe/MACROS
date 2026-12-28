@@ -6,17 +6,19 @@ import { readFileSync } from 'node:fs';
 /** Ejecuta sw.js con un `self` simulado y devuelve sus manejadores. */
 function sw(ventanas = []) {
   const m = {}, notas = [], abiertas = [], globos = [];
+  let puestas = [];   // las que siguen a la vista en el teléfono
   const self = {
     addEventListener: (t, f) => { m[t] = f; }, skipWaiting() {}, location: { origin: 'https://x.test' },
-    registration: { scope: 'https://x.test/app/', showNotification: async (t, o) => { notas.push({ t, ...o }); } },
+    registration: { scope: 'https://x.test/app/', showNotification: async (t, o) => { notas.push({ t, ...o }); puestas = puestas.filter((n) => n.tag !== o.tag).concat({ t, ...o, close() { puestas = puestas.filter((n) => n !== this); } }); },
+      getNotifications: async (o) => puestas.filter((n) => !o?.tag || n.tag === o.tag) },
     clients: { matchAll: async () => ventanas, openWindow: async (u) => { abiertas.push(u); } },
     navigator: { setAppBadge: async (n) => { globos.push(n); } }
   };
-  const guardado = {}, caches = { open: async (n) => ({ put: async (k, r) => { guardado[`${n}/${k}`] = JSON.parse(r.cuerpo); } }) };
+  const guardado = {}, caches = { open: async (n) => ({ put: async (k, r) => { guardado[`${n}/${k}`] = JSON.parse(r.cuerpo); }, match: async (k) => (guardado[`${n}/${k}`] ? { json: async () => guardado[`${n}/${k}`] } : undefined) }) };
   class Response { constructor(c) { this.cuerpo = c; } }
   vm.runInNewContext(readFileSync(new URL('../../sw.js', import.meta.url), 'utf8'), { self, caches, fetch() {}, URL, Promise, Number, Response, JSON, Date });
   const lanzar = async (tipo, ev) => { let p; m[tipo]({ ...ev, waitUntil: (x) => { p = x; } }); await p; };
-  return { lanzar, notas, abiertas, globos, guardado };
+  return { lanzar, notas, abiertas, globos, guardado, self, get puestas() { return puestas; } };
 }
 
 test('aviso: muestra título, texto y número; sin contenido también muestra algo', async () => {
@@ -76,4 +78,32 @@ test('el aviso que se deja al salir a media rutina: tocarlo regresa a la serie, 
     await abierta.lanzar('notificationclick', toque(boton));
     assert.deepEqual([abierta.abiertas, recibido.map((x) => [x.tipo, x.burbuja])], [[], [['burbuja', modo]]]);
   }
+});
+
+/* ---------- Fin del descanso ---------- */
+const delServidor = (id) => ({ data: { json: () => ({ data: { tipo: 'descanso', id } }) } }), deLaApp = (id, suena) => ({ data: { tipo: 'fin-descanso', id, suena } });
+const suenan = (s) => s.notas.filter((n) => !n.silent).length;
+test('fin del descanso: suena, dice qué sigue y quita el aviso de «en curso»', async () => {
+  const s = sw();
+  await s.self.registration.showNotification('Empuje en curso', { tag: 'macros-entreno', silent: true });
+  s.guardado['macros-destino/descanso'] = { id: 'uno', cuerpo: 'Sigue Press de banca, serie 3 de 4.' };
+  await s.lanzar('push', delServidor('uno'));
+  assert.deepEqual(s.puestas.map((n) => [n.t, n.body, n.tag, n.renotify, n.silent, n.data.burbuja]), [['¡Descanso terminado!', 'Sigue Press de banca, serie 3 de 4.', 'macros-descanso', true, undefined, 'entreno']]);
+  assert.equal(s.globos.length, 0);   // no cambia el número del ícono
+});
+test('fin del descanso: si avisan el servidor y la app, suena uno; el siguiente descanso vuelve a sonar', async () => {
+  const s = sw();
+  await Promise.all([s.lanzar('message', deLaApp('uno')), s.lanzar('push', delServidor('uno'))]);
+  assert.equal(suenan(s), 1);
+  await s.lanzar('push', delServidor('dos'));
+  assert.equal(suenan(s), 2);
+  assert.equal(s.puestas.length, 1);
+  assert.equal(s.puestas[0].body, 'Toca para volver a tu serie.');   // sin nota de ese descanso no inventa cuál sigue
+});
+test('fin del descanso: con la app a la vista no suena ni se queda; si la app no pudo sonar, sí', async () => {
+  const s = sw([{ url: 'https://x.test/app/#/sesion', visibilityState: 'visible' }]);
+  await s.lanzar('push', delServidor('uno'));
+  assert.deepEqual([suenan(s), s.puestas.length, s.notas.length], [0, 0, 1]);   // iOS exige mostrar algo por cada aviso
+  await s.lanzar('message', deLaApp('dos', true));
+  assert.deepEqual([suenan(s), s.puestas.length], [1, 1]);
 });

@@ -5,7 +5,7 @@
  *  - Invitaciones: solo quien canjea un código válido recibe el claim `miembro`, y las reglas de Firestore
  *    exigen ese claim para leer o escribir cualquier dato.
  *  - Asistente: pasa el texto a la IA (Groq) y devuelve lo que entendió. La clave se queda aquí; la app nunca la ve.
- *  - Avisos: un resumen a la semana y lo que hacen los amigos, al teléfono, aunque la app esté cerrada.
+ *  - Avisos: un resumen a la semana, lo que hacen los amigos y el fin del descanso, al teléfono, aunque la app esté cerrada.
  *  - Widgets: con una clave secreta de cada persona devuelve los números del día, para el teléfono y el reloj.
  *
  * Configuración (Propiedades del script; NUNCA en el repositorio):
@@ -25,7 +25,8 @@
  *   {accion:'estadoAsistente',   idToken}                 → {ok, ia, vapid, quedan}     (miembro)
  *   {accion:'asistente',         idToken, mensajes, catalogo, contexto} → {ok, r, quedan}
  *   {accion:'rutina',            idToken, texto | imagenes} → {ok, r, quedan}   (lee una rutina subida)
- *   {accion:'activarAvisos' | 'quitarAvisos' | 'probarAviso', idToken, token, tipos?:['semana','amigos']} → {ok}
+ *   {accion:'activarAvisos' | 'quitarAvisos' | 'probarAviso', idToken, token, tipos?:['semana','amigos','descanso']} → {ok}
+ *   {accion:'avisarDescanso',    idToken, token, id, fin, ahora} → {ok, enviado}   (espera y avisa a la hora; con `cancela: id` deja de esperar)
  *   {accion:'avisarAmigos',      idToken, para:[uid], id, solicitud?} → {ok}   (💪, comentario o solicitud ya guardados)
  *   {accion:'crearClaveWidget' | 'borrarClaveWidget', idToken} → {ok, clave?}   (una por persona: la nueva invalida la anterior)
  *   {accion:'borrarAsistente',   idToken}                 → {ok}   (al eliminar la cuenta)
@@ -65,6 +66,7 @@ function doPost(e) {
       quitarAvisos: accion_quitarAvisos,
       probarAviso: accion_probarAviso,
       avisarAmigos: accion_avisarAmigos,
+      avisarDescanso: accion_avisarDescanso,
       crearClaveWidget: accion_crearClaveWidget,
       borrarClaveWidget: accion_borrarClaveWidget,
       borrarAsistente: accion_borrarAsistente
@@ -666,9 +668,9 @@ function tokenAviso_(t) {
   if (typeof t !== 'string' || !/^[\w:.-]{20,400}$/.test(t)) throw new Error('Teléfono inválido');
   return t;
 }
-/** Listas de teléfonos: 'avisos' es el resumen semanal y 'amigos', lo que hacen los amigos. */
+/** Listas de teléfonos: 'avisos' es el resumen semanal; 'amigos', lo que hacen los amigos, y 'descanso', el fin del descanso. */
 function listasAviso_(tipos, si_no) {
-  const l = (Array.isArray(tipos) ? tipos : si_no).map((t) => (t === 'semana' ? 'avisos' : t === 'amigos' ? 'amigos' : '')).filter(Boolean);
+  const l = (Array.isArray(tipos) ? tipos : si_no).map((t) => (t === 'semana' ? 'avisos' : t === 'amigos' || t === 'descanso' ? t : '')).filter(Boolean);
   if (!l.length) throw new Error('Aviso inválido');
   return l;
 }
@@ -682,7 +684,7 @@ function accion_activarAvisos(d) {
   return { ok: true };
 }
 function accion_quitarAvisos(d) {
-  const u = verificarToken_(d.idToken), t = tokenAviso_(d.token), listas = listasAviso_(d.tipos, ['semana', 'amigos']);
+  const u = verificarToken_(d.idToken), t = tokenAviso_(d.token), listas = listasAviso_(d.tipos, ['semana', 'amigos', 'descanso']);
   conAsistente_(u.localId, (x) => {
     const c = {};
     listas.filter((l) => (x[l] || []).includes(t)).forEach((l) => { c[l] = x[l].filter((y) => y !== t); });
@@ -692,28 +694,64 @@ function accion_quitarAvisos(d) {
 }
 function accion_probarAviso(d) {
   const u = verificarMiembro_(d.idToken), t = tokenAviso_(d.token);
-  let semana = false;
+  let cuerpo = '';
   conAsistente_(u.localId, (x) => {
-    semana = (x.avisos || []).includes(t);
-    if (!semana && !(x.amigos || []).includes(t)) throw new Error('Activa los avisos en este teléfono primero.');
+    cuerpo = ([['avisos', 'Tu resumen llega los domingos.'], ['amigos', 'Así te llegará lo que hagan tus amigos.'], ['descanso', 'Así te avisará cuando termine tu descanso.']].filter(([l]) => (x[l] || []).includes(t))[0] || [])[1];
+    if (!cuerpo) throw new Error('Activa los avisos en este teléfono primero.');
     const clave = hoy_() + '|', n = String(x.pruebas || '').startsWith(clave) ? Number(x.pruebas.split('|')[1]) : 0;
     if (n >= 5) throw new Error('Ya probaste varias veces hoy.');
     return { pruebas: clave + (n + 1) };
   });
-  if (!enviarAviso_(t, { titulo: 'Avisos activados', cuerpo: semana ? 'Tu resumen llega los domingos.' : 'Así te llegará lo que hagan tus amigos.', n: 0 })) throw new Error('No se pudo enviar. Desactiva los avisos y vuelve a activarlos.');
+  if (!enviarAviso_(t, { titulo: 'Avisos activados', cuerpo, n: 0 })) throw new Error('No se pudo enviar. Desactiva los avisos y vuelve a activarlos.');
   return { ok: true };
 }
 
-/** true si se entregó a Google; false si ese teléfono ya no existe. */
+/** true si se entregó a Google; false si ese teléfono ya no existe. a: { titulo, cuerpo, n, ir?, tag? } o, al terminar el descanso, { tipo, id }. */
 function enviarAviso_(token, a) {
+  const descanso = a.tipo === 'descanso', data = descanso ? { tipo: a.tipo, id: a.id } : Object.assign({ titulo: a.titulo, cuerpo: a.cuerpo, n: String(a.n) }, a.ir ? { ir: a.ir, tag: a.tag } : {});
   const r = peticion_(`https://fcm.googleapis.com/v1/projects/${proyecto_()}/messages:send`, {
     method: 'post', headers: auth_(),
-    payload: JSON.stringify({ message: { token, data: Object.assign({ titulo: a.titulo, cuerpo: a.cuerpo, n: String(a.n) }, a.ir ? { ir: a.ir, tag: a.tag } : {}), webpush: { headers: { TTL: '86400', Urgency: a.ir ? 'high' : 'normal' } } } })
+    payload: JSON.stringify({ message: { token, data, webpush: { headers: { TTL: descanso ? '60' : '86400', Urgency: descanso || a.ir ? 'high' : 'normal' } } } })   // el del descanso, tarde ya no sirve
   });
   const codigo = r.getResponseCode();
   if (codigo === 200) return true;
   if (codigo === 404 || codigo === 400) return false;
   throw interno_('Avisos: ' + codigo + ' ' + r.getContentText().slice(0, 200));
+}
+
+/* ---------- Fin del descanso ---------- */
+const DESCANSO_MAX = 320;                            // segundos que se pueden esperar: Google corta cada petición a los 6 minutos
+const DESCANSO_DIA = 5400, DESCANSO_TODOS = 18000;   // segundos de espera al día: por persona y entre todos
+const DESCANSO_ANTES = 700;                          // ms que tarda el aviso en llegar al teléfono
+
+/** La persona salió de la app a medio descanso y el iPhone la duerme: aquí se espera, y el aviso con sonido sale a la hora. Si vuelve antes, la app manda
+ *  `cancela` y la espera termina sin avisar. El aviso no dice qué ejercicio sigue: eso lo deja anotado la app en el propio teléfono. */
+function accion_avisarDescanso(d) {
+  const llego = Date.now(), u = verificarMiembro_(d.idToken), t = tokenAviso_(d.token), cache = CacheService.getScriptCache();
+  const mio = 'des-' + hash_(u.localId + '|' + t).slice(0, 40);
+  if (d.cancela !== undefined) {
+    if (cache.get(mio) === String(d.cancela)) cache.remove(mio);   // solo esa: puede llegar después de la siguiente
+    return { ok: true };
+  }
+  const id = String(d.id || ''), falta = Number(d.fin) - Number(d.ahora), viaje = llego - Number(d.ahora);
+  if (!/^[\w-]{6,40}$/.test(id) || !(falta > 0 && falta <= DESCANSO_MAX * 1000)) throw new Error('Descanso inválido');
+  const doc = leerDocConVersion_(rutaAsistente_(u.localId));
+  if (!doc || !(doc.datos.descanso || []).includes(t)) throw new Error('Activa los avisos en este teléfono primero.');
+  // Con el reloj del teléfono a la par del de aquí se descuenta lo que tardó en llegar la petición; si no, se cuenta desde que llegó.
+  const fin = viaje >= 0 && viaje < 8000 ? Number(d.fin) : llego + falta - 1000, espera = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
+  const cuentas = [['desp-' + hash_(u.localId + hoy_()).slice(0, 40), DESCANSO_DIA], ['dest-' + hoy_(), DESCANSO_TODOS]].map(([k, tope]) => [k, tope, Number(cache.get(k) || 0) + espera]);
+  if (cuentas.some(([, tope, va]) => va > tope)) throw new Error('Se acabaron los avisos de descanso de hoy.');
+  cuentas.forEach(([k, , va]) => cache.put(k, String(va), 21600));
+  cache.put(mio, id, DESCANSO_MAX + 60);
+  tokenDeAcceso_();   // de antemano: al final solo falta enviar
+  for (let q; (q = fin - DESCANSO_ANTES - Date.now()) > 0;) {
+    Utilities.sleep(Math.min(q, 3000));
+    if (cache.get(mio) !== id) return { ok: true, enviado: false };   // volvió, o volvió a salir y ya espera otra petición
+  }
+  cache.remove(mio);
+  const enviado = enviarAviso_(t, { tipo: 'descanso', id });
+  if (!enviado) conAsistente_(u.localId, (x) => ({ descanso: (x.descanso || []).filter((y) => y !== t) }));
+  return { ok: true, enviado };
 }
 
 /* ---------- Lo que hacen los amigos ---------- */

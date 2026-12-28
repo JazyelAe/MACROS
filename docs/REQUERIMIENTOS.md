@@ -33,7 +33,7 @@ Prioridad: **MVP** = primera entrega · **v2** = después · **Fuera** = no se h
 | RF-E6 | RIR opcional (0–4); las series al fallo guardan RIR 0 automáticamente. |
 | RF-E7 | Plantilla **heavy duty** configurable: aproximaciones (% y reps), serie al 100 % al fallo, back-off (−x %) al fallo; variante reducida para el 2.º ejercicio del mismo músculo. Pesos redondeados al incremento del equipo. |
 | RF-E8 | Unidad por ejercicio: cada serie guarda `valor` y `unidad` originales **y** `kg` equivalente. |
-| RF-E9 | Descanso automático al marcar ✓, según tipo de serie (editable por ejercicio). Se calcula con **hora de fin**; al volver a primer plano muestra el tiempo real. Aviso visual + sonido si la app está visible. |
+| RF-E9 | Descanso automático al marcar ✓, según tipo de serie (editable por ejercicio). Se calcula con **hora de fin**; al volver a primer plano muestra el tiempo real. Timbre si la app está a la vista; fuera de ella, un aviso con sonido a la hora. |
 | RF-E10 | Wake Lock durante el entrenamiento, si el navegador lo soporta (iOS 18.4+ instalada). |
 | RF-E11 | Calculadora de discos (barra y discos disponibles configurables, kg y lb) y de calentamiento. |
 | RF-E12 | Guardado **serie por serie**; el entrenamiento activo sobrevive si iOS cierra la app y se reanuda al abrir. |

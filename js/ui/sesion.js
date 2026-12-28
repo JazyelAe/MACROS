@@ -12,7 +12,8 @@ import { sugerencia } from '../fuerza.js';
 import { serieDelPlan, textoReps, textoPlan } from '../plan.js';
 import { quitarCampo } from '../datos-entreno.js';
 import { mantenerPantalla } from '../pwa.js';
-import { prepararAudio, pitido } from '../sonido.js';
+import { prepararAudio } from '../sonido.js';
+import { sonarFin, prepararAviso } from '../fin-descanso.js';
 import { ENTRA, sinMovimiento } from '../transicion.js';
 import { abrirModal, confirmar } from './modal.js';
 import { elegirEjercicio } from './rutinas.js';
@@ -35,6 +36,7 @@ export async function pantallaSesion(main, ctx) {
   pintar(main, ctx);
   conectar(main, ctx);
   iniciarBarraDescanso();
+  prepararAviso(ctx.usuario.uid).catch((e) => console.warn('Aviso del descanso:', e.message));
   clearInterval(relojSesion);
   relojSesion = setInterval(() => {
     const el = document.getElementById('reloj-sesion');
@@ -188,6 +190,7 @@ function conectar(main, ctx) {
         sincronizar(main);
         if (r.serie.hecha) { iniciarBarraDescanso(); setTimeout(() => fila.classList.remove('recien'), 600); }
         prepararAudio();
+        if (r.serie.hecha && activa.finDescanso) import('./burbuja.js').then((m) => m.ofertaAviso(barra().querySelector('.descanso-fila')));   // el primer descanso es cuando se entiende para qué sirve
         await r.guardado;
         return;
       }
@@ -378,7 +381,7 @@ export function iniciarBarraDescanso() {
     if (restante <= 0) {
       b.classList.add('terminado');
       etiqueta.textContent = '¡Descanso terminado!';
-      if (!avisado && document.visibilityState === 'visible') { pitido(); avisado = true; }
+      if (!avisado && document.visibilityState === 'visible') { avisado = true; sonarFin(); }
       if (restante < -8) { fijarDescanso(window.__uid, 0); ocultarBarraDescanso(); return; }
     } else if (etiqueta.textContent !== 'Descanso') etiqueta.textContent = 'Descanso';
     relojDescanso = setTimeout(tic, restante > 0 ? Math.max(30, (restante - Math.ceil(restante) + 1) * 1000 + 5) : 500);   // justo cuando cambia el segundo

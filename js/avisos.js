@@ -1,4 +1,4 @@
-// Avisos al teléfono: el resumen de la semana y lo que hacen tus amigos, cada uno con su interruptor. El registro usa Firebase Cloud Messaging,
+// Avisos al teléfono: el resumen de la semana, lo que hacen tus amigos y el fin del descanso, cada uno con su interruptor. El registro usa Firebase Cloud Messaging,
 // que se baja solo cuando se activan.
 import { firebaseConfig } from './config.js';
 import { backend } from './auth.js';
@@ -9,7 +9,7 @@ const CLAVE = 'macros-avisos';   // { uid, token, ts, tipos } de este teléfono
 const guardado = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) || null; } catch { return null; } };
 const tiposDe = (g) => g?.tipos || (g ? ['semana'] : []);   // los que se activaron antes de que hubiera de amigos
 
-/** tipo: 'semana' | 'amigos'. Devuelve 'sin-soporte' | 'instalar' | 'bloqueado' | 'activo' | 'apagado' */
+/** tipo: 'semana' | 'amigos' | 'descanso'. Devuelve 'sin-soporte' | 'instalar' | 'bloqueado' | 'activo' | 'apagado' */
 export function estadoAvisos(uid, tipo = 'semana') {
   if (esIOS() && !instalada()) return 'instalar';   // en el iPhone solo funcionan con la app en la pantalla de inicio
   if (!('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator)) return 'sin-soporte';
@@ -33,9 +33,20 @@ async function registrar(uid, vapid, tipos) {
 /** Se llama directo desde el toque: iOS exige que el permiso se pida ahí mismo. */
 export async function activarAvisos(uid, vapid, tipo = 'semana') {
   if (await Notification.requestPermission() !== 'granted') throw new Error('Sin permiso no se pueden enviar avisos.');
+  await sumarAviso(uid, vapid, tipo);
+}
+/** Agrega un tipo a los de este teléfono, con el permiso ya dado. */
+export async function sumarAviso(uid, vapid, tipo) {
   const g = guardado();
   await registrar(uid, vapid, [...new Set([...(g?.uid === uid ? tiposDe(g) : []), tipo])]);
 }
+/** El servidor ya no lo tiene: se quita de aquí para que se registre otra vez. */
+export function olvidarAviso(tipo) {
+  const g = guardado();
+  if (g) localStorage.setItem(CLAVE, JSON.stringify({ ...g, tipos: tiposDe(g).filter((t) => t !== tipo) }));
+}
+/** Cómo llama el servidor a este teléfono, si es de esta cuenta. */
+export const telefono = (uid) => { const g = guardado(); return g?.uid === uid ? g.token : null; };
 /** Apaga un tipo o, sin decir cuál, todos (al cerrar sesión). */
 export async function desactivarAvisos(tipo = null) {
   const g = guardado(), quedan = tipo ? tiposDe(g).filter((t) => t !== tipo) : [];

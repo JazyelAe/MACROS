@@ -6,6 +6,7 @@ import { esc, toast } from '../util.js';
 import { pesa } from './pesa.js';
 import { activa, serieEnCurso, avance } from '../sesion-estado.js';
 import { esIOS, instalada } from '../pwa.js';
+import { prepararAviso } from '../fin-descanso.js';
 import { iniciarBarraDescanso, ocultarBarraDescanso, mmss } from './sesion.js';
 
 const LUGAR = 'macros-burbuja', SALIR = 'macros-aviso-salir', LARGO = 2 * Math.PI * 34, MARGEN = 13;
@@ -155,19 +156,19 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) quitarAviso(); else if (activa.sesion && avisoAlSalir()) ponerAviso().catch((e) => console.warn('Aviso al salir:', e));
 });
 
-/** La primera vez se ofrece, una sola vez, dentro de la ventana de la burbuja. */
+/** Se ofrece una sola vez, debajo de `caja`: en la barra del primer descanso o en la ventana de la burbuja. */
 export function ofertaAviso(caja) {
   if (!puede() || Notification.permission !== 'default' || localStorage.getItem(SALIR) !== null || document.getElementById('oferta-aviso')) return;
   const d = document.createElement('section');
   d.className = 'r-oferta'; d.id = 'oferta-aviso';
-  d.innerHTML = `<span><b>¿Te dejo un aviso al salir?</b><small>${esc('Si cambias de app a media rutina, sale un aviso para volver a tu serie.')}</small></span><button type="button" class="boton chico" data-no>No</button><button type="button" class="boton chico primario" data-si>Sí</button>`;
+  d.innerHTML = `<span><b>¿Te aviso fuera de la app?</b><small>Suena al terminar tu descanso.</small></span><button type="button" class="boton chico" data-no>No</button><button type="button" class="boton chico primario" data-si>Sí</button>`;
   d.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     e.stopPropagation();
     const si = 'si' in b.dataset;
     d.remove();
-    try { await ponerAvisoAlSalir(si); if (si) toast('Listo. Lo apagas cuando quieras en Avisos.'); } catch (x) { localStorage.setItem(SALIR, '0'); toast(x.message, 'error'); }
+    try { await ponerAvisoAlSalir(si); if (si) { toast('Listo. Lo apagas cuando quieras en Avisos.'); prepararAviso(window.__uid).catch((x) => console.warn('Aviso del descanso:', x.message)); } } catch (x) { localStorage.setItem(SALIR, '0'); toast(x.message, 'error'); }
   });
   caja.after(d);
 }

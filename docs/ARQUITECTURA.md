@@ -198,8 +198,9 @@ Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con bue
 ## 8. Temporizador y pantalla bloqueada (honesto)
 - Se guarda `finDescanso = ahora + segundos`; la pantalla calcula `finDescanso − Date.now()` en cada cuadro y al volver de segundo plano. No se usa `setInterval` como fuente de verdad.
 - Wake Lock mantiene la pantalla encendida (iOS 18.4+ instalada); se vuelve a pedir en `visibilitychange`.
-- **Con la pantalla bloqueada o la app en segundo plano, iOS suspende la PWA: no hay sonido ni aviso al terminar el descanso.** Al volver, el tiempo es correcto. Un aviso real requeriría push, que no es preciso al segundo (v2, no recomendado para descansos).
-- Sonido con Web Audio (se desbloquea con el primer toque). Sin vibración (iOS no la soporta en web).
+- **Con la app a la vista** suena el timbre (`sonido.js`): Web Audio, que en iOS se mezcla con la música de otra app en vez de pausarla. Lo arma con osciladores, sin archivo. Se desbloquea con un toque; el audio que pasó por segundo plano se renueva en el siguiente, porque iOS a veces lo deja mudo. Si no lo dejan sonar, suena un aviso. La pantalla no se apaga mientras entrenas.
+- **Fuera de la app** (`fin-descanso.js`): iOS suspende la PWA en segundos. Al ocultarse, la app pide `avisarDescanso` con la hora de fin y un id; Apps Script espera (`Utilities.sleep`, en tramos de 3 s) y manda el push 0.7 s antes, lo que tarda en llegar. Al volver, la app manda `cancela` con ese id y la espera termina. Cabe un descanso de hasta 320 s: Google corta cada petición a los 6 minutos. Topes: hora y media de espera por persona al día y cinco horas entre todos; Google no publica su límite diario para esto.
+- En Android la app sigue despierta un rato y avisa ella misma a la hora, también sin internet. Los dos caminos llegan a `finDescanso` en `sw.js`, que suena una vez por id y no suena si la app está a la vista. Qué ejercicio sigue se anota en el teléfono (caché `macros-destino`): no pasa por ningún servidor.
 
 ## 9. Fechas
 - `fechaLocal` con `Intl.DateTimeFormat('en-CA', {timeZone:'America/Mexico_City'})`. Siempre se guarda también el timestamp.

@@ -98,15 +98,18 @@ export function crearEntorno() {
     throw new Error('URL no simulada: ' + url);
   }
 
+  // El reloj del servidor solo se mueve con esperar(): así una espera de minutos se prueba en un instante.
+  const reposo = { ahora: null, total: 0, alDormir: null };
+  class Reloj extends Date { constructor(...a) { super(...(a.length || reposo.ahora === null ? a : [reposo.ahora])); } static now() { return reposo.ahora ?? Date.now(); } }
   const contexto = vm.createContext({
-    console, JSON, Date, Math, Number, String, Object, Array, Boolean, Error, URLSearchParams,
+    console, JSON, Date: Reloj, Math, Number, String, Object, Array, Boolean, Error, URLSearchParams,
     Logger: { log: (m) => contexto.__log.push(m) }, __log: [],
     ContentService: {
       MimeType: { JSON: 'json' },
       createTextOutput: (t) => ({ contenido: t, setMimeType() { return this; } })
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) || null }) },
-    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v) }) },
+    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     ScriptApp: {
       WeekDay: { SUNDAY: 'domingo' },
       getProjectTriggers: () => [...disparadores],
@@ -114,6 +117,7 @@ export function crearEntorno() {
       newTrigger: (f) => { const t = { getHandlerFunction: () => f, timeBased: () => t, onWeekDay: (d) => { t.dia = d; return t; }, atHour: (h) => { t.hora = h; return t; }, create: () => disparadores.push(t) }; return t; }
     },
     Utilities: {
+      sleep: (ms) => { reposo.ahora += ms; reposo.total += ms; reposo.alDormir?.(reposo.ahora); },
       formatDate: () => hoy,
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, texto) => firmados(createHash(alg).update(String(texto), 'utf8').digest()),
@@ -128,7 +132,7 @@ export function crearEntorno() {
   vm.runInContext(readFileSync(new URL('../Macros.gs', import.meta.url), 'utf8'), contexto);
 
   return {
-    contexto, docs, usuarios, cache, props, groq, avisos, disparadores, resp,
+    contexto, docs, usuarios, cache, props, groq, avisos, disparadores, resp, reposo,
     set ia(f) { responderIA = f; },
     set aviso(f) { responderAviso = f; },
     set hoy(v) { hoy = v; },

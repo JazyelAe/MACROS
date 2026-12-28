@@ -930,6 +930,7 @@ cuerpo-musculos.falta { display: grid; place-items: center; } cuerpo-musculos.fa
 
 .lado-ia { --x: max(16px, calc(50vw - 304px)); position: fixed; z-index: 19; right: 0; bottom: calc(var(--pie) + 76px); width: 0; height: 60px; }
 body:has(#descanso:not([hidden])) .lado-ia { bottom: calc(var(--pie) + 160px); }   /* arriba del descanso */
+body:has(#descanso:not([hidden]) .r-oferta) .lado-ia { bottom: calc(var(--pie) + 224px); }
 .flotante-ia {
   position: absolute; right: var(--x); top: 0; width: 60px; height: 60px; padding: 0; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer; touch-action: pan-y;
@@ -951,6 +952,7 @@ body:has(#descanso:not([hidden])) .lado-ia { bottom: calc(var(--pie) + 160px); }
 @keyframes late { 50% { opacity: 0.3; } }
 .con-asistente main { padding-bottom: calc(var(--seg-abajo) + 172px); }   /* el final de cada pantalla queda libre del botón */
 body.con-asistente:has(#descanso:not([hidden])) main { padding-bottom: calc(var(--seg-abajo) + 256px); }
+body.con-asistente:has(#descanso:not([hidden]) .r-oferta) main { padding-bottom: calc(var(--seg-abajo) + 320px); }
 .con-asistente .toast { max-width: min(92vw, 520px); }
 .numero-ia {
   position: absolute; top: -7px; right: -7px; min-width: 23px; height: 23px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center;
@@ -1063,7 +1065,7 @@ body:has(dialog.ia[open]) .burbuja { opacity: 0; pointer-events: none; }
 .r-nota { margin: 0; color: var(--texto-suave); font-size: var(--t-s); text-align: center; }
 .r-fin { text-align: center; } .r-fin b { font-size: 1.4rem; line-height: 1.2; } .r-fin span { max-width: 30ch; color: var(--texto-suave); }
 .r-oferta { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-radius: 22px; background: var(--tarjeta-ia); border: 1px solid var(--cristal-borde); }
-.r-oferta span { flex: 1; min-width: 0; } .r-oferta small { display: block; color: var(--texto-suave); font-size: var(--t-xs); }
+.descanso .r-oferta { margin-top: 10px; padding: 10px 0 0 4px; border: 0; border-top: 1px solid var(--cristal-borde); border-radius: 0; background: none; } .r-oferta span { flex: 1; min-width: 0; line-height: 1.25; } .r-oferta small { display: block; color: var(--texto-suave); font-size: var(--t-xs); }
 .tecleando .fig, .tecleando .r-tramos, .tecleando .r-sigue, .tecleando .r-oferta { display: none; }
 
 .ia-lista { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 6px 12px 12px; line-height: 1.38; }
