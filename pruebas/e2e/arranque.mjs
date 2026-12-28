@@ -33,7 +33,7 @@ try {
   await contexto.setOffline(true);
   await p.goto(BASE, { waitUntil: 'commit' });
   await p.getByRole('button', { name: 'Reintentar' }).waitFor({ timeout: 15000 });
-  ok('Si no se arregla, deja de recargar y ofrece Reintentar', (await p.locator('.cargando').innerText()).includes('Revisa tu internet'));
+  ok('Si no se arregla, deja de recargar y ofrece Reintentar', (await p.locator('#carga-app').innerText()).includes('Revisa tu internet'));
   await contexto.setOffline(false);
   await p.getByRole('button', { name: 'Reintentar' }).click();
   await p.locator('#tarjeta-agua button').first().waitFor();

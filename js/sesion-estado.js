@@ -1,7 +1,7 @@
 // Estado del entrenamiento activo: borrador local primero, Firestore después.
 import { leerBorrador, guardarBorrador, borrarBorrador } from './borrador.js';
 import { crearEntreno, actualizarEntreno, entrenoActivo, borrarEntreno, asentar, guardarEjercicio, sumarAlDia, catalogo as leerCatalogo } from './datos-entreno.js';
-import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes, compactarRutas } from './entreno.js';
+import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes, compactarRutas, anteriorDe, completarSerie, conKg, descansoTras, recalcularDesdeTope, serieQueToca, NOMBRE_TIPO } from './entreno.js';
 import { actualizarRecords } from './fuerza.js';
 import { fechaLocal } from './fechas.js';
 import { nuevoId } from './ids.js';
@@ -9,7 +9,7 @@ import { alTerminar } from './datos-social.js';
 import { marcarActividadEnCurso, mantenerPantalla } from './pwa.js';
 
 const CLAVE = 'sesion';
-export const activa = { id: null, sesion: null, finDescanso: null, totalDescanso: 0, catalogo: null };
+export const activa = { id: null, sesion: null, finDescanso: null, totalDescanso: 0, catalogo: null, burbuja: false };   // burbuja: el descanso ya se ve en ella (ui/burbuja.js)
 let pendientes = {};          // rutas de Firestore aún no enviadas (ediciones de peso/reps)
 let temporizadorFlush = null;
 
@@ -86,6 +86,57 @@ export async function fijarDescanso(uid, segundos) {
   activa.finDescanso = segundos > 0 ? Date.now() + segundos * 1000 : null;
   activa.totalDescanso = segundos;
   await guardarBorrador(CLAVE, { ...copia(), uid });
+}
+
+/** La serie que toca y cómo se dice. Lo usan la burbuja, su ventana y el aviso al salir. */
+export function serieEnCurso() {
+  const s = activa.sesion, toca = s && serieQueToca(s);
+  if (!toca) return null;
+  const ej = s.ejercicios[toca.eid], filas = ordenados(ej.series), i = filas.findIndex(([sid]) => sid === toca.sid), { tipo } = filas[i][1];
+  return { ...toca, ej, filas, i, texto: `Serie ${i + 1} de ${filas.length}${tipo === 'normal' ? '' : `, ${NOMBRE_TIPO[tipo].toLowerCase()}`}` };
+}
+/** Cuántas series lleva de todo el entrenamiento. */
+export function avance() {
+  const l = Object.values(activa.sesion?.ejercicios || {}).flatMap((e) => Object.values(e.series));
+  return { hechas: l.filter((x) => x.hecha).length, total: l.length };
+}
+
+/** Datos de la vez anterior para cada serie, por tipo y posición. */
+export function anteriores(ej) {
+  const cat = activa.catalogo?.[ej.ejercicioId] || {}, cuenta = {};
+  return Object.fromEntries(ordenados(ej.series).map(([sid, x]) => {
+    const i = cuenta[x.tipo] = (cuenta[x.tipo] ?? -1) + 1;
+    return [sid, anteriorDe(cat, x.tipo, i)];
+  }));
+}
+
+/** Tras editar peso o reps: si es el tope de una plantilla HD, recalcula aproximaciones y back-off pendientes. */
+export async function guardarEdicion(uid, perfil, eid, sid, campo) {
+  const s = activa.sesion, ej = s.ejercicios[eid];
+  ej.series[sid] = conKg(ej.series[sid]);
+  if (campo === 'valor' && ej.series[sid].tipo === 'fallo' && ej.plantilla === 'hd') {
+    s.ejercicios[eid] = recalcularDesdeTope(ej, perfil);
+    await cambiar(uid, { [`ejercicios.${eid}.series`]: s.ejercicios[eid].series });
+  } else await cambiar(uid, { [`ejercicios.${eid}.series.${sid}`]: ej.series[sid] });
+}
+
+/** Marca o desmarca una serie; al marcarla empieza su descanso. → { falta: 'valor' | 'reps' } si no tiene los datos, o { serie, guardado }. */
+export function marcarSerie(uid, perfil, eid, sid) {
+  const ej = activa.sesion.ejercicios[eid], cat = activa.catalogo?.[ej.ejercicioId] || {};
+  let x = ej.series[sid];
+  if (!x.hecha) {
+    const lista = completarSerie(x, anteriores(ej)[sid], { corporal: cat.equipo === 'otro' });
+    if (!lista) return { falta: x.valor === null || x.valor === undefined ? 'valor' : 'reps' };
+    x = ej.series[sid] = lista;
+  }
+  x.hecha = !x.hecha;
+  x.ts = Date.now();
+  if (x.tipo === 'fallo' && x.hecha && (x.rir === null || x.rir === undefined)) x.rir = 0;
+  const guardado = (async () => {
+    await cambiar(uid, { [`ejercicios.${eid}.series.${sid}`]: x }, { inmediato: true });
+    if (x.hecha) await fijarDescanso(uid, descansoTras(activa.sesion, eid, sid, perfil));
+  })();
+  return { serie: x, guardado };
 }
 
 export function agregarEjercicio(perfil, ejercicioId) {

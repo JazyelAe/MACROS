@@ -66,3 +66,14 @@ test('tocarlo abre esa publicación; si la app ya estaba abierta, la lleva ahí;
   assert.deepEqual(recibido.map((x) => [x.tipo, x.ir]), [['ir', ir]]);
   assert.ok(recibido[0].ts > 0 && recibido[0].ts === abierta.guardado['macros-destino/destino'].ts);   // la app sabe que es el mismo toque
 });
+test('el aviso que se deja al salir a media rutina: tocarlo regresa a la serie, y cada botón abre su modo', async () => {
+  const toque = (action = '') => ({ action, notification: { close() {}, data: { burbuja: 'entreno' } } });
+  const cerrada = sw();
+  await cerrada.lanzar('notificationclick', toque());
+  assert.deepEqual([cerrada.abiertas, cerrada.guardado['macros-destino/destino'].burbuja], [['./'], 'entreno']);
+  for (const [boton, modo] of [['', 'entreno'], ['entreno', 'entreno'], ['chat', 'chat']]) {
+    const recibido = [], abierta = sw([ventana(recibido)]);
+    await abierta.lanzar('notificationclick', toque(boton));
+    assert.deepEqual([abierta.abiertas, recibido.map((x) => [x.tipo, x.burbuja])], [[], [['burbuja', modo]]]);
+  }
+});

@@ -6,9 +6,9 @@ import {
 import { db } from './servicios.js';
 import { leerConsulta } from './lectura.js';
 import { catalogo, entrenosEntre, rutinas } from './datos-entreno.js';
-import { recordsPublicos, idPar, socialLimpio, publicacionLimpia, avisoLimpio, agruparAvisos } from './social.js';
+import { recordsPublicos, idPar, socialLimpio, publicacionLimpia, avisoLimpio, agruparAvisos, usuarioFijoHasta, usuarioLibre } from './social.js';
 import { avisarAmigos } from './avisos.js';
-import { fechaLocal, sumarDias } from './fechas.js';
+import { fechaLocal, sumarDias, fechaCompleta } from './fechas.js';
 import { diasDeRutinas, planAlDia, cargaDe, sumarCarga, mejoresHasta } from './racha.js';
 import { resumen } from './entreno.js';
 
@@ -73,23 +73,26 @@ async function guardarExtra(uid, cambios) {
 }
 const relativaDe = (priv, perfil) => (priv?.relativa && priv.sexo && perfil?.ultimoPeso?.kg ? { sexo: priv.sexo, pesoKg: perfil.ultimoPeso.kg } : null);
 
-/** Crea o cambia el perfil. `foto`: undefined = igual, null = quitarla. */
+async function duenoDe(username) {
+  const u = datos(await getDoc(doc(db, 'usernames', username)));
+  return u && { uid: u.uid, dejado: u.dejado?.toMillis?.() || 0 };
+}
+/** Para decirlo mientras se escribe. */
+export const consultarUsuario = async (uid, username) => usuarioLibre(await duenoDe(username), uid);
+
+/** Crea o cambia el perfil. `foto`: undefined = igual, null = quitarla. El nombre de usuario se cambia una vez cada 15 días. */
 export async function guardarSocial(uid, perfil, { username, nombre, bio, foto }) {
   exigirRed();
   const actual = await leerSocial(uid, { fresco: true });
   const cambiaNombre = actual?.username !== username;
   const ocupado = () => new Error(`@${username} ya está en uso. Prueba con otro.`);
-  let reservado = !cambiaNombre;
-  if (cambiaNombre) {
-    const u = datos(await getDoc(doc(db, 'usernames', username)));
-    if (u && u.uid !== uid) throw ocupado();
-    reservado = Boolean(u);
-  }
+  if (actual && cambiaNombre && usuarioFijoHasta(actual)) throw new Error(`Tu nombre de usuario se puede cambiar otra vez el ${fechaCompleta(usuarioFijoHasta(actual))}.`);
+  if (cambiaNombre && !await consultarUsuario(uid, username)) throw ocupado();
   const b = writeBatch(db);
-  if (!reservado) b.set(doc(db, 'usernames', username), { uid });
-  if (actual && cambiaNombre) b.delete(doc(db, 'usernames', actual.username));
+  if (cambiaNombre) b.set(doc(db, 'usernames', username), { uid });
+  if (actual && cambiaNombre) b.set(doc(db, 'usernames', actual.username), { uid, dejado: serverTimestamp() });   // apartado: nadie más lo toma por 15 días
   if (actual) {
-    b.update(social(uid), { username, nombre, bio, ...(foto === undefined ? {} : { foto: foto ?? deleteField() }), modificado: serverTimestamp() });
+    b.update(social(uid), { username, nombre, ...(cambiaNombre ? { usernameDesde: serverTimestamp(), usernameAntes: actual.username } : {}), bio, ...(foto === undefined ? {} : { foto: foto ?? deleteField() }), modificado: serverTimestamp() });
     const p = await leerPrivado(uid);
     if (cambiaNombre && p?.codigo) b.set(doc(db, 'codigos', p.codigo), { uid, username });
   } else {
@@ -101,9 +104,10 @@ export async function guardarSocial(uid, perfil, { username, nombre, bio, foto }
   }
   try { await b.commit(); } catch (e) {
     // Alguien pudo reservar el nombre entre la consulta y el guardado.
-    if (e.code === 'permission-denied' && !reservado && (await getDoc(doc(db, 'usernames', username))).data()?.uid) throw ocupado();
+    if (e.code === 'permission-denied' && cambiaNombre && !await consultarUsuario(uid, username)) throw ocupado();
     throw e;
   }
+  if (actual && cambiaNombre) amigos(uid, { rapida: false }).then((l) => dejarAviso(uid, username, l, `nombre_${uid}`, { tipo: 'nombre', texto: actual.username }, { alTelefono: false })).catch((e) => console.warn('Aviso:', e));
   return leerSocial(uid, { fresco: true });
 }
 
@@ -288,11 +292,11 @@ export async function borrarComentario(p, id) {
 // Cada quien tiene su buzón, social/{uid}/avisos: lo llenan sus amigos y él marca lo que ya vio.
 const BUZON = 30, DIAS_BUZON = 60;
 /** Deja el aviso a varios amigos y, si lo pidieron, les llega al teléfono. Lo que hizo la persona ya quedó guardado: si esto falla, no se le molesta. */
-async function dejarAviso(uid, username, para, id, a) {
+async function dejarAviso(uid, username, para, id, a, { alTelefono = true } = {}) {
   const r = await Promise.allSettled(para.map((u) => setDoc(doc(avisos(u), id), { uid, username, ts: Date.now(), ...a })));   // a quien no es tu amigo no se le puede avisar
   const llego = para.filter((_, i) => r[i].status === 'fulfilled');
   r.forEach((x) => { if (x.status === 'rejected' && x.reason?.code !== 'permission-denied') console.warn('Aviso:', x.reason); });
-  if (llego.length) avisarAmigos(llego, id);
+  if (llego.length && alTelefono) avisarAmigos(llego, id);
 }
 const quitarAviso = (para, id) => Promise.allSettled(para.map((u) => deleteDoc(doc(avisos(u), id))));
 
@@ -305,7 +309,7 @@ export async function marcarVistos(uid, ids) {
 }
 /** Lo que se abrió directo (desde el teléfono o el perfil) también cuenta como visto. */
 export async function marcarVistosDe(uid, de, pub) {
-  const l = (await leerAvisos(uid)).filter((a) => !a.visto && (pub ? a.pub === pub && (a.de || uid) === de : a.tipo === 'amistad' && a.uid === de));
+  const l = (await leerAvisos(uid)).filter((a) => !a.visto && (pub ? a.pub === pub && (a.de || uid) === de : ['amistad', 'nombre'].includes(a.tipo) && a.uid === de));
   await marcarVistos(uid, l.map((a) => a.id));
   return l.length;
 }
@@ -343,8 +347,12 @@ export async function borrarSocial(uid) {
   const [av, rec, env, am, priv] = await Promise.all([getDocs(avisos(uid)), solicitudesRecibidas(uid), solicitudesEnviadas(uid), amigos(uid, { rapida: false }), leerPrivado(uid)]);
   await borrarRefs([
     ...av.docs.map((d) => d.ref), ...[...rec, ...env].map((x) => doc(db, 'solicitudes', x.id)), ...am.map((o) => doc(db, 'amistades', idPar(uid, o))),
-    ...(priv?.codigo ? [doc(db, 'codigos', priv.codigo)] : []), ...(priv ? [privado(uid)] : []),
-    ...(s ? [doc(db, 'usernames', s.username), social(uid)] : [])
+    ...(priv?.codigo ? [doc(db, 'codigos', priv.codigo)] : []), ...(priv ? [privado(uid)] : [])
   ]);
+  if (s) {   // el nombre (y el anterior, si sigue apartado) se suelta en el mismo paso que el perfil: es lo que piden las reglas
+    const suyos = [];
+    for (const u of new Set([s.username, s.usernameAntes].filter(Boolean))) if ((await duenoDe(u))?.uid === uid) suyos.push(doc(db, 'usernames', u));
+    await borrarRefs([...suyos, social(uid)]);
+  }
   memoria.clear();
 }

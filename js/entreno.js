@@ -103,12 +103,22 @@ export function crearSesion({ rutina = null, items, catalogo, perfil, inicio, fe
 
 export const ordenados = (mapa) => Object.entries(mapa || {}).sort((a, b) => a[1].orden - b[1].orden);
 
-/** Primera serie sin marcar, en orden. */
-export function serieActual(sesion) {
-  for (const [eid, ej] of ordenados(sesion.ejercicios)) {
-    for (const [sid, s] of ordenados(ej.series)) if (!s.hecha) return { eid, sid };
-  }
-  return null;
+/**
+ * La serie que toca ahora: sigue con el ejercicio que se está haciendo (el de la última serie marcada) aunque se haya brincado otro antes; en una
+ * superserie va alternando, y al acabar pasa al siguiente que tenga pendientes. → { eid, sid } o null si ya no queda ninguna.
+ */
+export function serieQueToca(sesion) {
+  const lista = ordenados(sesion.ejercicios), de = (e) => Object.values(e.series), falta = ([, e]) => de(e).some((s) => !s.hecha);
+  const pendientes = lista.filter(falta);
+  if (!pendientes.length) return null;
+  let ultimo = -1, ts = 0;
+  lista.forEach(([, e], i) => { for (const s of de(e)) if (s.hecha && (s.ts || 0) > ts) { ts = s.ts; ultimo = i; } });
+  const en = (x) => ({ eid: x[0], sid: ordenados(x[1].series).find(([, s]) => !s.hecha)[0] });
+  const actual = lista[ultimo] || pendientes[0], hechas = ([, e]) => de(e).filter((s) => s.hecha).length;
+  const grupo = actual[1].superserie ? pendientes.filter(([, e]) => e.superserie === actual[1].superserie) : [];
+  if (grupo.length) return en(grupo.reduce((a, b) => (hechas(b) < hechas(a) ? b : a)));
+  if (falta(actual)) return en(actual);
+  return en(lista.slice(ultimo + 1).find(falta) || pendientes[0]);
 }
 
 /** Segundos de descanso tras una serie. En superserie no hay descanso hasta el último ejercicio del grupo. */

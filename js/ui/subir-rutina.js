@@ -41,10 +41,9 @@ export function subirRutina(ctx, alGuardar) {
 async function leer(ctx, archivos, conIA, alGuardar) {
   const corte = new AbortController(), otra = () => subirRutina(ctx, alGuardar);
   const { d, cerrar } = abrirModal(`<h2>Leyendo tu rutina</h2>
-    <div class="leyendo" role="status"><press-carga avance="0.08"></press-carga><b id="que">Buscando ejercicios, series y descansos</b><span class="suave chico" id="paso">${esc(archivos.length > 1 ? `${archivos.length} archivos` : archivos[0].name || 'Foto')}</span></div>
+    <div class="leyendo" role="status"><press-carga una="0.8"></press-carga><b id="que">Buscando ejercicios, series y descansos</b><span class="suave chico" id="paso">${esc(archivos.length > 1 ? `${archivos.length} archivos` : archivos[0].name || 'Foto')}</span></div>
     <button class="boton bloque" data-cerrar>Cancelar</button>`, (x) => x.addEventListener('close', () => corte.abort()), 'hoja');
-  const avance = (desde, hasta) => (a, paso) => {
-    d.querySelector('press-carga')?.setAttribute('avance', String(desde + (hasta - desde) * a));
+  const alPaso = (_, paso) => {
     const p = d.querySelector('#paso');
     if (p && paso && paso !== p.textContent) p.textContent = paso;
   };
@@ -52,11 +51,10 @@ async function leer(ctx, archivos, conIA, alGuardar) {
   let r = null, aviso = '', extra;
   try {
     const [cat, { grupos }, previas] = await Promise.all([catalogo(ctx.usuario.uid, ctx.perfil), biblioteca(), misRutinas(ctx.usuario.uid, { rapida: true })]);
-    const { lineas, imagenes } = await abrirConColumnas(archivos, avance(0.08, imagenesDe(archivos) ? 0.2 : 0.9), corte.signal);
+    const { lineas, imagenes } = await abrirConColumnas(archivos, alPaso, corte.signal);
     vivo();
     if (!imagenes.length) r = leerRutina(lineas, cat);
     if (conIA && navigator.onLine && (imagenes.length || !r.claro)) {   // un archivo que ya se entendió no sale del teléfono
-      d.querySelector('press-carga')?.removeAttribute('avance');
       d.querySelector('#paso').textContent = 'La IA está ordenando la rutina. Tarda unos segundos.';
       try {
         const x = desdeIA(await leerRutinaConIA({ texto: textoParaIA(lineas), imagenes: imagenes.map((i) => aJPEG(i, 1.8e6 / imagenes.length)) }, corte.signal), cat, imagenes.length ? null : lineas);
@@ -65,7 +63,7 @@ async function leer(ctx, archivos, conIA, alGuardar) {
       vivo();
     }
     if (!r) {   // fotos sin IA
-      const [a, b] = await leerFotos(imagenes, avance(0.2, 0.95), corte.signal);
+      const [a, b] = await leerFotos(imagenes, alPaso, corte.signal);
       r = { ...compararLecturas(leerRutina([...lineas, ...a], cat), leerRutina([...lineas, ...b], cat)), foto: true };
     }
     vivo();
@@ -86,7 +84,6 @@ async function leer(ctx, archivos, conIA, alGuardar) {
   if (aviso) toast(aviso, 'info', 5000);
   revisar(ctx, r, extra, alGuardar);
 }
-const imagenesDe = (archivos) => archivos.some((a) => a.type.startsWith('image/'));
 
 function nada(otra) {
   abrirModal(`<h2>No encontré ejercicios</h2><p>El archivo se abrió, pero no reconocí una rutina. En una foto ayuda que esté derecha, con buena luz y que la hoja llene la pantalla.</p>

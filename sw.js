@@ -23,16 +23,17 @@ const APP_SHELL = [
   'js/pwa.js', 'js/fechas.js', 'js/unidades.js', 'js/vendor/firebase.js',
   'js/ids.js', 'js/borrador.js', 'js/sonido.js', 'js/fuerza.js', 'js/entreno.js', 'js/datos-entreno.js', 'js/sesion-estado.js',
   'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/ui/perfil.js', 'js/ui/apariencia.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
-  'js/ui/modal.js', 'js/ui/carga.js', 'js/ui/press.js', 'js/ui/carga-trazo.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
+  'js/ui/modal.js', 'js/ui/carga.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
   'js/datos-dias.js', 'js/lectura.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
   'js/social.js', 'js/datos-social.js', 'js/foto.js', 'js/ui/calendario.js', 'js/ui/publicacion.js', 'js/ui/social.js', 'js/ui/comparar.js',
   'js/nombres-ejercicio.js', 'js/plan.js', 'js/rutina.js', 'js/ui/detalle-rutina.js', 'js/ui/subir-rutina.js',
   'js/musculos.js', 'js/racha.js', 'js/ui/cuerpo.js', 'js/ui/musculos.js', 'js/ui/racha.js', 'js/recorte.js', 'js/ui/recorte.js',
-  'js/interprete.js', 'js/semana.js', 'js/datos-asistente.js', 'js/avisos.js', 'js/destino.js', 'js/ui/novedades.js', 'js/widget.js', 'js/datos-widget.js', 'js/ui/widgets.js', 'widgets/macros-scriptable.js', 'js/ui/pesa.js', 'js/ui/chat.js', 'js/ui/mi-semana.js', 'js/vendor/avisos.js',
+  'js/interprete.js', 'js/semana.js', 'js/datos-asistente.js', 'js/avisos.js', 'js/destino.js', 'js/ui/novedades.js', 'js/widget.js', 'js/datos-widget.js', 'js/ui/widgets.js', 'widgets/macros-scriptable.js', 'js/ui/pesa.js', 'js/ui/chat.js', 'js/ui/burbuja.js', 'js/ui/entreno-rapido.js', 'js/ui/mi-semana.js', 'js/vendor/avisos.js',
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
   'js/ui/progreso.js', 'js/ui/metas-ui.js', 'js/ui/reportes.js', 'js/ui/respaldo.js',
   'datos/ejercicios.json', 'datos/alimentos.json', 'datos/habilidades.json',
+  'img/carga/sube.bin', 'img/carga/cuesta.bin',
   'iconos/icon-192.png', 'iconos/icon-512.png', 'iconos/apple-touch-icon.png'
 ];
 
@@ -84,15 +85,15 @@ const ventanas = async () => (await self.clients.matchAll({ type: 'window' })).f
 // Tocar un aviso de amigos abre esa interacción; el semanal, Mi semana. El destino también se deja guardado: el iPhone a veces abre la app en su
 // pantalla de inicio, o la despierta sin entregarle el mensaje, y ella lo recoge de ahí (js/destino.js).
 self.addEventListener('notificationclick', (evento) => {
-  const ir = evento.notification.data?.ir;
+  const { ir, burbuja } = evento.notification.data || {}, destino = ir ? { ir } : burbuja ? { burbuja: evento.action || burbuja } : null;   // burbuja: el aviso que se deja al salir a media rutina
   evento.notification.close();
   evento.waitUntil((async () => {
     const ts = Date.now();   // para que la app sepa que el mensaje y lo guardado son el mismo toque
-    if (ir) try { await (await caches.open(CACHE_DESTINO)).put('destino', new Response(JSON.stringify({ ir, ts }))); } catch { /* sin espacio: queda el mensaje o la dirección */ }
+    if (destino) try { await (await caches.open(CACHE_DESTINO)).put('destino', new Response(JSON.stringify({ ...destino, ts }))); } catch { /* sin espacio: queda el mensaje o la dirección */ }
     const [abierta] = await ventanas();
-    if (!abierta) { await self.clients.openWindow(ir ? `./${ir}` : './?ver=semana'); return; }
+    if (!abierta) { await self.clients.openWindow(ir ? `./${ir}` : burbuja ? './' : './?ver=semana'); return; }
     await abierta.focus().catch(() => {});
-    abierta.postMessage(ir ? { tipo: 'ir', ir, ts } : { tipo: 'ver-semana' });
+    abierta.postMessage(destino ? { tipo: ir ? 'ir' : 'burbuja', ...destino, ts } : { tipo: 'ver-semana' });
   })());
 });
 

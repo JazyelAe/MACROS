@@ -68,6 +68,7 @@ export const ICONOS = {
   ajustes: trazo('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
   basura: trazo('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
   mas: trazo('<path d="M12 5v14M5 12h14"/>'),
+  listo: trazo('<path d="M5 13l4 4L19 7"/>'),
   abrir: trazo('<path d="M6 9l6 6 6-6"/>'),
   luna: trazo('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   subir: trazo('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'),

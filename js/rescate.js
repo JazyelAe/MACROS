@@ -4,8 +4,8 @@
 (function () {
   var CLAVE = 'macros-recargas';
   function ofrecer(texto) {
-    var caja = document.querySelector('#app > .cargando');
-    if (!caja || caja.querySelector('button')) return;
+    var caja = document.getElementById('carga-app');
+    if (!caja || caja.classList.contains('fuera') || caja.querySelector('button')) return;
     var p = caja.querySelector('p'), b = document.createElement('button');
     if (p) p.textContent = texto;
     b.type = 'button'; b.className = 'boton'; b.textContent = 'Reintentar'; b.style.marginTop = '16px';

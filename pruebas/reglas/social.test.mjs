@@ -44,10 +44,52 @@ test('nombre de usuario: único, propio, sin listar; el perfil debe usar uno res
   await no(getDocs(collection(a, 'usernames')));
   await no(updateDoc(doc(a, 'social/ana'), { username: 'beto.x', modificado: serverTimestamp() }));
   await no(updateDoc(doc(a, 'social/ana'), { username: 'libre', modificado: serverTimestamp() }));
-  const b = writeBatch(a);
-  b.set(doc(a, 'usernames/nueva'), { uid: 'ana' }); b.delete(doc(a, 'usernames/ana.x'));
-  b.update(doc(a, 'social/ana'), { username: 'nueva', modificado: serverTimestamp() });
-  await si(b.commit());
+});
+/** Cambio de nombre como lo hace la app. `x` cambia piezas para probar trampas. */
+function cambio(uid, viejo, nuevo, { dejar = { uid, dejado: serverTimestamp() }, extra = { usernameDesde: serverTimestamp(), usernameAntes: viejo } } = {}) {
+  const d = db(uid), b = writeBatch(d);
+  b.set(doc(d, 'usernames', nuevo), { uid });
+  if (dejar === 'borrar') b.delete(doc(d, 'usernames', viejo)); else if (dejar) b.set(doc(d, 'usernames', viejo), dejar);
+  b.update(doc(d, 'social', uid), { username: nuevo, ...extra, modificado: serverTimestamp() });
+  return b.commit();
+}
+const hace = (dias) => new Date(Date.now() - dias * 86400000);
+const sinReglas = (f) => entorno.withSecurityRulesDisabled((c) => f(c.firestore()));
+test('cambiar de nombre: una vez cada 15 días, y el anterior queda apartado', async () => {
+  await no(cambio('ana', 'ana.x', 'nueva', { dejar: null }));          // sin apartar el anterior
+  await no(cambio('ana', 'ana.x', 'nueva', { dejar: 'borrar' }));      // soltándolo de una vez
+  await no(cambio('ana', 'ana.x', 'nueva', { dejar: { uid: 'ana', dejado: hace(30) } }));   // con fecha inventada
+  await no(cambio('ana', 'ana.x', 'nueva', { extra: {} }));            // sin anotar cuándo
+  await no(cambio('ana', 'ana.x', 'nueva', { extra: { usernameDesde: hace(30), usernameAntes: 'ana.x' } }));
+  await no(cambio('ana', 'ana.x', 'nueva', { extra: { usernameDesde: serverTimestamp(), usernameAntes: 'beto.x' } }));
+  await si(cambio('ana', 'ana.x', 'nueva'));
+  const a = db('ana'), s = doc(a, 'social/ana'), m = { modificado: serverTimestamp() };
+  await no(cambio('ana', 'nueva', 'otra'));                            // el mismo día, otra vez no
+  await no(updateDoc(s, { usernameDesde: hace(20), ...m }));           // ni adelantando el reloj
+  await no(updateDoc(s, { usernameDesde: serverTimestamp(), usernameAntes: 'nueva', ...m }));
+  await si(updateDoc(s, { bio: 'Lo demás sí', ...m }));
+  await no(deleteDoc(doc(a, 'usernames/ana.x')));                      // el apartado no se suelta antes
+  await no(cambio('beto', 'beto.x', 'ana.x'));                         // ni lo toma otra persona
+  await sinReglas(async (d) => { await setDoc(doc(d, 'usernames/ana.x'), { uid: 'ana', dejado: hace(15.01) }); await updateDoc(doc(d, 'social/ana'), { usernameDesde: hace(15.01) }); });
+  await si(cambio('beto', 'beto.x', 'ana.x'));                         // pasado el plazo, ya es de quien lo pida
+  await si(cambio('ana', 'nueva', 'otra'));                            // y Ana puede cambiar otra vez
+});
+test('volver al nombre anterior, y borrar la cuenta suelta los dos', async () => {
+  await si(cambio('ana', 'ana.x', 'nueva'));
+  await sinReglas((d) => updateDoc(doc(d, 'social/ana'), { usernameDesde: hace(16) }));
+  await si(cambio('ana', 'nueva', 'ana.x'));                           // el suyo lo puede retomar aunque siga apartado
+  const a = db('ana');
+  await no(deleteDoc(doc(a, 'usernames/ana.x')));                      // el que usa no se borra solo
+  const b = writeBatch(a); for (const r of ['usernames/ana.x', 'usernames/nueva', 'social/ana']) b.delete(doc(a, r)); await si(b.commit());
+  const c = writeBatch(a); c.set(doc(a, 'usernames/ana.z'), { uid: 'ana' }); c.set(doc(a, 'social/ana'), social('ana.z', { usernameDesde: serverTimestamp(), usernameAntes: 'beto.x' })); await no(c.commit());   // al crear no hay «anterior»
+});
+test('el aviso de cambio de nombre solo dice la verdad', async () => {
+  await amistad('ana', 'beto');
+  await si(cambio('ana', 'ana.x', 'nueva'));
+  const r = (id) => doc(db('ana'), 'social/beto/avisos', id), av = (x = {}) => ({ tipo: 'nombre', uid: 'ana', username: 'nueva', texto: 'ana.x', ts: 1, ...x });
+  await si(setDoc(r('nombre_ana'), av()));
+  for (const malo of [{ texto: 'caro.x' }, { username: 'ana.x' }, { pub: 'p1' }]) await no(setDoc(r('n2'), av(malo)));
+  await no(setDoc(doc(db('beto'), 'social/ana/avisos/n3'), { tipo: 'nombre', uid: 'beto', username: 'beto.x', texto: 'otro', ts: 1 }));   // nunca lo ha cambiado
 });
 test('perfil social: campos, tamaños y solo JPEG incrustado', async () => {
   const a = doc(db('ana'), 'social/ana'), m = { modificado: serverTimestamp() };

@@ -72,6 +72,15 @@ async function activarMovimiento(d, id) {
   caja.addEventListener('pointercancel', soltar);
 }
 
+/** El ejercicio moviéndose, sin controles: para la burbuja. */
+export const htmlFigura = (ej) => (ej?.img ? `<span class="fig mov" data-id="${esc(ej.id)}" aria-hidden="true"><img class="mov-fijo" src="img/mini/${esc(ej.id)}.webp" alt=""><span class="mov-tira"></span></span>` : '');
+export async function moverFigura(el, id) {
+  const tira = el.querySelector('.mov-tira');
+  if (!await ponerTira(tira, `img/ejercicios/${id}.webp`, id) || !el.isConnected) return;   // sin conexión y sin guardar: queda la miniatura
+  el.classList.add('listo');
+  if (!quieto()) tira.classList.add('corre');
+}
+
 /** Ficha del ejercicio: movimiento, músculos, récords y última sesión. */
 export async function verEjercicio(ej) {
   if (!ej) return;

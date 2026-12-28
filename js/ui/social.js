@@ -1,5 +1,5 @@
 // Tu perfil, el de tus amigos, el feed, el QR y las solicitudes.
-import { esc, conCarga, toast, mensajeError, ICONOS } from '../util.js';
+import { esc, conCarga, toast, mensajeError, plural, ICONOS } from '../util.js';
 import { confirmar } from './modal.js';
 import { htmlCarga } from './carga.js';
 import { abrirEscaner, dibujarQR } from './escaner.js';
@@ -9,11 +9,11 @@ import { miniatura } from './ilustracion.js';
 import { abrirModal } from './modal.js';
 import { conAro, tarjetaRacha, tarjetaMes, vitrina } from './racha.js';
 import { biblioteca, rutinas } from '../datos-entreno.js';
-import { fechaLocal, fechaCorta } from '../fechas.js';
+import { fechaLocal, fechaCorta, fechaCompleta } from '../fechas.js';
 import { recortar, verFoto } from './recorte.js';
-import { normalizarUsuario, errorUsuario, sugerirUsuario, textoQR, codigoDeQR, vitrinaDe } from '../social.js';
+import { normalizarUsuario, errorUsuario, sugerirUsuario, usuarioFijoHasta, DIAS_USUARIO, textoQR, codigoDeQR, vitrinaDe } from '../social.js';
 import {
-  leerSocial, leerPrivado, guardarSocial, sincronizarSocial, amigos, personas, publicaciones, solicitudesRecibidas, solicitudesEnviadas,
+  leerSocial, leerPrivado, guardarSocial, consultarUsuario, sincronizarSocial, amigos, personas, publicaciones, solicitudesRecibidas, solicitudesEnviadas,
   solicitar, aceptar, guardarVitrina, marcarVistosDe, quitarSolicitud, quitarAmigo, cambiarCodigo
 } from '../datos-social.js';
 
@@ -134,12 +134,13 @@ async function htmlRecords(records) {
 /* ---------- Crear y editar ---------- */
 function formulario(main, ctx, s, alGuardar) {
   let foto;   // undefined = sin cambio
-  const base = s || { nombre: ctx.perfil.nombre, username: sugerirUsuario(ctx.perfil.nombre), bio: '' };
+  const base = s || { nombre: ctx.perfil.nombre, username: sugerirUsuario(ctx.perfil.nombre), bio: '' }, fijo = usuarioFijoHasta(s);
   main.insertAdjacentHTML('beforeend', `<form class="tarjeta vidrio" id="form-social" novalidate>
     ${s ? '' : '<h2>Crea tu perfil</h2><p class="suave chico">Solo lo ven los amigos que aceptes: tu foto, tu calendario con cuánto entrenaste cada día, tu racha, tus récords y lo que publiques. Tu peso, tus comidas, tu sueño y tus estudios siguen siendo solo tuyos.</p>'}
     <div class="foto-editar"><span id="vista-foto">${avatar(base, 96)}</span><input type="file" accept="image/*" id="archivo-foto" hidden>
       <button type="button" class="boton chico" id="elegir-foto">${base.foto ? 'Cambiar foto' : 'Subir foto'}</button><button type="button" class="enlace chico" id="quitar-foto" ${base.foto ? '' : 'hidden'}>Quitar</button></div>
-    <div class="campo"><label for="s-usuario">Nombre de usuario</label><input id="s-usuario" maxlength="21" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${esc(base.username)}"></div>
+    <div class="campo"><label for="s-usuario">Nombre de usuario</label><div class="con-estado"><input id="s-usuario" maxlength="21" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" aria-describedby="nota-usuario" value="${esc(base.username)}" ${fijo ? 'disabled' : ''}><span id="estado-usuario" role="status">${fijo ? `${ICONOS.candado}${plural(Math.ceil((fijo - Date.now()) / 86400000), 'día', 'días')}` : ''}</span></div>
+      <small id="nota-usuario" class="suave">${fijo ? `Podrás cambiarlo otra vez el ${esc(fechaCompleta(fijo))}. Mientras tanto nadie más puede tomar @${esc(s.usernameAntes)}.` : s ? `Lo puedes cambiar una vez cada ${DIAS_USUARIO} días.` : 'Así te encuentran tus amigos.'}</small></div>
     <div class="campo"><label for="s-nombre">Nombre</label><input id="s-nombre" maxlength="40" autocomplete="off" value="${esc(base.nombre)}"></div>
     <div class="campo"><label for="s-bio">Sobre ti (opcional)</label><textarea id="s-bio" rows="3" maxlength="160">${esc(base.bio || '')}</textarea></div>
     <button class="boton primario bloque" type="submit">${s ? 'Guardar cambios' : 'Crear perfil'}</button></form>`);
@@ -152,8 +153,24 @@ function formulario(main, ctx, s, alGuardar) {
     archivo.value = '';
     if (f) { await conCarga($('#elegir-foto'), async () => { foto = await recortar(f) ?? foto; }); pintarFoto(); }
   });
-  form.addEventListener('submit', (ev) => {
+  // Dice si está libre mientras se escribe
+  let espera = 0, vuelta = 0;
+  const decir = (texto, clase = '') => { const e = $('#estado-usuario'); e.className = clase; e.innerHTML = texto; };
+  const revisar = async () => {
+    const u = normalizarUsuario($('#s-usuario').value), esta = ++vuelta;
+    if (u === s?.username || !navigator.onLine) { decir(''); return; }
+    if (errorUsuario(u)) { decir(u.length < 3 ? '' : 'No sirve', 'mal'); return; }
+    const libre = await consultarUsuario(ctx.usuario.uid, u).catch(() => null);
+    if (esta !== vuelta || !form.isConnected) return;
+    if (libre === null) decir(''); else if (libre) decir(`${ICONOS.listo}Disponible`, 'bien'); else decir('Ya está en uso', 'mal');
+  };
+  $('#s-usuario').addEventListener('input', () => { clearTimeout(espera); vuelta++; decir(''); espera = setTimeout(revisar, 400); });
+  if (!s) revisar();
+  form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    const nuevo = normalizarUsuario($('#s-usuario').value);
+    if (s && nuevo !== s.username && !errorUsuario(nuevo) && $('#s-nombre').value.trim() && !await confirmar({ titulo: `¿Cambiar a @${nuevo}?`,
+      texto: `Tus amigos te verán con este nombre. No podrás cambiarlo otra vez hasta el ${fechaCompleta(Date.now() + DIAS_USUARIO * 86400000)}.`, si: 'Sí, cambiarlo' })) return;
     conCarga(form.querySelector('[type=submit]'), async () => {
       const username = normalizarUsuario($('#s-usuario').value), nombre = $('#s-nombre').value.trim(), mal = errorUsuario(username);
       if (mal) throw new Error(mal);

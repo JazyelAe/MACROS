@@ -21,11 +21,10 @@ export function elegirEstudio(ctx, alGuardar) {
 async function leer(ctx, archivo, alGuardar) {
   const corte = new AbortController();
   const { d, cerrar } = abrirModal(`<h2>Leyendo tu estudio</h2>
-    <div class="leyendo" role="status"><press-carga avance="0.08"></press-carga><b>Buscando peso, grasa y músculo</b><span class="suave chico" id="paso">${esc(archivo.name || 'Foto')}</span></div>
+    <div class="leyendo" role="status"><press-carga una="0.8"></press-carga><b>Buscando peso, grasa y músculo</b><span class="suave chico" id="paso">${esc(archivo.name || 'Foto')}</span></div>
     <button class="boton bloque" data-cerrar>Cancelar</button>`, (x) => x.addEventListener('close', () => corte.abort()), 'hoja');
   try {
-    const { texto, repaso } = await leerArchivo(archivo, (a, paso) => {
-      d.querySelector('press-carga')?.setAttribute('avance', String(0.08 + 0.86 * a));
+    const { texto, repaso } = await leerArchivo(archivo, (_, paso) => {
       const p = d.querySelector('#paso');
       if (p && paso !== p.textContent) p.textContent = paso;
     }, corte.signal, (t) => { const { valores: v } = leerEstudio(t, fechaLocal()); return Boolean(v.kg?.seguro || v.grasaPct?.seguro || v.musculoKg?.seguro); });

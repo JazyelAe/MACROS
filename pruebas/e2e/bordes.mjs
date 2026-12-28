@@ -91,8 +91,8 @@ try {
   await p.screenshot({ path: `${carpeta}/132-ordenar.png` });
   await p.locator('#rutina-tres [data-mover="-1"]').click();
   ok('La primera ya no se puede subir y el foco pasa a la otra flecha', await p.locator('#rutina-tres [data-mover="-1"]').isDisabled() && await p.locator('#rutina-tres [data-mover="1"]').evaluate((x) => x === document.activeElement));
-  const t3 = await hasta(async () => { const r = await doc(`users/${uid}/rutinas/tres`); return r.orden === 0 && r; });
-  ok('El orden queda guardado sin tocar lo demás', t3?.nombre === 'Tres' && t3.ejercicios[0].nota === 'se conserva' && (await doc(`users/${uid}/rutinas/angosta`)).orden === 1, JSON.stringify(t3));
+  const t3 = await hasta(async () => { const r = await doc(`users/${uid}/rutinas/tres`); return r.orden === 0 && (await doc(`users/${uid}/rutinas/angosta`)).orden === 1 && r; });
+  ok('El orden queda guardado sin tocar lo demás', t3?.nombre === 'Tres' && t3.ejercicios[0].nota === 'se conserva', JSON.stringify(t3));
   await p.reload(); await panel('tres').waitFor(); await p.waitForTimeout(600);
   ok('Y se ve igual al volver', (await orden()).join() === 'Tres,Angosta,Uno,Dos', (await orden()).join());
 

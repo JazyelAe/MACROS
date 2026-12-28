@@ -15,5 +15,5 @@ test('confirmar() siempre se espera: sin await, la promesa valdría "sí"', () =
     if (!/\bconfirmar\(\{/.test(l) || /export function/.test(l)) continue;
     usos++; assert.match(l, /await confirmar\(/, f + ': ' + l.trim());
   }
-  assert.equal(usos, 20);
+  assert.equal(usos, 21);
 });

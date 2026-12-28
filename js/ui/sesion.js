@@ -1,11 +1,11 @@
 // Pantalla del entrenamiento activo: una tabla por ejercicio (serie · anterior · peso · reps · ✓), siempre editable.
 import { esc, toast } from '../util.js';
 import {
-  activa, cambiar, enviar, fijarDescanso, terminar, descartar, asegurarCatalogo, agregarEjercicio, reemplazarEjercicio, moverEjercicio
+  activa, cambiar, enviar, fijarDescanso, terminar, descartar, asegurarCatalogo, agregarEjercicio, reemplazarEjercicio, moverEjercicio, anteriores, guardarEdicion, marcarSerie
 } from '../sesion-estado.js';
 import {
-  ordenados, serieActual, descansoTras, recalcularDesdeTope, conKg, resumen, marcasDeSeries, completarSerie,
-  NOMBRE_TIPO, LETRA_TIPO, AYUDA_TIPO, TIPOS, anteriorDe, ajustes
+  ordenados, serieQueToca, recalcularDesdeTope, conKg, resumen, marcasDeSeries,
+  NOMBRE_TIPO, LETRA_TIPO, AYUDA_TIPO, TIPOS, ajustes
 } from '../entreno.js';
 import { sugerencia } from '../fuerza.js';
 import { serieDelPlan, textoReps, textoPlan } from '../plan.js';
@@ -20,7 +20,7 @@ import { abrirCalculadora } from './calculadora.js';
 
 let relojSesion = null;
 
-const mmss = (s) => {
+export const mmss = (s) => {
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(Math.floor(s % 60)).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 };
@@ -59,16 +59,6 @@ function pintar(main, ctx) {
     </section>
     <button class="boton peligro bloque" id="descartar">Descartar entrenamiento</button>`;
   sincronizar(main);
-}
-
-/** Datos de la vez anterior para cada serie, por tipo y posición. */
-function anteriores(ej) {
-  const cat = activa.catalogo[ej.ejercicioId] || {};
-  const cuenta = {};
-  return Object.fromEntries(ordenados(ej.series).map(([sid, x]) => {
-    const i = cuenta[x.tipo] = (cuenta[x.tipo] ?? -1) + 1;
-    return [sid, anteriorDe(cat, x.tipo, i)];
-  }));
 }
 
 function tarjetaEjercicio(eid, ej, ctx) {
@@ -116,7 +106,7 @@ function filaSerie(eid, sid, x, marca, ant, unidad, meta = '') {
 function sincronizar(main) {
   const s = activa.sesion;
   if (!s) return;
-  const actual = serieActual(s);
+  const actual = serieQueToca(s);
   main.querySelectorAll('.serie').forEach((fila) => {
     const x = s.ejercicios[fila.dataset.eid]?.series[fila.dataset.sid];
     if (!x) return;
@@ -159,7 +149,7 @@ function conectar(main, ctx) {
     const { campo } = inp.dataset;
     const v = inp.value === '' ? null : Number(inp.value);
     s.ejercicios[eid].series[sid][campo] = v === null || !Number.isFinite(v) || v < 0 ? null : (campo === 'reps' ? Math.round(v) : v);
-    const guardado = aplicarEdicion(eid, sid, campo, ctx);
+    const guardado = guardarEdicion(uid, ctx.perfil, eid, sid, campo);
     sincronizar(main);
     await guardado;
   });
@@ -179,36 +169,25 @@ function conectar(main, ctx) {
     const sid = boton.closest('.serie')?.dataset.sid;
     const ej = s.ejercicios[eid];
     const cat = activa.catalogo[ej.ejercicioId] || {};
-    const rutaSerie = `ejercicios.${eid}.series.${sid}`;
 
     switch (boton.dataset.accion) {
       case 'check': {
         desbloquearAudio();
-        let x = ej.series[sid];
-        if (!x.hecha) {
-          const lista = completarSerie(x, anteriores(ej)[sid], { corporal: cat.equipo === 'otro' });
-          if (!lista) {
-            toast('Escribe peso y repeticiones antes de marcarla.', 'error');
-            boton.closest('.serie').querySelector(`[data-campo=${x.valor === null || x.valor === undefined ? 'valor' : 'reps'}]`).focus();
-            return;
-          }
-          x = ej.series[sid] = lista;
+        const r = marcarSerie(uid, ctx.perfil, eid, sid);
+        if (r.falta) {
+          toast('Escribe peso y repeticiones antes de marcarla.', 'error');
+          boton.closest('.serie').querySelector(`[data-campo=${r.falta}]`).focus();
+          return;
         }
-        x.hecha = !x.hecha;
-        x.ts = Date.now();
-        if (x.tipo === 'fallo' && x.hecha && (x.rir === null || x.rir === undefined)) x.rir = 0;
         sincronizar(main);
-        await cambiar(uid, { [rutaSerie]: x }, { inmediato: true });
-        if (x.hecha) {
-          await fijarDescanso(uid, descansoTras(s, eid, sid, ctx.perfil));
-          iniciarBarraDescanso();   // sin descanso (superserie) la oculta
-        }
+        await r.guardado;
+        if (r.serie.hecha) iniciarBarraDescanso();   // sin descanso (superserie) la oculta
         return;
       }
       case 'copiar': {
         const ant = anteriores(ej)[sid];
         Object.assign(ej.series[sid], { valor: ant.valor ?? 0, reps: ant.reps });
-        const guardado = aplicarEdicion(eid, sid, 'valor', ctx);
+        const guardado = guardarEdicion(uid, ctx.perfil, eid, sid, 'valor');
         sincronizar(main);
         await guardado;
         return;
@@ -343,19 +322,6 @@ function conectar(main, ctx) {
   });
 }
 
-/** Tras editar peso o reps: si es el tope de una plantilla HD, recalcula aproximaciones y back-off pendientes. */
-async function aplicarEdicion(eid, sid, campo, ctx) {
-  const s = activa.sesion;
-  const ej = s.ejercicios[eid];
-  ej.series[sid] = conKg(ej.series[sid]);
-  if (campo === 'valor' && ej.series[sid].tipo === 'fallo' && ej.plantilla === 'hd') {
-    s.ejercicios[eid] = recalcularDesdeTope(ej, ctx.perfil);
-    await cambiar(ctx.usuario.uid, { [`ejercicios.${eid}.series`]: s.ejercicios[eid].series });
-  } else {
-    await cambiar(ctx.usuario.uid, { [`ejercicios.${eid}.series.${sid}`]: ej.series[sid] });
-  }
-}
-
 /* ---------- Barra de descanso (fija, sobre las pestañas) ---------- */
 let animacion = null;
 let avisado = false;
@@ -390,7 +356,7 @@ export function iniciarBarraDescanso() {
   cancelAnimationFrame(animacion);
   if (!activa.finDescanso) { ocultarBarraDescanso(); return; }
   const b = barra();
-  b.hidden = false;
+  b.hidden = activa.burbuja;   // fuera de esta pantalla el descanso va en la burbuja; aquí se sigue contando para avisar con el sonido
   b.classList.remove('terminado');
   avisado = activa.finDescanso <= Date.now();   // si ya terminó mientras estaba bloqueado, no suena tarde
   const tick = () => {

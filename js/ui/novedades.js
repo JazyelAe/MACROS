@@ -7,6 +7,7 @@ import { leerSocial, leerAvisos, solicitudesRecibidas, marcarVistos, marcarVisto
 import { agruparAvisos, nombrar, queHizo, destinoAviso, hace } from '../social.js';
 import { estadoAvisos, activarAvisos, desactivarAvisos, probarAviso } from '../avisos.js';
 import { estadoGuardado, leerEstado } from '../datos-asistente.js';
+import { avisoAlSalir, ponerAvisoAlSalir } from './burbuja.js';
 
 const avisarNovedades = () => dispatchEvent(new CustomEvent('macros-novedades'));
 const reglas = (e) => console.warn('Avisos:', e.code || e);
@@ -25,7 +26,7 @@ export async function pantallaNovedades(main, ctx) {
   const caras = [...new Set(grupos.map((g) => g.quienes[0].uid))];
   const gente = Object.fromEntries(await Promise.all(caras.map(async (u) => [u, await leerSocial(u).catch(() => null)])));   // quien ya no es tu amigo sale con su inicial
   const fila = (g) => `<a class="renglon novedad ${g.visto ? '' : 'sin-ver'}" href="${esc(destinoAviso(g, uid))}">${avatar(gente[g.quienes[0].uid] || g.quienes[0], 44)}
-    <span class="renglon-texto"><span><b>${esc(nombrar(g.quienes))}</b> ${esc(queHizo(g))}</span>${g.texto ? `<q>${esc(g.texto)}</q>` : ''}<small>${esc(hace(g.ts))}</small></span>${g.visto ? '' : '<i class="punto" role="img" aria-label="Sin ver"></i>'}</a>`;
+    <span class="renglon-texto"><span><b>${esc(nombrar(g.quienes))}</b> ${esc(queHizo(g))}</span>${g.texto && g.tipo !== 'nombre' ? `<q>${esc(g.texto)}</q>` : ''}<small>${esc(hace(g.ts))}</small></span>${g.visto ? '' : '<i class="punto" role="img" aria-label="Sin ver"></i>'}</a>`;
   const bloque = (titulo, l) => (l.length ? `<section class="tarjeta vidrio renglones"><h2 class="cab-lista">${titulo}</h2>${l.map(fila).join('')}</section>` : '');
   main.innerHTML = `${htmlSolicitudes(rec)}${bloque('Nuevas', nuevas)}<div id="al-telefono"></div>${bloque(nuevas.length ? 'Anteriores' : 'Lo más reciente', antes)}
     ${rec.length || grupos.length ? '' : `<section class="tarjeta vidrio pila"><p class="suave" style="margin:0">Aquí verás quién te da 💪, te comenta o acepta tu solicitud. Al tocarlo llegas directo a esa publicación.</p>
@@ -76,15 +77,18 @@ export async function pantallaAvisos(main, ctx) {
     const e = estadoAvisos(uid), activo = (t) => estadoAvisos(uid, t) === 'activo';
     const problema = e === 'instalar' ? 'Para recibirlos, abre Macros desde el ícono de tu pantalla de inicio.' : e === 'sin-soporte' ? 'Este navegador no permite avisos.'
       : e === 'bloqueado' ? 'Están bloqueados en tu teléfono. Actívalos en Ajustes → Notificaciones → Macros y vuelve aquí.' : !vapid ? (navigator.onLine ? 'Todavía no están activados en el servidor.' : 'Necesitas conexión para cambiarlos.') : '';
+    const local = e === 'instalar' || e === 'sin-soporte' || e === 'bloqueado';   // el del entrenamiento lo pone el teléfono: no depende del servidor ni de internet
     main.innerHTML = `<section class="tarjeta vidrio"><p class="suave chico" style="margin-top:0">Llegan a este teléfono aunque la app esté cerrada.</p>
       ${problema ? `<p class="aviso-caja">${problema}</p>` : ''}
       ${TIPOS.map(([t, n, d]) => `<label class="interruptor"><span><b>${n}</b><small>${d}</small></span><input type="checkbox" role="switch" data-tipo="${t}" ${activo(t) ? 'checked' : ''} ${problema ? 'disabled' : ''}></label>`).join('')}
+      <label class="interruptor"><span><b>Volver a tu entrenamiento</b><small>Si sales de la app a media rutina, te deja un aviso para regresar a tu serie. Se quita al volver.</small></span><input type="checkbox" role="switch" data-salir ${avisoAlSalir() ? 'checked' : ''} ${local ? 'disabled' : ''}></label>
       ${TIPOS.some(([t]) => activo(t)) ? '<button type="button" class="boton bloque" id="probar">Enviarme uno de prueba</button>' : ''}</section>`;
     main.querySelector('#probar')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await probarAviso(); toast('Enviado. Llega en unos segundos.'); }));
   };
   pintar();
   main.addEventListener('change', async (ev) => {
-    const c = ev.target.closest('[data-tipo]');
+    const c = ev.target.closest('[data-tipo]'), s = ev.target.closest('[data-salir]');
+    if (s) { try { await ponerAvisoAlSalir(s.checked); } catch (e) { toast(mensajeError(e), 'error', 5000); } pintar(); return; }
     if (!c) return;
     const si = c.checked;
     main.querySelectorAll('[data-tipo]').forEach((x) => { x.disabled = true; });

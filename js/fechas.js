@@ -87,3 +87,5 @@ export function fechaLarga(fecha) {
   const t = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
   return t.charAt(0).toUpperCase() + t.slice(1);   // «Viernes, 18 de diciembre»
 }
+/** '11 de enero de 2027', de un momento en milisegundos. */
+export const fechaCompleta = (ms) => new Date(ms).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: ZONA });

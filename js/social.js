@@ -9,6 +9,7 @@ const frase = (v, max) => (typeof v === 'string' || typeof v === 'number' ? Stri
 const cifra = (v) => (typeof v === 'number' && v > 0 && v < 1e9 ? v : 0);
 const lista = (v) => (Array.isArray(v) ? v : []);
 const mapa = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const instante = (t) => { const ms = t?.toMillis?.() ?? t; return Number.isFinite(ms) ? ms : 0; };
 const porDia = (o, fn) => Object.fromEntries(Object.entries(mapa(o)).filter(([f]) => esFecha(f)).map(([f, x]) => [f, fn(x)]));
 
 /** Perfil social de alguien. Lo que no venía sigue sin venir: su ausencia significa algo. */
@@ -20,6 +21,7 @@ export function socialLimpio(s) {
   }
   return {
     username: frase(s.username, 20), nombre: frase(s.nombre, 40), ...(s.bio === undefined ? {} : { bio: frase(s.bio, 160) }), ...(typeof s.foto === 'string' ? { foto: s.foto } : {}),
+    ...(s.usernameDesde === undefined ? {} : { usernameDesde: instante(s.usernameDesde), usernameAntes: frase(s.usernameAntes, 20) }),
     records, cal: porDia(s.cal, (n) => frase(n, 60) || 'Entrenamiento'),
     ...(s.carga === undefined ? {} : { carga: porDia(s.carga, (x) => [0, 1, 2].map((i) => cifra(lista(x)[i]))) }),
     ...(s.plan === undefined ? {} : { plan: lista(s.plan).filter((x) => x && typeof x === 'object').map((x) => ({ desde: esFecha(x.desde) ? x.desde : '', d: /^[1-7]{0,7}$/.test(x.d) ? x.d : '' })) }),
@@ -37,11 +39,11 @@ export function publicacionLimpia(p) {
 }
 
 /* ---------- Avisos de amigos ---------- */
-const TIPOS_AVISO = ['animo', 'comentario', 'respuesta', 'amistad'];
+const TIPOS_AVISO = ['animo', 'comentario', 'respuesta', 'amistad', 'nombre'], SIN_PUB = ['amistad', 'nombre'];
 /** Un aviso del buzón, o null si no se entiende. `de` es el dueño de la publicación cuando no eres tú. */
 export function avisoLimpio(a) {
-  if (!TIPOS_AVISO.includes(a.tipo) || typeof a.uid !== 'string' || !a.uid || (a.tipo !== 'amistad' && (typeof a.pub !== 'string' || !ID.test(a.pub)))) return null;
-  return { id: a.id, tipo: a.tipo, uid: a.uid, username: frase(a.username, 20), ts: Number.isFinite(a.ts) ? a.ts : 0, visto: a.visto === true, ...(a.tipo === 'amistad' ? {} : { pub: a.pub }),
+  if (!TIPOS_AVISO.includes(a.tipo) || typeof a.uid !== 'string' || !a.uid || (!SIN_PUB.includes(a.tipo) && (typeof a.pub !== 'string' || !ID.test(a.pub)))) return null;
+  return { id: a.id, tipo: a.tipo, uid: a.uid, username: frase(a.username, 20), ts: Number.isFinite(a.ts) ? a.ts : 0, visto: a.visto === true, ...(SIN_PUB.includes(a.tipo) ? {} : { pub: a.pub }),
     ...(typeof a.de === 'string' && a.de ? { de: a.de } : {}), rutina: frase(a.rutina, 60), texto: frase(a.texto, 120) };
 }
 /** Para mostrarlos, del más nuevo al más viejo: los 💪 de una misma publicación van juntos y lo demás, uno por uno. */
@@ -50,7 +52,7 @@ export function agruparAvisos(avisos) {
   for (const a of [...avisos].sort((x, y) => y.ts - x.ts)) {
     const k = a.tipo === 'animo' ? `${a.pub}|${a.visto}` : '';
     if (k && juntos[k]) { juntos[k].ids.push(a.id); if (!juntos[k].quienes.some((q) => q.uid === a.uid)) juntos[k].quienes.push({ uid: a.uid, username: a.username }); continue; }
-    const g = { ...a, ids: [a.id], quienes: [{ uid: a.uid, username: a.username }] };
+    const g = { ...a, ids: [a.id], quienes: [{ uid: a.uid, username: a.tipo === 'nombre' ? a.texto || a.username : a.username }] };   // quien cambió de nombre sale con el que le conocías
     grupos.push(g);
     if (k) juntos[k] = g;
   }
@@ -64,10 +66,11 @@ export function queHizo(g) {
   if (g.tipo === 'animo') return `te ${g.quienes.length > 1 ? 'dieron' : 'dio'} 💪${donde}`;
   if (g.tipo === 'comentario') return donde ? `comentó${donde}` : 'comentó tu publicación';
   if (g.tipo === 'respuesta') return `${g.uid === g.de ? 'te respondió' : 'también comentó'}${donde}`;
+  if (g.tipo === 'nombre') return `ahora es @${g.username}`;
   return 'aceptó tu solicitud';
 }
 /** A dónde lleva: la publicación con ese comentario o con quienes dieron 💪, o el perfil del amigo nuevo. */
-export const destinoAviso = (g, yo) => (g.tipo === 'amistad' ? `#/persona/${encodeURIComponent(g.uid)}`
+export const destinoAviso = (g, yo) => (SIN_PUB.includes(g.tipo) ? `#/persona/${encodeURIComponent(g.uid)}`
   : `#/publicacion/${encodeURIComponent(g.de || yo)}/${encodeURIComponent(g.pub)}/${g.tipo === 'animo' ? 'animos' : encodeURIComponent(g.id)}`);
 
 /* ---------- Identidad ---------- */
@@ -78,6 +81,12 @@ export function errorUsuario(u) {
   if (!/^[a-z0-9._]+$/.test(u)) return 'Usa solo letras sin acento, números, punto y guion bajo.';
   return null;
 }
+export const DIAS_USUARIO = 15;   // lo mismo que revisan las reglas de Firebase
+const QUINCENA = DIAS_USUARIO * 86400000;
+/** Momento en que se puede volver a cambiar el nombre de usuario, o null si ya se puede. */
+export const usuarioFijoHasta = (s, ahora = Date.now()) => (s?.usernameDesde && s.usernameDesde + QUINCENA > ahora ? s.usernameDesde + QUINCENA : null);
+/** ¿Se puede tomar? `r`: quién lo tiene, o null si nadie. El que alguien dejó se libera a los 15 días. */
+export const usuarioLibre = (r, uid, ahora = Date.now()) => !r || r.uid === uid || Boolean(r.dejado && r.dejado + QUINCENA <= ahora);
 export const sugerirUsuario = (nombre) => String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 20);
 

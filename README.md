@@ -22,6 +22,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 8 | Asistente con IA, plan por etapas, *Mi semana* y avisos al teléfono (se activan en el servidor, paso 6) | ✅ |
 | 9 | Subir una rutina en PDF, Word o foto; revisión de seguridad, velocidad y experiencia de uso | ✅ |
 | 10 | Los 254 ejercicios redibujados con su movimiento, avisos de amigos que llevan a la interacción y widgets para teléfono y reloj | ✅ |
+| 11 | Pantalla de carga con el press de banca, burbuja del entrenamiento en curso y cambio de nombre de usuario cada 15 días | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
@@ -34,6 +35,8 @@ Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), edi
    - Lo que indique la rutina aparece en cada ejercicio al entrenar y su descanso es el que corre. Para cambiarlo: *Editar rutina* y toca el renglón de series y repeticiones.
 3. **Hoy → Empezar entrenamiento**: cada ejercicio es una tabla. Toca el peso o las reps y escribe; toca *Anterior* para copiar la vez pasada; **✓** marca la serie y arranca el descanso. Toca el número de la serie para cambiar su tipo (A aproximación, F fallo, D drop, B back-off), anotar el RIR o quitarla. **⋯** mueve, reemplaza o quita el ejercicio. Al cambiar el peso de la serie al fallo se recalculan las demás.
 4. Si cierras la app a media sesión, al abrirla vuelve a la sesión. Funciona sin conexión y se sincroniza después.
+   - **Burbuja**: si te cambias de pantalla sin terminar, la pesita se vuelve una burbuja con un aro que marca el descanso y tus series. Tócala y se abre completa: ahí registras la serie que toca (peso, repeticiones, *Serie hecha*), ajustas el descanso y, con el botón de arriba, te deslizas entre *Entrenamiento* y *Asistente*. En una superserie va alternando. Se arrastra a donde no estorbe; suéltala en la ✕ y se guarda en la orilla.
+   - **Al salir de la app**: ningún teléfono deja que una app web dibuje encima de las demás. Lo más cercano es un aviso que se pone solo al salir a media rutina, sin sonar, y se quita al volver: tócalo y regresas a tu serie. En Android trae un botón por modo. Se ofrece la primera vez que abres la burbuja y se apaga en *Perfil → Configuración → Avisos*. Lo pone tu teléfono, así que sale también sin internet.
 5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio. La próxima vez verás "Antes" y una sugerencia de doble progresión.
 
 Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que el aviso de fin de descanso no suena (al volver verás el tiempo real). Una PWA no lee Apple Salud.
@@ -60,6 +63,7 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 ## Uso: calendario, perfil y amigos
 - **Calendario** (Entreno): cada día entrenado lleva el gris y las siglas de su rutina. Toca un día para ver lo que hiciste. Se distinguen seis grises; de la séptima rutina en adelante el día va con borde punteado y sus siglas.
 - **Tu perfil** (Perfil): foto, nombre de usuario único, una frase, lo que publicas, calendario y récords. Se crea la primera vez que entras. Tus ajustes están en el botón de arriba a la derecha.
+- **Nombre de usuario**: en *Editar perfil*. Dice al momento si está libre y pregunta antes de cambiarlo. Se cambia **una vez cada 15 días** (el primer cambio, cuando quieras); durante ese tiempo tu nombre anterior queda apartado para que nadie se haga pasar por ti, y a tus amigos les sale en *Novedades*.
 - **Publicar**: al terminar un entrenamiento (o desde el historial) toca *Publicar*; el texto y la foto son opcionales. Tus notas no se publican. La foto se reduce en el teléfono y pierde su ubicación antes de subir.
 - **Amigos**: toca el número de *amigos* en tu perfil para ver la lista; al abrir a cada quien puedes compararte. Solo se agregan con el QR (*Perfil → Mi QR → Escanear*). Te llega una solicitud y tú decides. *Cambiar mi código* deja inservible el QR anterior; quitar a alguien corta el acceso de los dos.
 - **Foto de perfil**: al elegirla la mueves y la acercas para recortarla. Toca la tuya o la de un amigo para verla en grande.
@@ -68,7 +72,7 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Músculos de la semana** (Progreso): cuerpo de frente y de espalda, más verde con más series (1 a 5, 6 a 9, 10 o más). El músculo que ayuda cuenta media serie. Tócalo para ver qué ejercicios lo trabajaron o ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
 - **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario, tu racha, tus récords y cuánto entrenaste cada día (series, volumen y minutos). **Nunca** tu peso, comidas, sueño, estudios, músculos ni notas.
 - **Comparar**: tabla por ejercicio y duelo uno a uno. *Fuerza total* usa kilos (1RM estimado o mejor peso). *Fuerza relativa* usa puntos DOTS (peso corporal y sexo) y solo aparece quien la activa: con los puntos y los kilos alguien podría calcular su peso aproximado. Solo se comparan los ejercicios de la biblioteca que tengan peso.
-- **Novedades** (la campana de tu perfil): quién te dio 💪, comentó, te respondió donde comentaste o aceptó tu solicitud, y en qué entrenamiento. Tócala y llegas directo: la publicación se abre con ese comentario, o con quiénes te dieron 💪, resaltado. Con verlas basta: el número se quita solo.
+- **Novedades** (la campana de tu perfil): quién te dio 💪, comentó, te respondió donde comentaste o aceptó tu solicitud, y en qué entrenamiento; también quién cambió de nombre de usuario. Tócala y llegas directo: la publicación se abre con ese comentario, o con quiénes te dieron 💪, resaltado. Con verlas basta: el número se quita solo.
 - **Al teléfono**: actívalo desde *Novedades* o en *Perfil → Configuración → Avisos*, aparte del resumen de la semana. Tocar el aviso abre lo mismo. Si la gente quita y vuelve a dar 💪, no suena dos veces.
 - Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
 
@@ -227,9 +231,12 @@ node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el telé
 node pruebas/e2e/arranque.mjs                 # abre rápido con mala señal; dos teléfonos y permisos retirados
 node pruebas/e2e/seguridad.mjs                # intentos de ataque: enlaces, datos de amigos y respaldos preparados
 node pruebas/e2e/actualizacion.mjs
+node pruebas/e2e/carga.mjs                    # pantalla de carga: siempre visible, negra y corta
+node pruebas/e2e/burbuja.mjs                  # burbuja del entrenamiento
 ```
 - `npm run servir` levanta la app con la misma política de seguridad que en producción; con `node tools/servir.mjs 3000 --como-pages` responde como GitHub Pages (comprimido y con caché), para medir velocidad.
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`. También genera `js/vendor/avisos.js` (Cloud Messaging), que se carga solo al activar los avisos.
+- La pantalla de carga son cuadros ya dibujados (`img/carga`, 1 MB). Se rehacen con `node tools/carga/figura.mjs <carpeta>` y `node tools/carga/cuadros.mjs <carpeta>` en una computadora con tarjeta gráfica.
 - Los íconos se generan con `npm run iconos` desde el dibujo de `js/ui/pesa.js`.
 - `js/vendor/zxing.js` es el lector de códigos de barras y QR (y el generador de QR) ZXing (Apache-2.0), se carga solo al usarlo: `npm run vendor:zxing`.
 - `js/vendor/lector/` son copias sin cambios de PDF.js y Tesseract.js con español (Apache-2.0, licencias en la carpeta); se descargan solo al subir el primer estudio: `npm run vendor:lector`.
@@ -255,7 +262,7 @@ Lo que no se puede probar en un navegador de computadora:
 8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento).
 9. **Código a mano**: Escanear → Escribir el código. La cámara se oculta y el campo queda arriba, con el teclado debajo.
 10. **Estudio**: Perfil → Configuración → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
-11. **Carga**: cierra la app y ábrela: la barra sube, no hay línea blanca y la barra de abajo no brinca.
+11. **Carga**: cierra la app por completo y ábrela: sobre negro, también en tema claro, la barra sube una vez y aparece la app en alrededor de un segundo. Con mala señal o la primera vez en un teléfono, el último tramo sube lento hasta que termina.
 12. **Vidrio**: desliza Hoy: el contenido se ve pasar detrás de la barra de abajo. Con *Reducir transparencia* activado en iOS la barra es sólida.
 13. **Preguntas**: en un entrenamiento toca Descartar: sale una tarjeta de la app, no la alerta del sistema. Cancelar o tocar fuera no borra nada.
 14. **Amigos**: con dos teléfonos, uno abre *Perfil → Mi QR* y el otro *Mi QR → Escanear el de un amigo*. Debe sonar el pitido y llegar la solicitud. Acéptala y publiquen un entrenamiento con foto de la cámara y otro con una de la galería.
@@ -271,9 +278,12 @@ Lo que no se puede probar en un navegador de computadora:
 23. **Ejercicios**: toca un ejercicio y pasa el dedo de lado a lado sobre la figura: el movimiento va con tu dedo. Revisa uno de tus rutinas en modo avión.
 24. **Widget**: *Configuración → Widgets*, sigue los pasos, registra agua y revisa que cambie en unos 15 minutos. Hazlo también en el reloj.
 25. **Barras de desplazamiento**: desliza en todas las pantallas; no deben verse.
+26. **Burbuja**: empieza una rutina, marca una serie y ve a *Hoy*. Arrástrala, ábrela, registra una serie en modo avión y desliza el botón de arriba. No debe cambiar de pantalla al jalarla desde la orilla.
+27. **Aviso al salir**: abre la burbuja y acepta el aviso. Sal de la app a media rutina: debe aparecer uno para volver, y quitarse al regresar. Repite con el teléfono bloqueado y en modo avión.
+28. **Nombre de usuario**: *Editar perfil*, cámbialo y pide a un amigo que revise sus *Novedades*.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
 - Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
-- Dibujos de ejercicios: los 254 son propios, generados con una figura en 3D hecha para esta app (`tools/figuras`). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
+- Dibujos de ejercicios y pantalla de carga: propios, generados con una figura en 3D hecha para esta app (`tools/figuras` y `tools/carga`). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
 - Lector de estudios: PDF.js y Tesseract.js (Apache-2.0). Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).

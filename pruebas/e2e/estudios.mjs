@@ -186,24 +186,10 @@ try {
   await p.locator('#subir-estudio').waitFor();
   ok('Volver regresa a la pantalla anterior', p.url().endsWith('#/configuracion'));
 
-  // --- Pantalla de carga: se observa cada cambio desde el primer instante ---
-  await p.addInitScript(() => {
-    window.visto = { avances: [], barrasConCarga: false };
-    const mirar = () => {
-      const c = document.querySelector('main press-carga[avance]');
-      if (c) {
-        const a = Number(c.getAttribute('avance')), v = window.visto.avances;
-        if (v[v.length - 1] !== a) v.push(a);
-        if (!document.querySelector('#pestanas').hidden) window.visto.barrasConCarga = true;
-      }
-    };
-    new MutationObserver(mirar).observe(document, { subtree: true, childList: true, attributes: true });
-  });
+  // La pantalla de carga se prueba en carga.mjs
   await p.reload(); await saltar();
   await p.locator('#subir-estudio').waitFor();
-  const visto = await p.evaluate(() => window.visto);
-  ok('La barra solo sube, con el avance real, hasta extender los brazos', visto.avances.length >= 4 && visto.avances.every((a, i, t) => !i || a > t[i - 1]), visto.avances.join(' → '));
-  ok('La barra de abajo aparece junto con la primera pantalla', !visto.barrasConCarga && await p.locator('#pestanas').isVisible());
+  await p.locator('#carga-app').waitFor({ state: 'detached' });
   ok('Al terminar no queda rastro de la carga', (await p.locator('.cargando').count()) === 0);
 } catch (e) {
   ok('Sin excepciones en la prueba', false, process.env.DETALLE ? e.message : e.message.split('\n').slice(0, 3).join(' '));

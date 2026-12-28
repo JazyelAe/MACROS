@@ -9,6 +9,8 @@ export const FS = 'http://127.0.0.1:8080/v1/projects/demo-macros/databases/(defa
 const owner = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
 export const resultados = [];
+// Si la prueba se corta a la mitad, se ve hasta dónde llegó.
+process.on('uncaughtException', (e) => { console.log(`${resultados.join('\n')}\n✘ Se cortó: ${e.stack.slice(0, 700)}`); process.exit(1); });
 export const ok = (n, c, x = '') => { resultados.push(`${c ? '✔' : '✘'} ${n}${x ? ' — ' + x : ''}`); if (!c) process.exitCode = 1; };
 export const leerFS = async (ruta) => (await fetch(`${FS}/${ruta}`, { headers: { Authorization: 'Bearer owner' } })).json();
 

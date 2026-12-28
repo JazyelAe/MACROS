@@ -58,6 +58,7 @@
 | `avisos.js` | Activar, probar y quitar los avisos de este teléfono (resumen semanal y amigos) y pedir que les lleguen a los amigos. |
 | `destino.js` | A dónde lleva el último aviso que se tocó. |
 | `widget.js`, `datos-widget.js` | Resumen del día para los widgets *(puro)* y su clave. |
+| `sesion-estado.js` | Entrenamiento en curso: borrador, envío, marcar y editar series, y qué serie toca. Lo comparten la pantalla completa y la burbuja. |
 | `foto.js` | Reduce fotos a JPEG dentro del límite de un documento. |
 | `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin, widgets; social: social, publicacion, novedades, calendario, comparar. |
 
@@ -119,13 +120,14 @@ Lo social vive aparte, para que las reglas de `users/` no cambien (pensado para 
 
 ```
 social/{uid}                        username, nombre, bio, foto (JPEG ≤80 KB), records:{id:{n,kg,rm,f,a?,pts?}} (a = kg de hace 30 días), cal:{fecha:rutina},
-                                    carga:{fecha:[series,kg,min]}, plan:[{desde,d:'1245'}] (días que tocan), vitrina:[≤3 ids]
+                                    carga:{fecha:[series,kg,min]}, plan:[{desde,d:'1245'}] (días que tocan), vitrina:[≤3 ids],
+                                    usernameDesde? (cuándo cambió de nombre), usernameAntes? (el que dejó)
   /publicaciones/{entreno}          fecha, rutina, texto, ejercicios[], foto:bool, animos:[uid], ts
     /comentarios/{id}               uid, username, texto, ts
   /fotos/{entreno}                  datos (JPEG ≤420 KB); aparte, para bajarla solo al verla
-  /avisos/{id}                      buzón: tipo (animo, comentario, respuesta, amistad), uid, username, pub, de?, rutina?, texto?, ts, visto?; lo llenan los amigos
+  /avisos/{id}                      buzón: tipo (animo, comentario, respuesta, amistad, nombre), uid, username, pub, de?, rutina?, texto?, ts, visto?; lo llenan los amigos
                                     y solo su dueño lo lee y lo marca como visto. El id de un comentario es el de su aviso
-usernames/{nombre}                  uid (reserva; no se puede listar)
+usernames/{nombre}                  uid (reserva; no se puede listar), dejado? (cuándo se dejó: 15 días después queda libre)
 codigos/{codigo del QR}             uid, username (hay que conocer el código; no se puede listar)
 solicitudes/{de_para}               exige el código vigente de quien la recibe
 amistades/{a_b}                     uids; la crea quien recibió la solicitud y la borra cualquiera de los dos
@@ -186,7 +188,8 @@ Nada de lo que se ve al abrir espera a internet; se comprueba después y, si cam
 1. **Archivos**: todos salen del teléfono, también la página. Lo pesado que no se usa al abrir (lector de rutinas, de códigos, de avisos) se baja al tocarlo. Si uno llega cortado, la app no arrancaría: `rescate.js` la recarga sola (hasta dos veces seguidas) y después ofrece *Reintentar*.
 2. **Cuenta**: Firebase Auth pregunta por la cuenta guardada antes de soltarla. `servicios.js` contesta esa primera pregunta «sin red» (el mismo camino que sin conexión) y `comprobarCuenta()` la hace de verdad con la app a la vista: si la cuenta se deshabilitó o ya no es miembro, se cierra.
 3. **Perfil y permisos**: los últimos conocidos; `ctx.alDia` se cumple cuando llega el perfil del servidor. Lo que calcula y guarda (reportes, ajuste semanal) la espera.
-4. **Entrenamiento en curso**: el borrador local. Si se empezó en otro teléfono, aparece cuando el servidor contesta; si la copia local dice que hay uno sin borrador, se pregunta antes de reanudarlo.
+4. **Pantalla de carga**: `#carga-app` tapa todo desde el primer pintado y la app se arma debajo (sección 17). `cerrarCarga()` la quita cuando la primera pantalla está lista, y a más tardar a los 2.5 s de tener el perfil.
+5. **Entrenamiento en curso**: el borrador local. Si se empezó en otro teléfono, aparece cuando el servidor contesta; si la copia local dice que hay uno sin borrador, se pregunta antes de reanudarlo.
 
 Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con buena señal 1.0 → 0.4 s; con 1 s por respuesta 7.5 → 0.9 s; con 3 s por respuesta 19 → 0.9 s; con el procesador 4 veces más lento 2.0 → 1.9 s.
 
@@ -252,4 +255,17 @@ Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con bue
 - **Peso**: sin pérdida y con pocos colores, los cuadros se parecen tanto entre sí que comprimen a la mitad de lo que pesaban con pérdida. El service worker guarda las miniaturas al instalar (1 MB); los movimientos, al verlos y los de tus rutinas.
 
 ## 17. Pantalla de carga
-`ui/carga-trazo.js` son curvas sacadas de la misma figura en 3D: lo fijo y los brazos en 9 momentos. `ui/press.js` interpola entre ellos y calcula la barra, que se dobla con el esfuerzo; `ui/carga.js` la mueve con el avance real. El primer cuadro va dentro de `index.html` (`node tools/carga-inicial.mjs`), para verse antes de que bajen los módulos.
+- **Qué se ve** (`ui/carga.js`): press de banca de frente, siempre sobre negro. Al abrir de cero se ve la subida completa (0.6 s) aunque todo esté listo antes. Si al pasar la mitad lo que se espera no ha terminado, empieza el último esfuerzo: avanza cada vez menos, con temblor, y remata en cuanto termina. Dentro de una pantalla hace repeticiones en un cuadro negro.
+- **Cuadros ya dibujados** (`img/carga`): `sube.bin` son 37, uno por cada sesentavo de segundo; `cuesta.bin`, 45 a pasos de un pixel que se mezclan entre sí para avanzar lento sin brincos. La figura en vivo se ve igual, pero encenderla la primera vez en Windows tarda casi 12 s: Direct3D compila sus programas. Los cuadros arrancan 40 ms después del primer pintado en cualquier aparato.
+- **De dónde salen** (`tools/carga`): la figura de `tools/figuras` se convierte en mallas de triángulos en 9 posturas con los mismos puntos (`figura.mjs`); `visor.js` las mezcla y dibuja fibras, venas, sombras y equipo; `mover.js` calcula el levantamiento; `cuadros.mjs` lo guarda y deja el primero dentro de `index.html`.
+- **Memoria**: solo hay unos 20 cuadros abiertos a la vez y se sueltan al terminar.
+- **Animaciones del aparato apagadas**: la carga se mueve de todos modos, porque es lo que dice que la app está trabajando; sin sacudida ni polvo.
+
+## 18. Burbuja del entrenamiento
+- **Cuándo** (`ui/burbuja.js`): con un entrenamiento en curso y en cualquier pantalla que no sea la suya. Ocupa el lugar de la pesita y, mientras se ve, el descanso va en su aro y no en la barra. Se alarga unos segundos al salir y cuando acaba el descanso. Dónde la dejaste se guarda en `macros-burbuja`.
+- **Ventana**: la misma del asistente (`ui/chat.js`), con *Entrenamiento* y *Asistente* en vez de *Chat* y *Mi semana*. `ui/entreno-rapido.js` pinta la serie que toca y escribe con las funciones de `sesion-estado.js`, las mismas de la pantalla completa: primero el borrador del teléfono, después Firestore.
+- **Qué serie toca** (`serieQueToca` en `entreno.js`): sigue con el ejercicio de la última serie marcada aunque se haya brincado otro; en una superserie va al que lleva menos.
+- **Al salir de la app**: un aviso local (`registration.showNotification`, etiqueta `macros-entreno`) al ocultarse la página, que se quita al volver. No pasa por ningún servidor. Es lo más que permiten los teléfonos: en el iPhone nada se dibuja encima de otras apps, y la ventanita de video está bloqueada en apps web instaladas ([WebKit 303885](https://bugs.webkit.org/show_bug.cgi?id=303885)).
+
+## 19. Nombre de usuario
+Se cambia una vez cada 15 días y lo cuidan las reglas, no la pantalla. En un solo paso se escriben tres documentos: el nombre nuevo, el anterior con `dejado` (la hora del servidor) y el perfil con `usernameDesde` y `usernameAntes`. Las reglas exigen los tres y comparan contra la hora del servidor. Un nombre dejado se puede tomar a los 15 días; su dueño lo puede retomar cuando le toque cambiar. El aviso a los amigos solo se acepta si el nombre anterior que dice es el verdadero.

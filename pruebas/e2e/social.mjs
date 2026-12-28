@@ -273,12 +273,40 @@ try {
     await capturar(a, carpeta, `claro-${h.split('/')[0]}`);
   }
   await a.evaluate(() => { window.macrosApariencia.cambiar({ tema: 'oscuro', letra: 15 }); });
-  // Cambiar el nombre libera el anterior
+  // Cambiar el nombre: dice si está libre, pregunta, aparta el anterior y queda fijo 15 días
+  const estadoU = (t) => a.waitForFunction((x) => document.querySelector('#estado-usuario')?.textContent === x, t, { timeout: 8000 }).then(() => true, () => false);
   await a.getByRole('link', { name: 'Editar perfil' }).click();
+  await a.fill('#s-usuario', 'beto');
+  ok('Dice al momento si el nombre está en uso', await estadoU('Ya está en uso'));
   await a.fill('#s-usuario', 'ana.nueva');
+  ok('Y si está disponible', await estadoU('Disponible') && /una vez cada 15 días/.test(await a.locator('#nota-usuario').innerText()));
+  await capturar(a, carpeta, 'usuario-1');
   await a.getByRole('button', { name: 'Guardar cambios' }).click();
+  const pregunta = a.locator('dialog.confirma');
+  await pregunta.waitFor();
+  const cuando = new Date(Date.now() + 15 * 86400000).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Mexico_City' });
+  ok('Pregunta antes, con la fecha en que podrá cambiarlo otra vez', (await pregunta.innerText()).includes('¿Cambiar a @ana.nueva?') && (await pregunta.innerText()).includes(cuando), (await pregunta.innerText()).replace(/\n+/g, ' | '));
+  await capturar(a, carpeta, 'usuario-2');
+  await pregunta.locator('[data-cerrar]').click();
+  ok('Cancelar no cambia nada', val((await leerFS(`social/${ana}`)).fields.username) === 'ana.fit' && (await leerFS('usernames/ana.nueva')).error?.code === 404);
+  await a.getByRole('button', { name: 'Guardar cambios' }).click();
+  await aceptar(a);
   await a.getByText('@ana.nueva').first().waitFor();
-  ok('Cambiar de nombre libera el anterior', (await leerFS('usernames/ana.fit')).error?.code === 404 && val((await leerFS('usernames/ana.nueva')).fields.uid) === ana);
+  const viejo = (await leerFS('usernames/ana.fit')).fields;
+  ok('El anterior queda apartado y el nuevo es suyo', val(viejo?.uid) === ana && Boolean(val(viejo.dejado)) && val((await leerFS('usernames/ana.nueva')).fields.uid) === ana);
+  await a.getByRole('link', { name: 'Editar perfil' }).click();
+  await a.locator('#s-usuario').waitFor();
+  ok('Queda fijo 15 días, con la fecha', await a.locator('#s-usuario').isDisabled() && /15 días/.test(await a.locator('#estado-usuario').innerText()) && (await a.locator('#nota-usuario').innerText()).includes(`${cuando}. Mientras tanto nadie más puede tomar @ana.fit.`), await a.locator('#nota-usuario').innerText());
+  await capturar(a, carpeta, 'usuario-3');
+  await a.fill('#s-bio', 'Fuerza y constancia'); await a.getByRole('button', { name: 'Guardar cambios' }).click(); await a.waitForFunction(() => location.hash === '#/perfil');
+  ok('Lo demás del perfil sí se puede editar', val((await leerFS(`social/${ana}`)).fields.bio) === 'Fuerza y constancia');
+  await ir(b, 'novedades');
+  await b.getByText('ahora es @ana.nueva').waitFor({ timeout: 8000 }).catch(() => {});
+  ok('A sus amigos les sale en Novedades', /@ana\.fit ahora es @ana\.nueva/.test(await b.locator('main').innerText()), (await b.locator('main').innerText()).slice(0, 120).replace(/\n+/g, ' | '));
+  await capturar(b, carpeta, 'usuario-aviso');
+  await ir(b, 'editar-perfil'); await b.fill('#s-usuario', 'ana.fit');
+  ok('Y nadie más puede tomar el que dejó', await b.waitForFunction(() => document.querySelector('#estado-usuario')?.textContent === 'Ya está en uso', null, { timeout: 8000 }).then(() => true, () => false));
+  await ir(b, 'perfil'); await ir(a, 'perfil');
   // Código nuevo: el anterior deja de existir
   await ir(a, 'qr');
   await a.getByRole('button', { name: 'Cambiar mi código' }).click();

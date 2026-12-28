@@ -9,6 +9,25 @@ test('nombre de usuario: se normaliza y se valida', () => {
   for (const malo of ['ab', 'a'.repeat(21), 'ana fit', 'añil', 'a/b/c']) assert.ok(S.errorUsuario(malo), malo);
   assert.equal(S.sugerirUsuario('José Ejemplo '), 'jose.ejemplo');
 });
+test('cambio de nombre de usuario: una vez cada 15 días y el anterior queda apartado ese tiempo', () => {
+  const dia = 86400000, hoy = Date.UTC(2027, 0, 11);
+  assert.equal(S.usuarioFijoHasta({ username: 'ana' }, hoy), null, 'quien nunca lo ha cambiado puede');
+  assert.equal(S.usuarioFijoHasta({ usernameDesde: hoy - 14 * dia }, hoy), hoy + dia);
+  assert.equal(S.usuarioFijoHasta({ usernameDesde: hoy - 15 * dia }, hoy), null);
+  assert.equal(S.usuarioLibre(null, 'yo', hoy), true);
+  assert.equal(S.usuarioLibre({ uid: 'yo' }, 'yo', hoy), true);
+  assert.equal(S.usuarioLibre({ uid: 'otra', dejado: 0 }, 'yo', hoy), false, 'está en uso');
+  assert.equal(S.usuarioLibre({ uid: 'otra', dejado: hoy - 3 * dia }, 'yo', hoy), false, 'lo acaba de dejar');
+  assert.equal(S.usuarioLibre({ uid: 'otra', dejado: hoy - 15 * dia }, 'yo', hoy), true);
+  const s = S.socialLimpio({ username: 'ana.fuerte', nombre: 'Ana', usernameDesde: { toMillis: () => 5 }, usernameAntes: 'ana.fit' });
+  assert.deepEqual([s.usernameDesde, s.usernameAntes], [5, 'ana.fit']);
+  for (const raro of [null, 'x', {}]) assert.equal(S.socialLimpio({ username: 'a', usernameDesde: raro }).usernameDesde, 0);
+});
+test('tus amigos se enteran del cambio: «@ana.fit ahora es @ana.fuerte»', () => {
+  const [g] = S.agruparAvisos([S.avisoLimpio({ id: 'nombre_u1', tipo: 'nombre', uid: 'u1', username: 'ana.fuerte', texto: 'ana.fit', ts: 9 })]);
+  assert.equal(`${S.nombrar(g.quienes)} ${S.queHizo(g)}`, '@ana.fit ahora es @ana.fuerte');
+  assert.equal(S.destinoAviso(g, 'yo'), '#/persona/u1');
+});
 test('QR: solo acepta los de la app', () => {
   const c = 'Ab3'.repeat(8);
   assert.equal(S.codigoDeQR(S.textoQR(c)), c);

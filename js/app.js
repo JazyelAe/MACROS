@@ -28,9 +28,10 @@ import { pantallaReportes } from './ui/reportes.js';
 import { pantallaRespaldo } from './ui/respaldo.js';
 import { usarPerfil } from './datos-dias.js';
 import { generarReportes } from './datos-progreso.js';
-import { cargando, htmlCarga } from './ui/carga.js';
+import { abrirCarga, cerrarCarga, cargaAbierta, htmlCarga } from './ui/carga.js';
 import { fechaLocal } from './fechas.js';
 import { montarAsistente, mostrarBoton, cerrarSesionAsistente, abrirAsistente } from './ui/chat.js';
+import { mostrarBurbuja } from './ui/burbuja.js';
 import { refrescarAvisos, numeroIcono } from './avisos.js';
 import { tomarDestino } from './destino.js';
 import { guardarMovimientos } from './ui/ilustracion.js';
@@ -89,13 +90,14 @@ function modoSinBarra() {
   barra.hidden = true;
   pestanas.hidden = true;
   main.classList.add('sin-barra');
+  mostrarBurbuja(null);
   mostrarBoton(false);
 }
+/** El botón que flota: la pesita del asistente o, si hay un entrenamiento abierto en otra pantalla, su burbuja. */
+const botones = () => mostrarBoton(!mostrarBurbuja(visita.ruta, abrirAsistente), { alLado: visita.ruta === 'sesion' });
 
 function modoApp() {
-  // La primera pantalla se arma detrás de la animación; las barras aparecen con ella (o a los 2.5 s si la red va lenta).
-  if (!main.querySelector('press-carga')) mostrarBarras();
-  else setTimeout(() => { if (ctx.perfil) mostrarBarras(); }, 2500);
+  mostrarBarras();   // todo se arma debajo de la pantalla de carga, que lo descubre ya completo
   main.classList.remove('sin-barra');
   pestanas.innerHTML = Object.entries(RUTAS).filter(([, r]) => r.pestana)
     .map(([k, r]) => `<a href="#/${k}" data-ruta="${k}">${r.icono}<span>${esc(r.titulo)}</span></a>`).join('');
@@ -128,20 +130,23 @@ async function irADestino(mensaje = null, alAbrir = false) {
   const d = await tomarDestino().catch(() => null) || mensaje;
   if (!d || d.ts === atendido) return;
   atendido = d.ts;
+  if (d.burbuja) { if (activa.sesion && (d.burbuja === 'chat' || !location.hash.startsWith('#/sesion'))) trasCarga(() => abrirAsistente(d.burbuja === 'chat' ? 'chat' : 'entreno')); return; }   // el aviso que se deja al salir a media rutina
   if (location.hash !== d.ir) location.hash = d.ir; else if (!alAbrir) irA();   // ya estaba ahí: se vuelve a pintar, con lo nuevo
 }
+/** Las ventanas esperan a que se quite la pantalla de carga: si no, saldrían encima. */
+function trasCarga(f) { if (document.getElementById('carga-app')) setTimeout(trasCarga, 60, f); else if (ctx.perfil) f(); }
 function abrirDesdeAviso() {
   irADestino(null, true);
   const q = new URLSearchParams(location.search);
   if (q.get('ver') !== 'semana') return;
   q.delete('ver');
   history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
-  if (!activa.sesion) abrirAsistente('semana');
+  if (!activa.sesion) trasCarga(() => abrirAsistente('semana'));
 }
 navigator.serviceWorker?.addEventListener('message', (ev) => {
   const { tipo } = ev.data || {};
   if (tipo === 'ver-semana' && ctx.perfil && !activa.sesion) abrirAsistente('semana');
-  if (tipo === 'ir') irADestino(ev.data);
+  if (tipo === 'ir' || tipo === 'burbuja') irADestino(ev.data);
   if (tipo === 'novedad') revisarNovedades(true);
 });
 
@@ -166,7 +171,7 @@ document.addEventListener('visibilitychange', () => {
 function mostrarBarras() {
   barra.hidden = false;
   pestanas.hidden = false;
-  mostrarBoton(true, { alLado: visita.ruta === 'sesion' });
+  botones();
 }
 
 // Volver: a la pantalla anterior de la app; si se abrió directo aquí, a la pestaña a la que pertenece.
@@ -202,31 +207,24 @@ function irA() {
   // escribe en un nodo ya retirado y no tapa la pantalla actual.
   const cont = document.createElement('div');
   cont.className = 'pantalla';
-  const carga = main.querySelector(':scope > .cargando > press-carga');
-  if (carga) {   // detrás de la animación se arma una sola pantalla: si la dirección cambió mientras tanto, la anterior se quita
-    cont.hidden = true;
-    carga.setAttribute('avance', '0.9');
-    main.querySelector(':scope > .pantalla')?.remove();
-    main.append(cont);
-  } else main.replaceChildren(cont);
+  main.replaceChildren(cont);
   const esta = visita = { ruta, repintados: 0, dia: fechaLocal() };
-  // Si los datos tardan, se ve que está cargando y no un fondo vacío. La pantalla lo reemplaza al pintarse.
-  if (!carga) setTimeout(() => { if (visita === esta && !cont.firstChild) cont.innerHTML = htmlCarga('Cargando'); }, 250);
+  // Si los datos tardan, se ve que está cargando y no un fondo vacío; la pantalla lo reemplaza al pintarse. Al abrir de cero lo tapa la carga
+  // completa, pero no más de 2.5 s: con la red lenta ya se puede ir a otra pestaña.
+  const tapada = cargaAbierta();
+  setTimeout(() => {
+    if (visita !== esta) return;
+    if (!cont.firstChild) cont.innerHTML = htmlCarga('Cargando');
+    if (tapada) cerrarCarga();
+  }, tapada ? 2500 : 250);
   Promise.resolve(RUTAS[ruta].pantalla(cont, ctx)).catch((e) => {
     console.error(e);
     cont.innerHTML = `<section class="tarjeta vidrio pila"><h2>Algo falló</h2><p class="suave">${esc(mensajeError(e))}</p><button class="boton primario bloque">Reintentar</button></section>`;
     cont.querySelector('button').addEventListener('click', irA);
-  }).then(async () => {
-    if (!carga) return;
-    await carga.terminar();
-    if (visita !== esta) return;   // se cambió de pantalla mientras terminaba la animación: la otra ocupa su lugar
-    main.replaceChildren(cont);
-    cont.hidden = false;
-    mostrarBarras();
-  });
+  }).then(() => { if (visita === esta) cerrarCarga(); });
   main.focus({ preventScroll: true });
   scrollTo(0, 0);
-  if (!pestanas.hidden) mostrarBoton(true, { alLado: ruta === 'sesion' });
+  if (!pestanas.hidden) botones();
 }
 
 /* ---------- Datos nuevos: la pantalla se pintó con lo guardado y el servidor trajo algo distinto ---------- */
@@ -318,25 +316,26 @@ async function alEntrar(usuario) {
   window.__uid = usuario.uid;
   ctx.perfil = null;
   modoSinBarra();
-  cargando(main, 'Preparando tu día', 0.4);
+  main.replaceChildren();
+  abrirCarga('Preparando tu día');
   try {
     const conocidos = claimsGuardados(usuario.uid);
     ctx.claims = conocidos || await obtenerClaims(usuario);
     if (!ctx.claims.miembro) {
       pantallaInvitacion(main, usuario, (c) => { ctx.claims = c; alEntrar(usuario); });
+      cerrarCarga();
       return;
     }
-    cargando(main, 'Preparando tu día', 0.6);
     vigilarPendientesAlAbrir();
     const { perfil, fresco } = await abrirPerfil(usuario.uid);
     if (ctx.usuario !== usuario) return;
     ctx.perfil = perfil;
     if (!ctx.perfil) {
       pantallaAsistente(main, usuario.uid, (datos) => { ctx.perfil = datos; usarPerfil(ctx.perfil); modoApp(); });
+      cerrarCarga();
       return;
     }
     usarPerfil(ctx.perfil);
-    cargando(main, 'Preparando tu día', 0.8);
     await cargarActiva(usuario.uid, () => retomar(usuario)).catch((e) => console.warn('Sin sesión activa recuperable', e));
     // En segundo plano, con el perfil del servidor (o, sin red, con el guardado): ponerlo al día, generar los reportes de periodos cerrados
     // y comprobar la cuenta. Lo que calcula algo con el perfil y lo guarda espera a `ctx.alDia`.
@@ -351,21 +350,23 @@ async function alEntrar(usuario) {
       <p class="suave">${navigator.onLine && e.code !== 'unavailable' ? esc(mensajeError(e)) : 'No hay conexión con el servidor y este teléfono aún no tiene tus datos. Revisa tu internet y vuelve a intentarlo.'}</p>
       <button class="boton primario bloque" id="reintentar">Reintentar</button></section>`;
     $('#reintentar').addEventListener('click', () => alEntrar(usuario));
+    cerrarCarga();
   }
 }
 
 function iniciar() {
   modoSinBarra();
   // Otra página no puede mostrar Macros dentro de un marco para que toques botones sin saberlo.
-  if (window.top !== window.self) { main.innerHTML = `<section class="tarjeta vidrio pila"><h2>Abre Macros en su propia ventana</h2><a class="boton primario bloque" href="./" target="_blank" rel="noopener">Abrir Macros</a></section>`; return; }
-  if (!listo) { pantallaSinConfig(main); return; }
+  if (window.top !== window.self) { main.innerHTML = `<section class="tarjeta vidrio pila"><h2>Abre Macros en su propia ventana</h2><a class="boton primario bloque" href="./" target="_blank" rel="noopener">Abrir Macros</a></section>`; cerrarCarga(); return; }
+  if (!listo) { pantallaSinConfig(main); cerrarCarga(); return; }
   if (esIOS() && !instalada() && sessionStorage.getItem('macros-seguir-navegador') !== '1') {
     pantallaInstalar(main, () => { sessionStorage.setItem('macros-seguir-navegador', '1'); iniciar(); });
+    cerrarCarga();
     return;
   }
   alCambiarSesion((usuario) => {
     if (usuario) alEntrar(usuario);
-    else if (!saliendo) { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; numeroIcono('amigos', 0); olvidarSocial(); cerrarSesionAsistente(); modoSinBarra(); pantallaAcceso(main); }
+    else if (!saliendo) { ctx.usuario = null; ctx.perfil = null; ctx.novedades = 0; numeroIcono('amigos', 0); olvidarSocial(); cerrarSesionAsistente(); modoSinBarra(); pantallaAcceso(main); cerrarCarga(); }
   });
 }
 

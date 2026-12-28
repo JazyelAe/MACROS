@@ -21,7 +21,7 @@ la app publicada vista desde fuera. Es una revisión del propio desarrollo, no u
 | Copia en el teléfono | Al cerrar sesión, tus datos se quedaban guardados | Se borran; si hay cambios sin subir, la app pregunta antes |
 
 También: la app no se deja mostrar dentro de otra página; otro archivo del sitio ya no puede ocupar su lugar sin conexión; un nombre de
-usuario solo lo reserva quien lo usa y una amistad solo nace de una solicitud vigente; el servidor limita el tamaño de las peticiones,
+usuario solo lo reserva quien lo usa, se cambia una vez cada 15 días y el anterior queda apartado para que nadie suplante a nadie, y una amistad solo nace de una solicitud vigente; el servidor limita el tamaño de las peticiones,
 revisa que la sesión sea de este proyecto antes de consultar a Google y no muestra errores internos.
 
 ## Nuevo en la versión 23
@@ -31,6 +31,10 @@ revisa que la sesión sea de este proyecto antes de consultar a Google y no mues
   otra invalida la anterior. Quien tenga la dirección puede ver esos números: no la compartas.
 - **Avisos de amigos.** Nadie puede mandarte un texto inventado: el servidor lo arma con lo que quedó guardado con las reglas de la base, y solo si es de
   quien lo pide. Solo te avisan tus amigos, con un tope de 40 al día. El aviso solo puede abrir pantallas de Macros.
+- **Cambio de nombre de usuario.** El plazo de 15 días lo cuenta la hora del servidor: adelantar el reloj del teléfono o usar una app modificada no lo
+  brinca. El nombre que dejas queda apartado ese tiempo, y nadie puede avisar a tus amigos de un cambio que no pasó.
+- **Aviso al salir de un entrenamiento.** Lo pone el propio teléfono y no pasa por ningún servidor. Dice la rutina, el ejercicio y la serie; en la pantalla
+  bloqueada lo puede leer quien tenga el teléfono en la mano. Se apaga en *Avisos*.
 
 ## Contra la lista OWASP Top 10
 

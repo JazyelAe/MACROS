@@ -14,6 +14,7 @@ import { catalogoTexto, contextoTexto, entrenoTexto, prepararComidas, prepararCa
 import { estadoGuardado, leerEstado, preguntar, guardarComidas, guardarCambios, guardarEtapas } from '../datos-asistente.js';
 import { nuevoId } from '../ids.js';
 import { numeroIcono } from '../avisos.js';
+import { pintarRapido } from './entreno-rapido.js';
 
 const r0 = Math.round, miles = (x) => r0(x).toLocaleString('es-MX');
 const icono = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -121,22 +122,26 @@ function pintarNumero(n) {
 }
 
 /* ---------- Ventana ---------- */
+/** vista: 'chat' | 'semana' o, con un entrenamiento en curso, 'entreno'. En ese caso arriba se elige Entrenamiento o Asistente, en vez de Mi semana. */
 export function abrirAsistente(vista = 'chat') {
   if (!ctx?.perfil) return;
   if (ventana) { ver(vista); return; }
+  const entrena = Boolean(activa.sesion);
+  if (vista === 'entreno' && !entrena) return;
   const d = ventana = document.createElement('dialog');
-  d.className = 'ia'; d.setAttribute('aria-label', 'Asistente');
-  d.innerHTML = `<div class="ia-caja"><header class="ia-cab"><i class="ia-asa" aria-hidden="true"></i>${pesa(30)}<b>Asistente</b>
-      <div class="ia-seg" role="group" aria-label="Qué ver"><button type="button" data-vista="chat">Chat</button><button type="button" data-vista="semana">Mi semana<i class="numero-ia" hidden></i></button></div>
+  d.className = 'ia'; d.setAttribute('aria-label', entrena ? 'Entrenamiento y asistente' : 'Asistente');
+  d.innerHTML = `<div class="ia-caja"><header class="ia-cab"><i class="ia-asa" aria-hidden="true"></i>${entrena ? '<div class="desliza" role="group" aria-label="Qué ver"><i class="pulgar" aria-hidden="true"></i><button type="button" data-vista="entreno">Entrenamiento</button><button type="button" data-vista="chat">Asistente</button></div>'
+    : `${pesa(30)}<b>Asistente</b><div class="ia-seg" role="group" aria-label="Qué ver"><button type="button" data-vista="chat">Chat</button><button type="button" data-vista="semana">Mi semana<i class="numero-ia" hidden></i></button></div>`}
       <button type="button" class="ia-x" aria-label="Cerrar">${X}</button></header>
-    <div class="ia-lista" id="ia-chat" role="log" aria-live="polite"></div><div class="ia-lista" id="ia-semana" hidden></div>
+    <div class="ia-lista" id="ia-chat" role="log" aria-live="polite"></div><div class="ia-lista" id="ia-semana" hidden></div>${entrena ? '<div class="ia-rapido" id="ia-entreno" hidden><div class="r-panel"></div></div>' : ''}
     <form class="ia-escribir"><textarea rows="1" maxlength="1200" aria-label="Mensaje" enterkeyhint="send" placeholder="Escribe lo que comiste…"></textarea><button type="submit" aria-label="Enviar">${ENVIAR}</button></form></div>`;
   document.body.append(d);
   cambio = false;
   d.querySelector('.ia-x').addEventListener('click', cerrar);
   d.addEventListener('cancel', (e) => { e.preventDefault(); cerrar(); });
   d.addEventListener('click', (e) => { if (e.target === d) cerrar(); });
-  d.querySelector('.ia-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-vista]'); if (b) ver(b.dataset.vista); });
+  if (entrena) deslizarModo(d.querySelector('.desliza'));
+  else d.querySelector('.ia-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-vista]'); if (b) ver(b.dataset.vista); });
   d.addEventListener('click', alTocar);
   arrastrarParaCerrar(d);
   const caja = d.querySelector('textarea');
@@ -163,20 +168,51 @@ async function cerrar() {
   d.close(); d.remove();
   ventana = null; corrige = null;
   if (cambio) alGuardar();
-  if (!localStorage.getItem(PISTA) && !escondido) { localStorage.setItem(PISTA, '1'); toast('Si te estorba la pesa, deslízala a la derecha.', 'info', 4500); }
+  if (!localStorage.getItem(PISTA) && !escondido && !activa.sesion) { localStorage.setItem(PISTA, '1'); toast('Si te estorba la pesa, deslízala a la derecha.', 'info', 4500); }
 }
 addEventListener('hashchange', () => { if (ventana) { cambio = false; cerrar(); } });   // un enlace de adentro llevó a otra pantalla
 
 function ver(vista) {
-  const semana = vista === 'semana', d = ventana;
+  const semana = vista === 'semana', entreno = vista === 'entreno', d = ventana;
+  if (entreno && location.hash.startsWith('#/sesion')) { cerrar(); return; }   // ya está abajo, completo
+  d.querySelector('.desliza')?.style.setProperty('--p', entreno ? 0 : 1);
   d.querySelectorAll('[data-vista]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === vista)));
-  d.querySelector('#ia-chat').hidden = semana;
+  d.querySelector('#ia-chat').hidden = semana || entreno;
+  const rapido = d.querySelector('#ia-entreno');
+  if (rapido) rapido.hidden = !entreno;
   d.querySelector('#ia-semana').hidden = !semana;
-  d.querySelector('form').hidden = semana;
+  d.querySelector('form').hidden = semana || entreno;
+  if (entreno) { pintarRapido(rapido.firstElementChild, ctx, () => { location.hash = '#/sesion'; }).catch((e) => { console.warn(e); toast(mensajeError(e), 'error'); }); return; }
   if (!semana) { alFinal(); return; }
   pintarSemana(d.querySelector('#ia-semana'), ctx, { alCambiar: () => { cambio = true; } })
     .then(() => { marcarVisto(ctx); pintarNumero(0); })
     .catch((e) => { console.warn(e); d.querySelector('#ia-semana').innerHTML = `<p class="globo-ia">${esc(navigator.onLine ? mensajeError(e) : 'Sin conexión. Tu semana se carga cuando tengas internet.')}</p>`; });
+}
+
+/** El botón que se desliza: se arrastra o se toca. */
+function deslizarModo(barra) {
+  let s = null;
+  const vista = (p) => (p > 0.5 ? 'chat' : 'entreno'), actual = () => Number(barra.style.getPropertyValue('--p')) || 0;
+  barra.addEventListener('pointerdown', (e) => { if (e.button) return; s = { x: e.clientX, m: false, de: actual(), p: actual() }; barra.setPointerCapture(e.pointerId); });
+  barra.addEventListener('pointermove', (e) => {
+    if (!s) return;
+    const dx = e.clientX - s.x;
+    if (!s.m && Math.abs(dx) < 5) return;
+    s.m = true; barra.classList.add('jala');
+    s.p = Math.max(0, Math.min(1, s.de + dx / (barra.clientWidth / 2)));
+    barra.style.setProperty('--p', s.p);
+  });
+  const soltar = (e) => {
+    if (!s) return;
+    const { m, p, de } = s, r = barra.getBoundingClientRect();
+    s = null;
+    barra.classList.remove('jala');
+    if (e.type !== 'pointerup') { barra.style.setProperty('--p', de); return; }
+    ver(vista(m ? p : (e.clientX - r.x) / r.width));
+  };
+  barra.addEventListener('pointerup', soltar);
+  barra.addEventListener('pointercancel', soltar);
+  barra.addEventListener('click', (e) => { const b = e.target.closest('[data-vista]'); if (b && !e.detail) ver(b.dataset.vista); });   // teclado y lector de pantalla
 }
 
 /** Al salir el teclado, la ventana ocupa solo lo que se ve y el encabezado se encoge. */

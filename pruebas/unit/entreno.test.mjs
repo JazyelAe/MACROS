@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearSesion, serieActual, descansoTras, recalcularDesdeTope, resumen, memoriaEjercicio, ordenados, reordenar } from '../../js/entreno.js';
+import { crearSesion, serieQueToca, descansoTras, recalcularDesdeTope, resumen, memoriaEjercicio, ordenados, reordenar } from '../../js/entreno.js';
 
 test('reordenar rutinas: solo guarda las que cambian de número', () => {
   const l = [{ id: 'a', orden: 0 }, { id: 'b', orden: 1 }, { id: 'c', orden: 2 }, { id: 'd', orden: 3 }];
@@ -63,11 +63,24 @@ test('sin historial, el peso queda vacío para capturarlo', () => {
 
 test('la serie actual avanza al marcar', () => {
   const s = sesionEjemplo();
-  const a = serieActual(s);
+  const a = serieQueToca(s);
   s.ejercicios[a.eid].series[a.sid].hecha = true;
-  const b = serieActual(s);
+  const b = serieQueToca(s);
   assert.notEqual(a.sid, b.sid);
   assert.equal(b.eid, a.eid);
+});
+
+test('la serie que toca: sigue en el ejercicio que se está haciendo, alterna en superserie y luego pasa al que falta', () => {
+  const serie = (orden, ts = 0) => ({ orden, tipo: 'normal', hecha: ts > 0, ts }), ej = (orden, series, superserie = null) => ({ orden, superserie, series: Object.fromEntries(series.map((t, i) => [`${orden}${i}`, serie(i, t)])) });
+  const toca = (...ejs) => { const r = serieQueToca({ ejercicios: Object.fromEntries(ejs.map((e) => [`e${e.orden}`, e])) }); return r && r.sid; };
+  assert.equal(toca(ej(0, [0, 0]), ej(1, [0])), '00');
+  assert.equal(toca(ej(0, [0, 0]), ej(1, [5, 0]), ej(2, [0])), '11', 'se brincó el primero porque estaba ocupado: sigue en el segundo');
+  assert.equal(toca(ej(0, [0, 0]), ej(1, [5, 6]), ej(2, [0])), '20', 'al acabarlo, el siguiente');
+  assert.equal(toca(ej(0, [0, 0]), ej(1, [5, 6]), ej(2, [7])), '00', 'y al final lo que se brincó');
+  const A = (a, b) => toca(ej(0, a, 'A'), ej(1, b, 'A'), ej(2, [0]));
+  assert.deepEqual([A([0, 0], [0, 0]), A([1, 0], [0, 0]), A([1, 0], [2, 0]), A([1, 3], [2, 0]), A([1, 3], [2, 4])], ['00', '10', '01', '11', '20']);
+  assert.equal(A([1, 0, 0], [2]), '01', 'si uno de los dos tiene más series, se terminan');
+  assert.equal(toca(ej(0, [1]), ej(1, [2])), null);
 });
 
 test('descanso por tipo; en superserie, sin descanso hasta el último del grupo', () => {
