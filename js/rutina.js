@@ -663,21 +663,23 @@ export function desdeIA(r, catalogo, lineas = null) {
     const ejercicios = (Array.isArray(x?.ejercicios) ? x.ejercicios : []).slice(0, 30).map((e) => {
       const nombre = texto(e?.nombre, 60) || texto(e?.original, 60), dice = texto(e?.original, 160) || nombre;
       if (!/[a-z]{3}/.test(norm(nombre))) return null;
-      const a = buscarEjercicio(ind, nombre), b = buscarEjercicio(ind, leerRenglon(dice).nombre || ''), hallado = a?.seguro ? a : b?.seguro ? b : a || b, dudas = [];
+      const renglon = leerRenglon(dice), a = buscarEjercicio(ind, nombre), b = buscarEjercicio(ind, renglon.nombre || ''), hallado = a?.seguro ? a : b?.seguro ? b : a || b, dudas = [];
       if (hallado && (!hallado.seguro || (a?.seguro && b?.seguro && a.id !== b.id))) dudas.push('ejercicio');
       const series = (Array.isArray(e.series) ? e.series : []).flatMap((s) => {
         const reps = entero(s?.reps, 1, 300), max = entero(s?.repsMax, 1, 300), valor = decimal(s?.peso, 0, 1000), pct = entero(s?.pct, 20, 110), rir = entero(s?.rir, 0, 10);
         return Array.from({ length: entero(s?.n, 1, SERIES_MAX) || 1 }, () => ({ reps, ...(max > reps ? { max } : {}), ...(TIPOS_SERIE.has(s?.tipo) ? { tipo: s.tipo } : {}), ...(valor !== null ? { valor, unidad: s.unidad === 'lb' ? 'lb' : s.unidad === 'kg' ? 'kg' : null } : {}), ...(pct ? { pct } : {}), ...(rir !== null ? { rir } : {}) }));
       }).slice(0, SERIES_MAX);
       if (!series.length) { dudas.push('series'); series.push({ reps: null }, { reps: null }, { reps: null }); }
-      const tiempo = e.tiempo === 's' || e.tiempo === 'min' ? e.tiempo : null, nota = texto(e.nota, 200);
+      // «3x12 @ 60 s»: a veces la IA cree que la serie dura eso y se come el descanso; la frase original lo aclara
+      const confundido = !e.descanso && renglon.descanso > 0 && !renglon.tiempo && renglon.grupos.length > 0;
+      const tiempo = !confundido && (e.tiempo === 's' || e.tiempo === 'min') ? e.tiempo : null, nota = texto(e.nota, 200);
       if (!series.some((s) => s.reps || s.tipo === 'fallo') && !/metros/i.test(nota)) dudas.push('reps');
       if (fuente) {
         const palabras = norm(dice).match(/[a-z]{4,}/g) || [];
         if (palabras.length && palabras.filter((p) => fuente.includes(p)).length < palabras.length / 2) dudas.push('inventado');
         else if (series.some((s) => [s.reps, s.max, s.valor].some((v) => v && !dichos.has(v)))) dudas.push('dato');
       }
-      const descanso = entero(e.descanso, 1, 1800), letra = /^[A-E]$/.test(e.superserie || '') ? e.superserie : null;
+      const descanso = entero(confundido ? renglon.descanso : e.descanso, 1, 1800), letra = /^[A-E]$/.test(e.superserie || '') ? e.superserie : null;
       const nuevo = hallado ? null : { grupo: GRUPOS.has(e.grupo) ? e.grupo : adivinar(nombre).grupo, equipo: EQUIPOS.has(e.equipo) ? e.equipo : adivinar(nombre).equipo };
       return { nombre, dice, ejercicioId: hallado?.id || null, nuevo, series: series.length, plan: compactarPlan(series), ...(descanso ? { descanso } : {}), ...(tiempo ? { tiempo } : {}), nota, superserie: letra, dudas };
     }).filter(Boolean);

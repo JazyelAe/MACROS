@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { leerRutina, leerRenglon, leerTiempo, distinguir, nombreSegunMusculos } from '../../js/rutina.js';
+import { leerRutina, leerRenglon, leerTiempo, distinguir, nombreSegunMusculos, desdeIA } from '../../js/rutina.js';
 import { textoPlan, compactarPlan, serieDelPlan, pesoDelPlan, textoDescanso } from '../../js/plan.js';
 
 const { ejercicios } = JSON.parse(readFileSync('datos/ejercicios.json', 'utf8'));
@@ -161,4 +161,16 @@ test('plan: se guarda compacto y se usa serie por serie', () => {
   assert.equal(pesoDelPlan({ pct: 72 }, { ...ej, records: {} }), null);
   assert.equal(pesoDelPlan({ valor: 50 }, { ...ej, unidad: 'lb' }), 50);
   assert.deepEqual([45, 60, 90, 120].map(textoDescanso), ['45 s', '1 min', '1:30 min', '2 min']);
+});
+
+test('si la IA confunde el descanso con la duración, manda la frase original', () => {
+  const uno = (original, x) => desdeIA({ rutinas: [{ nombre: 'Día', dias: [], ejercicios: [{ nombre: original.split(/\s\d/)[0], original, series: [{ n: 3, reps: 12 }], tiempo: null, descanso: null, ...x }] }] }, catalogo).rutinas[0].ejercicios[0];
+  const e = uno('Aperturas con mancuernas 3x12 @ 60 s', { tiempo: 's' });
+  assert.deepEqual([e.tiempo, e.descanso], [undefined, 60]);
+  assert.equal(uno('Aperturas con mancuernas 3x12 @ 60 s', {}).descanso, 60, 'también si solo lo omitió');
+  assert.equal(uno('Remo con barra 4x10, descanso 90 s', { descanso: 90 }).descanso, 90);
+  const p = uno('Plancha 3x45 s', { series: [{ n: 3, reps: 45 }], tiempo: 's' });
+  assert.deepEqual([p.tiempo, p.descanso], ['s', undefined], 'lo que sí se mide en segundos se queda');
+  const q = uno('Plancha 3x45 s @ 60 s', { series: [{ n: 3, reps: 45 }], tiempo: 's', descanso: 60 });
+  assert.deepEqual([q.tiempo, q.descanso], ['s', 60]);
 });
