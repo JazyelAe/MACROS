@@ -51,10 +51,10 @@ function aplicarLado() {
 function tapaAlgo() {
   const l = lado.getBoundingClientRect(), x = l.right + boton.offsetLeft - lado.offsetWidth, y = l.top, n = boton.offsetWidth;
   for (const [i, j] of [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5], [0.5, 0.1], [0.5, 0.9], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) {
-    const e = document.elementsFromPoint(x + n * i, y + n * j).find((k) => !lado.contains(k))?.closest('#app :is(button, a, input, select, textarea, summary, label, .historia-numeros b)');
+    const e = document.elementsFromPoint(x + n * i, y + n * j).find((k) => !lado.contains(k))?.closest('#app :is(button, a, input, select, textarea, summary, label, .historia-numeros b, .ejs b)');
     if (!e) continue;
     const r = e.getBoundingClientRect(), cubre = (Math.min(r.right, x + n) - Math.max(r.left, x)) * (Math.min(r.bottom, y + n) - Math.max(r.top, y)) / (r.width * r.height);
-    if (cubre > (e.matches('.boton, input, select, textarea, .historia-numeros b') ? 0.04 : 0.22)) return true;
+    if (cubre > (e.matches('.boton, input, select, textarea, .historia-numeros b, .ejs b') ? 0.04 : 0.22)) return true;
   }
   return false;
 }

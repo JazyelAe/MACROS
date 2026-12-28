@@ -16,6 +16,7 @@ navegador: falta probarlo en un iPhone real.
 | Días, semanas y meses | Se deslizan de lado y el contenido sigue al dedo. Las flechas se quedan |
 | Agua y Sueño | 14 barras que se recorren con el dedo. La tabla queda en *Ver tabla* |
 | Progreso | Abre con la semana: el cuerpo y tres números. Sale de inmediato y cada dato llega a su lugar; después de entrenar, los músculos se encienden y los números ruedan. Peso, metas y reportes, a un toque |
+| Cuerpo de Progreso | Dibujo nuevo con 69 músculos por separado, en vez de 14 zonas planas. El verde sube sin escalones; al tocar uno dice cuál es y con qué grupo se cuenta |
 | Metas | Un solo lugar con dos partes: *Diarias* y *A futuro*. Cada meta enseña su camino |
 | Rutinas y ejercicios | Un renglón por ejercicio que se abre y se arrastra. Los músculos se eligen en botones que se deslizan |
 | Pesita y avisos | Se hace a un lado si taparía un botón. Los mensajes salen por arriba del descanso |

@@ -342,7 +342,8 @@ function reemplazar(dir, opciones) {
 const alLado = deslizable(main, {
   hay: () => Boolean(flecha(-1) || flecha(1)), actual: () => puesta.cont, arriba: () => scrollY,
   armar: (d) => (flecha(d) ? vecina(flecha(d).getAttribute('href')) : null),
-  pasar: (d, cont) => { const v = vecinas.get(cont); guardadas.set(v.dir, v); reemplazar(v.dir, { pasoDado: 'nada' }); }
+  // La que llegó con el dedo se queda, aunque en ese momento haya cambiado algo: si no, saldrían las dos hasta armarla otra vez. `revisarDespues` la pone al día.
+  pasar: (d, cont) => { const v = vecinas.get(cont); guardadas.set(v.dir, { ...v, sello: sellar(v.ruta), cuando: Date.now() }); reemplazar(v.dir, { pasoDado: 'nada' }); }
 });
 main.addEventListener('click', (ev) => {
   const a = ev.target.closest('a[data-lado], [data-hermana]');

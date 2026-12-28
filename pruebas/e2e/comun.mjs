@@ -83,6 +83,22 @@ export async function cuentaLista(p, correo) {
   return uid;
 }
 
+/** Lee el cuerpo como se ve, pixel por pixel: { zona: { verde: de 0 a 1, claridad, x, y } }; x, y: un punto bien adentro del músculo, en la pantalla. */
+export const dibujo = (p, vista = 'frente', raiz = 'main .cuerpos') => p.evaluate(async ([vista, raiz]) => {
+  const { VISTAS, CELDA, LETRAS } = await import('./js/cuerpo-mapa.js'), { ancho, alto, columnas, zonas, mapa } = VISTAS[vista], c = document.querySelector(`${raiz} cuerpo-musculos[vista=${vista}]`), q = c.lienzo.getBoundingClientRect();
+  const m = []; for (let i = 0; i < mapa.length; i += 2) for (let n = LETRAS.indexOf(mapa[i + 1]) + 1; n; n--) m.push(LETRAS.indexOf(mapa[i]));
+  if (!c.lienzo.width) return null;
+  const d = c.lienzo.getContext('2d').getImageData(0, 0, ancho, alto).data, r = {};
+  m.forEach((id, k) => {
+    if (!id) return;
+    const i = k % columnas, j = (k / columnas) | 0, x = i * CELDA + CELDA / 2, y = j * CELDA + CELDA / 2, o = (y * ancho + x) * 4, z = (r[zonas[id - 1]] ||= { n: 0, verde: 0, claridad: 0, dentro: -1 });
+    z.n++; z.verde += (d[o + 1] - (d[o] + d[o + 2]) / 2) / 255; z.claridad += (d[o] + d[o + 1] + d[o + 2]) / 765;
+    let v = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) v += m[k + a * columnas + b] === id;
+    if (v > z.dentro) Object.assign(z, { dentro: v, x: q.left + x / ancho * q.width, y: q.top + y / alto * q.height });
+  });
+  for (const z of Object.values(r)) { z.verde = Math.round(Math.max(0, z.verde / z.n) * 1000) / 1000; z.claridad = Math.round(z.claridad / z.n * 1000) / 1000; }
+  return r;
+}, [vista, raiz]);
 /** Fecha local de la página (AAAA-MM-DD), con desplazamiento opcional en días. */
 export const fechaPagina = (p, dias = 0) => p.evaluate(async (d) => {
   const f = await import('./js/fechas.js');
@@ -91,8 +107,11 @@ export const fechaPagina = (p, dias = 0) => p.evaluate(async (d) => {
 
 export async function terminar(navegador, errores) {
   ok('Sin errores de JavaScript', errores.length === 0, errores.join(' | '));
-  await navegador.close();
+  const antesDe = (f, ms) => Promise.race([f, new Promise((si) => setTimeout(si, ms, 'tarde'))]);
+  for (const p of navegador.contexts().flatMap((c) => c.pages())) if (await antesDe(p.evaluate(() => true).catch(() => true), 6000) === 'tarde') ok('La app sigue respondiendo al final', false, p.url());
+  const cierre = await antesDe(navegador.close(), 8000);   // a veces el navegador de prueba no cierra solo, aunque la app ya contestó
   console.log(resultados.join('\n'));
+  if (cierre === 'tarde') { console.log('(el navegador de prueba no cerró solo)'); process.exit(); }
 }
 
 /** Captura de pantalla que además verifica que nada desborde a lo ancho (en el iPhone eso mueve toda la app). */

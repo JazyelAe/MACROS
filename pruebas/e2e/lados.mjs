@@ -15,14 +15,16 @@ await escribirFS(`users/${uid}/entrenos/e1`, { fecha: sem, inicio: 1, fin: 2, es
 await p.reload(); await p.locator('main .tarjeta').first().waitFor(); await p.waitForTimeout(1000);
 
 /* ---------- El dedo ---------- */
-const cdp = await contexto.newCDPSession(p), dedo = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y, id: 1 }] });
+const cdp = await contexto.newCDPSession(p), dedo = (type, x, y, timestamp) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y, id: 1 }], ...(timestamp ? { timestamp } : {}) });
 const ir = async (h, listo) => { await p.evaluate((x) => { location.hash = x; }, h); await p.locator(listo).first().waitFor().catch(async () => { await foto('error-lados'); throw new Error(`${h} sin ${listo}: ${(await p.locator('main').innerText()).replace(/\n+/g, ' / ').slice(0, 300)}`); }); await p.waitForTimeout(700); };
-/** Desliza `dx` px desde (x, y) en `ms`; a la mitad, `mide` lee cómo va. */
+/** Desliza `dx` px desde (x, y) en `ms`; a la mitad, `mide` lee cómo va. Cada movimiento lleva su hora: va a esa velocidad aunque la computadora esté
+    ocupada. */
 async function desliza(x, y, dx, { ms = 260, mide = null, dy = 0, n = 13 } = {}) {
-  await dedo('touchStart', x, y);
+  const t0 = Date.now() / 1000, hora = (i) => t0 + i * (ms || 40) / n / 1000;
+  await dedo('touchStart', x, y, hora(0));
   let r;
-  for (let i = 1; i <= n; i++) { await dedo('touchMove', x + dx * i / n, y + dy * i / n); if (ms) await p.waitForTimeout(ms / n); if (i === 9 && mide) r = await p.evaluate(mide); }
-  await dedo('touchEnd');
+  for (let i = 1; i <= n; i++) { await dedo('touchMove', x + dx * i / n, y + dy * i / n, hora(i)); if (ms) await p.waitForTimeout(ms / n); if (i === 9 && mide) r = await p.evaluate(mide); }
+  await dedo('touchEnd', undefined, undefined, hora(n + 0.5));
   return r;
 }
 const quieto = () => p.waitForFunction(() => !document.querySelector('.deslizando')), hash = () => p.evaluate(() => location.hash);

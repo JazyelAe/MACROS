@@ -137,7 +137,7 @@ try {
   await foto('52-metas');
   await p.click('a[data-ruta=progreso]');
   await p.locator('.historia:not(.por-llenar)').waitFor({ timeout: 10000 }); await p.locator('#lo-demas:not(.por-llenar)').waitFor();
-  ok('Progreso abre con la semana: el cuerpo y tres números', await p.locator('.historia svg.cuerpo').count() === 2 && await p.locator('.historia-numeros b').count() === 3);
+  ok('Progreso abre con la semana: el cuerpo y tres números', await p.locator('.historia cuerpo-musculos canvas').count() === 2 && await p.locator('.historia-numeros b').count() === 3);
   ok('Las metas se resumen en un renglón', /\d activas: /.test(await p.locator('#lo-demas a[href="#/metas"]').innerText()), (await p.locator('#lo-demas a[href="#/metas"]').innerText()).replace(/\n/g, ' '));
   await foto('53-progreso-historia');
   await p.locator('#lo-demas a[href="#/cuerpo"]').click();

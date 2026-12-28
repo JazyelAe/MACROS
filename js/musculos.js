@@ -4,6 +4,29 @@ export const MUSCULOS = {
   pecho: 'Pecho', espalda: 'Espalda', hombro: 'Hombro', biceps: 'Bíceps', triceps: 'Tríceps', cuadriceps: 'Cuádriceps', isquios: 'Isquiotibiales',
   gluteo: 'Glúteo', pantorrilla: 'Pantorrilla', abdomen: 'Abdomen', trapecio: 'Trapecio', antebrazo: 'Antebrazo', aductor: 'Aductores', lumbar: 'Espalda baja'
 };
+/** Cada músculo del dibujo (js/cuerpo-mapa.js): [nombre, grupo que lo pinta, 1 si es otro músculo y no tiene número propio]. Los del cuello no se pintan:
+    la app no tiene ejercicios que los trabajen. */
+export const ZONAS = {
+  trapecio_sup: ['Trapecio superior', 'trapecio'], trapecio_med: ['Trapecio medio', 'trapecio'], trapecio_inf: ['Trapecio inferior', 'trapecio'],
+  deltoides_ant: ['Deltoides anterior', 'hombro'], deltoides_lat: ['Deltoides lateral', 'hombro'], deltoides_post: ['Deltoides posterior', 'hombro'],
+  pectoral_clav: ['Pectoral, parte de arriba', 'pecho'], pectoral_est: ['Pectoral, centro y parte baja', 'pecho'],
+  biceps_largo: ['Bíceps, cabeza larga', 'biceps'], biceps_corto: ['Bíceps, cabeza corta', 'biceps'], braquial: ['Braquial', 'biceps', 1], coracobraquial: ['Coracobraquial', 'biceps', 1],
+  triceps_largo: ['Tríceps, cabeza larga', 'triceps'], triceps_lat: ['Tríceps, cabeza lateral', 'triceps'], triceps_med: ['Tríceps, cabeza medial', 'triceps'], anconeo: ['Ancóneo', 'triceps', 1],
+  braquiorradial: ['Braquiorradial', 'antebrazo'], extensor_radial: ['Extensor radial del carpo', 'antebrazo'], pronador: ['Pronador redondo', 'antebrazo'], flexor_radial: ['Flexor radial del carpo', 'antebrazo'],
+  palmar_largo: ['Palmar largo', 'antebrazo'], flexor_cubital: ['Flexor cubital del carpo', 'antebrazo'], flexor_dedos: ['Flexor de los dedos', 'antebrazo'], flexor_pulgar: ['Flexor del pulgar', 'antebrazo'],
+  extensor_dedos_mano: ['Extensor de los dedos', 'antebrazo'], extensor_cubital: ['Extensor cubital del carpo', 'antebrazo'], abductor_pulgar: ['Abductor largo del pulgar', 'antebrazo'],
+  tenar: ['Músculos del pulgar', 'antebrazo', 1], hipotenar: ['Músculos del meñique', 'antebrazo', 1], interoseo: ['Interóseo de la mano', 'antebrazo', 1],
+  recto_1: ['Recto abdominal, primer cuadro', 'abdomen'], recto_2: ['Recto abdominal, segundo cuadro', 'abdomen'], recto_3: ['Recto abdominal, tercer cuadro', 'abdomen'], recto_4: ['Recto abdominal, parte baja', 'abdomen'],
+  oblicuo: ['Oblicuo externo', 'abdomen', 1], serrato: ['Serrato anterior', 'abdomen', 1],
+  dorsal: ['Dorsal ancho', 'espalda'], infraespinoso: ['Infraespinoso', 'espalda', 1], redondo_menor: ['Redondo menor', 'espalda', 1], redondo_mayor: ['Redondo mayor', 'espalda', 1], romboides: ['Romboides', 'espalda', 1],
+  erectores: ['Erectores de la columna', 'lumbar'], gluteo_mayor: ['Glúteo mayor', 'gluteo'], gluteo_medio: ['Glúteo medio', 'gluteo', 1], tensor_fl: ['Tensor de la fascia lata', 'gluteo', 1],
+  recto_femoral: ['Recto femoral', 'cuadriceps'], vasto_lat: ['Vasto lateral', 'cuadriceps'], vasto_med: ['Vasto medial', 'cuadriceps'], sartorio: ['Sartorio', 'cuadriceps', 1], iliopsoas: ['Iliopsoas', 'cuadriceps', 1],
+  aductor_largo: ['Aductor largo', 'aductor'], aductor_mayor: ['Aductor mayor', 'aductor'], pectineo: ['Pectíneo', 'aductor', 1], gracil: ['Grácil', 'aductor', 1],
+  biceps_femoral: ['Bíceps femoral, cabeza larga', 'isquios'], biceps_femoral_corto: ['Bíceps femoral, cabeza corta', 'isquios'], semitendinoso: ['Semitendinoso', 'isquios'], semimembranoso: ['Semimembranoso', 'isquios'],
+  gemelo_med: ['Gemelo interno', 'pantorrilla'], gemelo_lat: ['Gemelo externo', 'pantorrilla'], soleo: ['Sóleo', 'pantorrilla'], tibial_ant: ['Tibial anterior', 'pantorrilla', 1], peroneo_largo: ['Peroneo largo', 'pantorrilla', 1],
+  extensor_dedos: ['Extensor de los dedos del pie', 'pantorrilla', 1], flexor_dedos_pie: ['Flexor de los dedos del pie', 'pantorrilla', 1],
+  ecom: ['Esternocleidomastoideo', null], escalenos: ['Escalenos', null], cuello_ant: ['Cuello, parte de enfrente', null], esplenio: ['Esplenio', null]
+};
 /** Los que se echan de menos si una semana quedan en cero; los demás casi siempre trabajan como ayuda. */
 const BASICOS = ['pecho', 'espalda', 'hombro', 'biceps', 'triceps', 'cuadriceps', 'isquios', 'gluteo', 'pantorrilla', 'abdomen'];
 
@@ -73,8 +96,8 @@ export function seriesPorMusculo(entrenos) {
   }
   return { series, detalle: Object.fromEntries(Object.entries(detalle).map(([m, d]) => [m, Object.values(d).sort((a, b) => b.series - a.series || a.nombre.localeCompare(b.nombre))])) };
 }
-/** 0 nada, 1 (menos de 6 series por semana), 2 (6 a 9.5) y 3 (10 o más). */
-export const nivelMusculo = (n) => (!(n > 0) ? 0 : n < 6 ? 1 : n < 10 ? 2 : 3);
+/** Series de la semana → qué tan verde, de 0 a 1: con la primera ya se nota y de ahí sube sin escalones. */
+export const intensidad = (n) => (n > 0 ? 0.16 + 0.84 * (1 - Math.exp(-n / 7)) : 0);
 /** Todos los músculos, del más trabajado al menos. */
 export const ordenMusculos = (series) => Object.keys(MUSCULOS).map((m) => [m, series[m] || 0]).sort((a, b) => b[1] - a[1]);
 

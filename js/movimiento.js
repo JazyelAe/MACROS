@@ -14,7 +14,7 @@ export const momentoDe = (i, ida, n = CUADROS) => ida * (PAUSA + (1 - 2 * PAUSA)
 export const losDelCentro = (l, centro, tope = TOPE) => (l.length <= tope ? l : [...l].sort((a, b) => Math.abs(a.y - centro) - Math.abs(b.y - centro)).slice(0, tope));
 
 /** Imagen lista para dibujarse; null si no se pudo bajar. */
-async function bajar(ruta) {
+export async function bajar(ruta) {
   try {
     const r = await fetch(ruta);
     if (!r.ok) return null;

@@ -1,5 +1,5 @@
 // Prueba e2e del principio y el final de un entrenamiento, y de las barras de Agua y Sueño. Uso: node pruebas/e2e/terminar.mjs [carpeta-capturas]
-import { ok, limpiarEmuladores, abrirNavegador, cuentaLista, terminar, escribirFS, fechaPagina, aceptar, BASE } from './comun.mjs';
+import { ok, limpiarEmuladores, abrirNavegador, cuentaLista, terminar, escribirFS, fechaPagina, aceptar, dibujo, BASE } from './comun.mjs';
 
 const CAPTURAS = process.argv[2];
 await limpiarEmuladores();
@@ -14,7 +14,7 @@ for (let i = 0; i < 14; i++) await escribirFS(`users/${uid}/dias/${await fechaPa
 await p.reload(); await p.locator('[data-empezar]').waitFor(); await p.waitForTimeout(1200);
 const pasos = async (accion, listo, ms = 900) => { await p.evaluate(() => { const R = self.R = { p: new Set(), on: true }; const f = () => { if (document.documentElement.dataset.paso) R.p.add(document.documentElement.dataset.paso); if (R.on) requestAnimationFrame(f); }; f(); }); await accion(); await p.locator(listo).first().waitFor(); await p.waitForTimeout(ms); return p.evaluate(() => { self.R.on = false; return [...self.R.p]; }); };
 
-await p.locator('a[data-ruta=progreso]').click(); await p.locator('main .historia:not(.por-llenar)').waitFor(); await p.waitForTimeout(900); await p.locator('a[data-ruta=hoy]').click(); await p.locator('main [data-empezar]').waitFor(); await p.waitForTimeout(700);
+await p.locator('a[data-ruta=progreso]').click(); await p.locator('main .historia:not(.por-llenar)').waitFor(); await p.waitForTimeout(900); const antes = (await dibujo(p)).pectoral_est.verde; await p.locator('a[data-ruta=hoy]').click(); await p.locator('main [data-empezar]').waitFor(); await p.waitForTimeout(700);
 
 /* ---------- Empezar ---------- */
 const crece = await pasos(() => p.locator('[data-empezar]').click(), '.serie');
@@ -43,9 +43,10 @@ ok('De ahí se llega al detalle', await p.evaluate(() => location.hash.startsWit
 
 /* ---------- Progreso ya lo sabe ---------- */
 { await p.evaluate(() => { const L = self.L = new Set(), f = () => { document.querySelectorAll('main .historia-numeros b').forEach((b, i) => { if (b.classList.contains('rodando')) L.add(i); }); self.idL = requestAnimationFrame(f); }; f(); });
-  await p.locator('a[data-ruta=progreso]').click(); await p.waitForFunction(() => document.querySelector('main .historia-numeros b')?.firstChild?.data === '1'); await p.waitForTimeout(900); await foto('progreso-tras-entrenar');
-  const r = await p.evaluate(() => { cancelAnimationFrame(self.idL); return { ruedan: [...self.L].sort().join(), n: [...document.querySelectorAll('main .historia-numeros b')].map((b) => b.textContent).join(), pintados: new Set([...document.querySelectorAll('main .historia [data-musculo] > :first-child:not(.m0)')].map((e) => e.parentElement.dataset.musculo)).size }; });
-  ok('Después de entrenar, en Progreso los números ruedan desde lo que decían y los músculos se pintan', r.ruedan === '0,1,2' && r.n === '1,4,1,920' && r.pintados >= 2, JSON.stringify(r)); }
+  await p.locator('a[data-ruta=progreso]').click(); await p.waitForFunction(() => document.querySelector('main .historia-numeros b')?.firstChild?.data === '1'); await p.waitForTimeout(1300); await foto('progreso-tras-entrenar');
+  const r = await p.evaluate(() => { cancelAnimationFrame(self.idL); return { ruedan: [...self.L].sort().join(), n: [...document.querySelectorAll('main .historia-numeros b')].map((b) => b.textContent).join(), }; }), d = await dibujo(p);
+  Object.assign(r, { antes, pecho: d.pectoral_est.verde, triceps: d.triceps_lat.verde, muslo: d.recto_femoral.verde });
+  ok('Después de entrenar, en Progreso los números ruedan desde lo que decían y los músculos se encienden', r.ruedan === '0,1,2' && r.n === '1,4,1,920' && antes < 0.02 && r.pecho > 0.12 && r.triceps > 0.05 && r.muslo < 0.02, JSON.stringify(r)); }
 
 /* ---------- Agua ---------- */
 await p.evaluate(() => { location.hash = '#/agua'; }); await p.locator('.b14').waitFor(); await p.waitForTimeout(900); await foto('agua-barras');

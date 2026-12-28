@@ -17,9 +17,11 @@ const seguir = async (accion, sel, ms = 700) => {
   return p.evaluate(() => { self.R.on = false; return self.R.y; });
 };
 const dedo = async (x, y0, y1, pasos = 8, pausa = 16) => {
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
-  for (let i = 1; i <= pasos; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + (y1 - y0) * i / pasos }] }); await p.waitForTimeout(pausa); }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // Cada movimiento lleva su hora: así va a la velocidad que dice, aunque la computadora esté ocupada.
+  const t0 = Date.now() / 1000, toca = (type, i, puntos) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: puntos, timestamp: t0 + i * pausa / 1000 });
+  await toca('touchStart', 0, [{ x, y: y0 }]);
+  for (let i = 1; i <= pasos; i++) { await toca('touchMove', i, [{ x, y: y0 + (y1 - y0) * i / pasos }]); await p.waitForTimeout(pausa); }
+  await toca('touchEnd', pasos + 0.5, []);
 };
 const abrirPeso = () => p.locator('#pesar').click(), caja = () => ventana.boundingBox();
 
@@ -47,7 +49,8 @@ await dedo(60, b.y + 12, b.y + 260);
 await p.waitForTimeout(420);
 ok('Jalarla hacia abajo la cierra', await p.locator('dialog').count() === 0);
 await abrirPeso(); await ventana.waitFor(); await p.waitForTimeout(400); b = await caja();
-for (let k = 0; k < 3 && await p.locator('dialog').count(); k++) { await dedo(60, b.y + 14, b.y + 70, 4, 8); await p.waitForTimeout(420); }   // con la computadora ocupada el empujón sale lento y no cuenta
+await dedo(60, b.y + 14, b.y + 70, 4, 8);
+await p.waitForTimeout(600);
 ok('Un empujón rápido también', await p.locator('dialog').count() === 0);
 await abrirPeso(); await ventana.waitFor(); await p.waitForTimeout(400); b = await caja();
 const texto = await ventana.locator('p').first().boundingBox();

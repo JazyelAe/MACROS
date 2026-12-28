@@ -1,91 +1,112 @@
-// Cuerpo de frente y de espalda con los músculos separados. Cada músculo toma el tono de su nivel (--m0 a --m3 en temas.css).
-// Se dibuja medio cuerpo (x ≥ 0) y se refleja.
-// [músculo, ángulo de las fibras, contorno, forma de cuadro]
-const FRENTE = [
- ['trapecio', 20, [[9,72],[14,80],[34,88],[43,92],[28,94],[13,93],[8,84]]],
- ['hombro', 75, [[42,94],[52,95],[57,104],[54,120],[48,131],[43,119],[39,105]]],
- ['hombro', 80, [[56,95],[66,102],[70,117],[67,133],[60,144],[54,134],[58,120],[61,106]]],
- ['pecho', 15, [[2,99],[18,95],[36,97],[39,107],[43,117],[24,111],[2,108]]],
- ['pecho', -8, [[2,111],[24,114],[44,121],[45,131],[37,142],[22,146],[6,142],[2,132]]],
- ['espalda', 70, [[47,134],[51,143],[48,159],[41,175],[40,164],[43,150]]],
- ['biceps', 68, [[49,135],[56,138],[64,154],[69,172],[66,183],[58,174],[51,156]]],
- ['triceps', 72, [[62,147],[69,136],[76,154],[79,174],[75,182],[70,166]]],
- ['antebrazo', 72, [[76,176],[84,188],[89,208],[92,232],[89,240],[83,218],[74,192]]],
- ['antebrazo', 72, [[66,188],[72,195],[80,216],[86,240],[84,246],[76,230],[67,208]]],
- ['abdomen', 0, [[2,150],[10,149],[18,151],[19,162],[11,164],[2,164]], true],
- ['abdomen', 0, [[2,167],[11,167],[19,166],[20,180],[11,183],[2,183]], true],
- ['abdomen', 0, [[2,186],[11,186],[20,184],[20,199],[11,203],[2,203]], true],
- ['abdomen', 80, [[2,206],[12,206],[20,203],[21,220],[14,238],[5,250],[2,250]], true],
- ['abdomen', -35, [[23,152],[31,147],[34,153],[29,160],[23,161]]],
- ['abdomen', -35, [[24,164],[34,156],[38,162],[34,172],[24,174]]],
- ['abdomen', 60, [[24,178],[36,172],[37,188],[38,206],[42,220],[34,232],[24,232],[23,208]]],
- ['gluteo', 60, [[43,224],[48,236],[49,250],[42,244],[35,236]]],
- ['aductor', 65, [[4,260],[15,247],[25,254],[22,282],[15,306],[9,298],[4,278]]],
- ['cuadriceps', 85, [[29,246],[38,256],[41,288],[37,322],[31,337],[25,318],[22,290],[26,266]]],
- ['cuadriceps', 88, [[44,250],[53,268],[55,300],[49,330],[41,344],[38,330],[43,304],[42,272]]],
- ['cuadriceps', 65, [[20,298],[24,320],[29,339],[27,350],[18,350],[12,334],[14,314]]],
- ['pantorrilla', 86, [[34,372],[39,384],[38,412],[33,438],[29,440],[29,410],[30,386]]],
- ['pantorrilla', 82, [[43,370],[50,388],[48,412],[40,436],[41,410],[42,388]]],
- ['pantorrilla', 84, [[21,370],[27,386],[26,410],[25,430],[17,406],[15,386]]],
-];
-const ESPALDA = [
- ['trapecio', 60, [[2,68],[9,72],[14,83],[36,91],[45,96],[30,102],[18,113],[10,134],[2,160]]],
- ['hombro', 75, [[48,95],[60,97],[69,110],[69,128],[61,142],[55,128],[46,114],[38,104]]],
- ['espalda', 25, [[22,115],[35,107],[47,119],[53,132],[42,138],[28,132],[19,124]]],
- ['espalda', 55, [[14,133],[27,136],[41,142],[53,137],[51,155],[43,176],[34,197],[21,206],[9,186],[6,160]]],
- ['lumbar', 88, [[2,166],[6,176],[12,197],[21,210],[18,226],[9,233],[2,236]]],
- ['abdomen', 60, [[36,200],[40,212],[42,222],[32,224],[23,222],[25,209]]],
- ['triceps', 70, [[55,142],[62,147],[68,164],[70,181],[64,180],[57,166],[52,151]]],
- ['triceps', 72, [[68,135],[76,150],[79,170],[76,182],[72,172],[69,157],[63,144]]],
- ['antebrazo', 72, [[76,178],[84,190],[89,210],[92,232],[89,240],[83,220],[74,194]]],
- ['antebrazo', 72, [[66,186],[72,195],[80,216],[86,240],[84,246],[76,230],[67,208]]],
- ['gluteo', 30, [[24,226],[40,226],[48,240],[47,253],[32,241],[13,233]]],
- ['gluteo', 40, [[2,239],[13,236],[29,243],[45,257],[49,272],[40,285],[22,287],[7,281],[2,264]]],
- ['aductor', 85, [[4,287],[9,294],[13,316],[14,332],[8,316],[4,300]]],
- ['isquios', 86, [[31,291],[47,285],[54,302],[51,328],[47,352],[41,350],[37,326],[32,308]]],
- ['isquios', 88, [[11,289],[27,291],[31,312],[35,334],[31,350],[23,355],[18,334],[14,310]]],
- ['pantorrilla', 86, [[36,361],[46,360],[52,381],[49,403],[42,412],[36,398],[35,378]]],
- ['pantorrilla', 86, [[20,362],[32,361],[33,380],[33,402],[25,416],[17,400],[15,380]]],
- ['pantorrilla', 88, [[25,421],[35,406],[42,417],[38,436],[33,446],[28,436]]],
-];
-const CAB = [[0,8],[11,10],[19,20],[20,34],[17,48],[9,60],[0,64]], CUELLO = [[0,50],[9,50],[13,62],[14,76],[20,90],[0,94]];
-const MANO = [[87,246],[95,244],[101,256],[104,272],[101,287],[95,288],[90,272]];
-const PIE = [[25,444],[37,442],[44,456],[48,467],[38,472],[25,469]], TALON = [[25,446],[38,446],[42,460],[38,470],[26,470]];
-const ROT = [[24,351],[34,347],[40,353],[38,364],[30,368],[22,362]];
-const TORSO = [[0,70],[30,88],[60,96],[56,130],[50,150],[42,176],[38,200],[44,224],[49,246],[50,268],[30,268],[8,262],[0,254]];
-const MUSLO = [[6,262],[48,250],[53,290],[48,340],[42,362],[47,385],[42,420],[36,444],[27,444],[20,405],[20,362],[14,330]];
-const BRAZO = [[52,100],[66,110],[74,150],[80,180],[90,212],[93,246],[86,248],[76,226],[66,196],[54,160]];
-const ENTREPIERNA = [[0,250],[14,262],[12,290],[5,300],[0,292]];
-/** Curva cerrada que pasa por todos los puntos. */
-function curva(p, tension = 6) {
-  const n = p.length, q = (i) => p[(i + n) % n];
-  let d = `M${p[0]}`;
-  for (let i = 0; i < n; i++) {
-    const [a, b, c, e] = [q(i - 1), q(i), q(i + 1), q(i + 2)];
-    d += `C${[b[0] + (c[0] - a[0]) / tension, b[1] + (c[1] - a[1]) / tension, c[0] - (e[0] - b[0]) / tension, c[1] - (e[1] - b[1]) / tension, ...c].map((v) => Math.round(v * 10) / 10)}`;
+// Cuerpo de frente y de espalda, con cada músculo por separado: <cuerpo-musculos vista="frente" series='{"pecho":9}'>. Abajo va el dibujo en gris y encima el
+// verde de cada músculo con su propia intensidad; ese verde trae sus fibras, así que nunca las tapa. Las imágenes y js/cuerpo-mapa.js salen de tools/cuerpo.
+import { VISTAS, CELDA, LETRAS } from '../cuerpo-mapa.js';
+import { MUSCULOS, ZONAS, intensidad } from '../musculos.js';
+import { bajar } from '../movimiento.js';
+import { sinMovimiento } from '../transicion.js';
+
+const FUNDE = 700, DURAN = 5 * 60000;
+const hojas = new Map(), vivos = new Set();   // archivo → imagen lista, o su promesa · los que están en la página
+const lista = (n) => { const h = hojas.get(n); return h && !(h instanceof Promise) ? h : null; };
+function traer(n) {
+  if (!hojas.has(n)) hojas.set(n, bajar(`img/cuerpo/${n}.webp`).then((i) => { if (i) hojas.set(n, i); else hojas.delete(n); return i; }));
+  return hojas.get(n);
+}
+const soltar = (cuales) => { for (const [n, h] of hojas) if (cuales(n)) { h.close?.(); hojas.delete(n); } };
+const esClaro = () => document.documentElement.dataset.modo === 'claro';
+
+const mapas = {};   // vista → qué músculo hay en cada celda
+function mapa(vista) {
+  if (mapas[vista]) return mapas[vista];
+  const { columnas, alto, mapa: s } = VISTAS[vista], m = new Uint8Array(columnas * Math.ceil(alto / CELDA));
+  for (let i = 0, k = 0; i < s.length; i += 2) { const n = LETRAS.indexOf(s[i + 1]) + 1; m.fill(LETRAS.indexOf(s[i]), k, k += n); }
+  return (mapas[vista] = m);
+}
+const iguales = (a, b) => Object.keys(MUSCULOS).every((m) => (a[m] || 0) === (b[m] || 0));
+
+class Cuerpo extends HTMLElement {
+  #nivel = {}; #meta = {}; #cuadro = 0; #aclara = '';   // nivel: qué tan verde va cada grupo, ahora y al terminar · aclara: zona o grupo elegido
+  connectedCallback() {
+    const nuevo = !this.lienzo, { ancho, alto } = VISTAS[this.vista = this.getAttribute('vista')];
+    if (nuevo) { this.append(this.lienzo = document.createElement('canvas')); this.setAttribute('role', 'img'); }
+    Object.assign(this.lienzo, { width: ancho, height: alto });
+    vivos.add(this);
+    if (nuevo) this.poner(JSON.parse(this.getAttribute('series') || '{}')); else this.repintar();
   }
-  return d + 'Z';
+  /** Lo que no está en la página no ocupa memoria: al volver se pinta otra vez en el mismo cuadro. */
+  disconnectedCallback() {
+    vivos.delete(this); cancelAnimationFrame(this.#cuadro); this.#nivel = this.#meta;
+    this.lienzo.width = this.lienzo.height = 0;
+    setTimeout(() => { if (!vivos.size) soltar(() => true); }, DURAN);
+  }
+  /** series: { grupo: cuántas }. `suave`: el verde aparece poco a poco. */
+  poner(series, { suave = false } = {}) {
+    this.#meta = Object.fromEntries(Object.keys(MUSCULOS).map((m) => [m, intensidad(series[m])]));
+    const hay = Object.keys(MUSCULOS).filter((m) => series[m] > 0).sort((a, b) => series[b] - series[a]).map((m) => MUSCULOS[m].toLowerCase());
+    this.setAttribute('aria-label', `Cuerpo de ${this.getAttribute('vista') === 'frente' ? 'frente' : 'espalda'}. ${hay.length ? `En verde: ${hay.join(', ')}.` : 'Nada trabajado.'}`);
+    cancelAnimationFrame(this.#cuadro);
+    if (suave && this.isConnected && !document.hidden && !sinMovimiento() && !iguales(this.#nivel, this.#meta)) { this.#fundir(); return; }
+    this.#nivel = this.#meta;
+    if (this.isConnected) this.repintar();
+  }
+  /** Aclara un músculo (zona) o todos los de un grupo. */
+  elegir(cual) { if (cual === this.#aclara) return; this.#aclara = cual || ''; if (this.isConnected) this.repintar(); }
+  get #archivo() { return `${this.vista}${this.hasAttribute('claro') || esClaro() ? '-claro' : ''}`; }
+  get #faltan() { const n = this.#archivo; return [n, ...(this.#aclara || Object.values(this.#meta).some(Boolean) || Object.values(this.#nivel).some(Boolean) ? [`${n}-verde`] : [])].filter((x) => !lista(x)); }
+  repintar() {
+    const faltan = this.#faltan;
+    if (!faltan.length) { this.#pintar(); return; }
+    Promise.all(faltan.map(traer)).then((l) => {
+      this.classList.toggle('falta', !l.every(Boolean));
+      if (!l.every(Boolean) || !this.isConnected) return;
+      this.repintar();
+      if (!sinMovimiento()) this.lienzo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });   // llegó después que la pantalla
+    });
+  }
+  async #fundir() {
+    const de = { ...this.#nivel }, a = this.#meta;
+    await Promise.all(this.#faltan.map(traer));
+    if (!this.isConnected || a !== this.#meta) return;
+    let t0 = 0;
+    const paso = (t) => {
+      t0 ||= t;
+      const u = Math.min(1, (t - t0) / FUNDE), e = u * u * (3 - 2 * u);
+      this.#nivel = u < 1 ? Object.fromEntries(Object.keys(a).map((m) => [m, (de[m] || 0) + (a[m] - (de[m] || 0)) * e])) : a;
+      this.#pintar();
+      if (u < 1) this.#cuadro = requestAnimationFrame(paso);
+    };
+    this.#cuadro = requestAnimationFrame(paso);
+  }
+  #pintar() {
+    const n = this.#archivo, gris = lista(n), verde = lista(`${n}-verde`), { ancho, alto, zonas, piezas } = VISTAS[this.vista], g = this.lienzo.getContext('2d');
+    if (!gris) return;
+    const poner = (c, [, x, y, w, h, u, v]) => c.drawImage(verde, u, v, w, h, x, y, w, h);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, ancho, alto); g.drawImage(gris, 0, 0);
+    if (!verde) return;
+    for (const p of piezas) { const a = this.#nivel[ZONAS[zonas[p[0]]][1]] || 0; if (a > 0.004) { g.globalAlpha = a; poner(g, p); } }
+    const elegidas = this.#aclara ? piezas.filter((p) => zonas[p[0]] === this.#aclara || ZONAS[zonas[p[0]]][1] === this.#aclara) : [];
+    if (!elegidas.length) return;
+    // Se aclara, esté gris o verde, y lleva un contorno fino: el dibujo de su silueta corrido hacia todos lados, menos ella misma.
+    const [silueta, orilla] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: ancho, height: alto }).getContext('2d')), claro = n.endsWith('-claro');
+    const de = (c, modo, color) => { c.globalCompositeOperation = modo; c.fillStyle = color; c.fillRect(0, 0, ancho, alto); };
+    elegidas.forEach((p) => { for (let i = 0; i < 3; i++) poner(silueta, p); });   // tres veces: que el tendón, casi transparente, también cuente
+    de(silueta, 'source-in', '#fff');
+    for (let a = 0; a < 12; a++) orilla.drawImage(silueta.canvas, 5 * Math.cos(a * Math.PI / 6), 5 * Math.sin(a * Math.PI / 6));
+    orilla.globalCompositeOperation = 'destination-out'; orilla.drawImage(silueta.canvas, 0, 0);
+    de(orilla, 'source-in', claro ? '#000' : '#fff');
+    g.globalAlpha = 0.6; g.globalCompositeOperation = 'overlay'; g.drawImage(silueta.canvas, 0, 0);
+    g.globalAlpha = 0.9; g.globalCompositeOperation = 'source-over'; g.drawImage(orilla.canvas, 0, 0);
+    silueta.canvas.width = orilla.canvas.width = 0;
+  }
+  /** Qué músculo hay en ese punto de la pantalla; si el dedo cae en una orilla, el más cercano. */
+  zonaEn(cx, cy) {
+    const { ancho, alto, columnas, zonas } = VISTAS[this.vista], r = this.lienzo.getBoundingClientRect(), m = mapa(this.vista), x = (cx - r.left) / r.width * ancho / CELDA, y = (cy - r.top) / r.height * alto / CELDA;
+    for (let d = 0; d <= 3; d += 0.5) for (let a = 0; a < (d ? 12 : 1); a++) {
+      const i = Math.floor(x + d * Math.cos(a * Math.PI / 6)), j = Math.floor(y + d * Math.sin(a * Math.PI / 6)), id = i >= 0 && i < columnas && j >= 0 ? m[j * columnas + i] : 0;
+      if (id) return zonas[id - 1];
+    }
+    return null;
+  }
 }
-const CABEZA = curva([...CAB, ...CAB.slice(1, -1).reverse().map(([x, y]) => [-x, y])]);
-const VISTAS = Object.fromEntries([['frente', FRENTE, [PIE]], ['espalda', ESPALDA, [TALON, ENTREPIERNA]]].map(([v, m, propio]) => [v, {
-  contorno: [TORSO, MUSLO, BRAZO, MANO, CUELLO, ...propio, ...m.map((x) => x[2])].map((p) => `<path d="${curva(p)}"/>`).join(''),
-  musculos: m.map(([g, angulo, p, cuadro]) => ({ g, angulo: cuadro && !angulo ? null : angulo, d: curva(p, cuadro ? 11 : 6) }))
-}]));
-const DETALLE = {
-  frente: `<path class="rotula" d="${curva(ROT)}"/><path class="detalle" d="M4 92L12 68M4 95q18 -4 38 -2M36 456l4 11M32 458l2 12M94 270l2 15M98 268l2 15M4 33h8M0 45h4M0 51h6"/>`,
-  espalda: '<path class="detalle" d="M33 446v14M26 356q8 5 16 0M94 270l2 15M98 268l2 15"/>'
-};
-let serie = 0;
-/** vista: 'frente' o 'espalda'. niveles: {músculo: 0–3}. elegido: músculo con contorno. */
-export function cuerpo(vista, niveles = {}, { elegido = null, nombre = '' } = {}) {
-  const id = `cuerpo${++serie}`, { contorno, musculos } = VISTAS[vista];
-  const angulos = [...new Set(musculos.map((m) => m.angulo).filter((a) => a !== null))];
-  const pintar = (m) => `<g data-musculo="${m.g}"${m.g === elegido ? ' class="elegido"' : ''}><path class="m${niveles[m.g] || 0}" d="${m.d}"/>${m.angulo === null ? '' : `<path fill="url(#${id}f${m.angulo})" d="${m.d}"/>`}</g>`;
-  // El elegido va al final para que su contorno quede encima.
-  const medio = [...musculos].sort((a, b) => (a.g === elegido) - (b.g === elegido)).map(pintar).join('');
-  return `<svg class="cuerpo" viewBox="-112 2 224 476" role="img" aria-label="${nombre || (vista === 'frente' ? 'Cuerpo de frente' : 'Cuerpo de espalda')}">
-    <defs>${angulos.map((a) => `<pattern id="${id}f${a}" width="6" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(${a})"><rect class="fibra" width="6" height=".8"/></pattern>`).join('')}
-      <g id="${id}b">${contorno}</g></defs>
-    <g class="borde"><use href="#${id}b"/><use href="#${id}b" transform="scale(-1 1)"/></g><g class="piel"><use href="#${id}b"/><use href="#${id}b" transform="scale(-1 1)"/></g>
-    <path class="cabeza" d="${CABEZA}"/><g>${medio}${DETALLE[vista]}</g><g transform="scale(-1 1)">${medio}${DETALLE[vista]}</g></svg>`;
-}
+customElements.define('cuerpo-musculos', Cuerpo);
+new MutationObserver(() => { soltar((n) => n.includes('-claro') !== esClaro()); vivos.forEach((c) => c.repintar()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-modo'] });

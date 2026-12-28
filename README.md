@@ -70,7 +70,7 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Foto de perfil**: al elegirla la mueves y la acercas para recortarla. Toca la tuya o la de un amigo para verla en grande.
 - **Mis récords** (arriba en tu perfil): los 3 que elijas, con lo que subieron en 30 días.
 - **Racha**: cada día que entrenas suma y la llama enciende a los 3 días; crece a los 7, 30 y 100. Los descansos de tus rutinas no la rompen: se rompe si te saltas un día que tocaba, salvo que lo cambies por el de antes o el de después. Sin días asignados puedes descansar hasta 2 seguidos. Abajo están la cuadrícula de 4 meses y el resumen del mes.
-- **Músculos de la semana** (Progreso): cuerpo de frente y de espalda, más verde con más series (1 a 5, 6 a 9, 10 o más). El músculo que ayuda cuenta media serie. Tócalo para ver qué ejercicios lo trabajaron; desliza de lado para ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
+- **Músculos de la semana** (Progreso): cuerpo de frente y de espalda con 69 músculos por separado, cada uno más verde con más series. El que ayuda cuenta media serie. Toca uno para saber cuál es, con qué grupo se cuenta y qué ejercicios lo trabajaron. La app cuenta 14 grupos: los músculos sin número propio (infraespinoso, serrato, tibial…) se pintan con el suyo, y el cuello se queda en gris porque no hay ejercicios que lo trabajen; desliza de lado para ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
 - **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario, tu racha, tus récords y cuánto entrenaste cada día (series, volumen y minutos). **Nunca** tu peso, comidas, sueño, estudios, músculos ni notas.
 - **Comparar**: tabla por ejercicio y duelo uno a uno. *Fuerza total* usa kilos (1RM estimado o mejor peso). *Fuerza relativa* usa puntos DOTS (peso corporal y sexo) y solo aparece quien la activa: con los puntos y los kilos alguien podría calcular su peso aproximado. Solo se comparan los ejercicios de la biblioteca que tengan peso.
 - **Novedades** (la campana de tu perfil): quién te dio 💪, comentó, te respondió donde comentaste o aceptó tu solicitud, y en qué entrenamiento; también quién cambió de nombre de usuario. Tócala y llegas directo: la publicación se abre con ese comentario, o con quiénes te dieron 💪, resaltado. Con verlas basta: el número se quita solo.
@@ -245,6 +245,7 @@ node pruebas/e2e/pesita.mjs                   # la pesita no tapa botones en 26 
 ```
 - `npm run servir` levanta la app con la misma política de seguridad que en producción; con `node tools/servir.mjs 3000 --como-pages` responde como GitHub Pages (comprimido y con caché), para medir velocidad.
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`. También genera `js/vendor/avisos.js` (Cloud Messaging), que se carga solo al activar los avisos.
+- El cuerpo de Progreso (`img/cuerpo`, 1 MB, y `js/cuerpo-mapa.js`) se rehace con `python tools/cuerpo/exportar.py` (numpy y pillow, unos 4 minutos). Si cambia, súbele el número a `CACHE_IMG` en `sw.js`.
 - La pantalla de carga son cuadros ya dibujados, sobre negro y sobre blanco (`img/carga`, 2.2 MB). Se rehacen con `node tools/carga/figura.mjs <carpeta>` y `node tools/carga/cuadros.mjs <carpeta>` en una computadora con tarjeta gráfica.
 - Los íconos se generan con `npm run iconos` desde el dibujo de `js/ui/pesa.js`.
 - `js/vendor/zxing.js` es el lector de códigos de barras y QR (y el generador de QR) ZXing (Apache-2.0), se carga solo al usarlo: `npm run vendor:zxing`.
@@ -291,14 +292,15 @@ Lo que no se puede probar en un navegador de computadora:
 27. **Aviso al salir**: abre la burbuja y acepta el aviso. Sal de la app a media rutina: debe aparecer uno para volver, y quitarse al regresar. Repite con el teléfono bloqueado y en modo avión.
 28. **Nombre de usuario**: *Editar perfil*, cámbialo y pide a un amigo que revise sus *Novedades*.
 29. **Cambiar de pantalla**: entra a *Agua* desde Hoy y regresa deslizando desde la orilla izquierda. Debe verse una sola animación, la del iPhone, y quedar donde ibas. Repite con la flecha ‹.
-30. **Deslizar de lado**: en *Comida* cambia de día con el dedo, desde el centro de la pantalla: el día siguiente llega pegado. Suelta a medias: regresa. Prueba también *Músculos* y el calendario.
-31. **Ventanas**: abre *Registrar* en Hoy y jálala hacia abajo desde cualquier parte. Con el teclado abierto debe quedar justo encima de él.
-32. **Series**: marca una. La palomita, el renglón verde y el descanso deben salir en el mismo instante.
-33. **Ordenar**: en el editor de una rutina deja el dedo sobre un ejercicio y arrástralo. No debe salir el menú de copiar ni moverse la pantalla.
-34. **Reducir movimiento**: actívalo en *Ajustes → Accesibilidad → Movimiento*: los cambios de pantalla quedan en un fundido corto.
+30. **Cuerpo**: en *Progreso* los músculos se encienden al entrar y el dibujo crece al pasar a *Músculos*. Toca varios, también los chicos: el nombre debe ser el que tocaste. Pruébalo en modo avión, en claro y con *Exportar PDF* de un reporte semanal, que siempre sale sobre blanco.
+31. **Deslizar de lado**: en *Comida* cambia de día con el dedo, desde el centro de la pantalla: el día siguiente llega pegado. Suelta a medias: regresa. Prueba también *Músculos* y el calendario.
+32. **Ventanas**: abre *Registrar* en Hoy y jálala hacia abajo desde cualquier parte. Con el teclado abierto debe quedar justo encima de él.
+33. **Series**: marca una. La palomita, el renglón verde y el descanso deben salir en el mismo instante.
+34. **Ordenar**: en el editor de una rutina deja el dedo sobre un ejercicio y arrástralo. No debe salir el menú de copiar ni moverse la pantalla.
+35. **Reducir movimiento**: actívalo en *Ajustes → Accesibilidad → Movimiento*: los cambios de pantalla quedan en un fundido corto.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
 - Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
-- Dibujos de ejercicios y pantalla de carga: propios, generados con una figura en 3D hecha para esta app (`tools/figuras` y `tools/carga`). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
+- Cuerpo de Progreso: propio, dibujado con código (`tools/cuerpo`). Dibujos de ejercicios y pantalla de carga: propios, generados con una figura en 3D hecha para esta app (`tools/figuras` y `tools/carga`). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
 - Lector de estudios: PDF.js y Tesseract.js (Apache-2.0). Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).

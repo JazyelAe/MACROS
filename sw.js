@@ -6,8 +6,8 @@
 const VERSION = 'v25';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
-// Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian. Las miniaturas se bajan todas
-// (1 MB); los movimientos, al verlos y los de tus rutinas (js/ui/ilustracion.js).
+// Dibujos de ejercicios y del cuerpo: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian. Las miniaturas y el
+// cuerpo se bajan todos (2 MB); los movimientos, al verlos y los de tus rutinas (js/ui/ilustracion.js).
 const CACHE_IMG = `${PREFIJO}img-v3`;
 // Lector de estudios (PDF y fotos, unos 8 MB): se baja solo la primera vez que se usa y se conserva entre versiones.
 const CACHE_LECTOR = `${PREFIJO}lector-v1`;
@@ -28,7 +28,7 @@ const APP_SHELL = [
   'js/datos-dias.js', 'js/lectura.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
   'js/social.js', 'js/datos-social.js', 'js/foto.js', 'js/ui/calendario.js', 'js/ui/publicacion.js', 'js/ui/social.js', 'js/ui/comparar.js',
   'js/nombres-ejercicio.js', 'js/plan.js', 'js/rutina.js', 'js/ui/detalle-rutina.js', 'js/ui/subir-rutina.js',
-  'js/musculos.js', 'js/racha.js', 'js/ui/cuerpo.js', 'js/ui/musculos.js', 'js/ui/racha.js', 'js/recorte.js', 'js/ui/recorte.js',
+  'js/musculos.js', 'js/racha.js', 'js/cuerpo-mapa.js', 'js/ui/cuerpo.js', 'js/ui/musculos.js', 'js/ui/racha.js', 'js/recorte.js', 'js/ui/recorte.js',
   'js/interprete.js', 'js/semana.js', 'js/datos-asistente.js', 'js/avisos.js', 'js/destino.js', 'js/ui/novedades.js', 'js/widget.js', 'js/datos-widget.js', 'js/ui/widgets.js', 'widgets/macros-scriptable.js', 'js/ui/pesa.js', 'js/ui/chat.js', 'js/ui/burbuja.js', 'js/ui/entreno-rapido.js', 'js/ui/mi-semana.js', 'js/vendor/avisos.js',
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
   'js/ui/progreso.js', 'js/ui/metas-ui.js', 'js/ui/reportes.js', 'js/ui/respaldo.js',
@@ -48,7 +48,8 @@ self.addEventListener('install', (evento) => {
 async function guardarDibujos(cacheApp) {
   const { ejercicios } = await (await cacheApp.match('datos/ejercicios.json')).json();
   const img = await caches.open(CACHE_IMG);
-  const faltan = ejercicios.filter((e) => e.img).map((e) => `img/mini/${e.id}.webp`);
+  const cuerpo = ['frente', 'espalda'].flatMap((v) => ['', '-claro'].flatMap((t) => [`img/cuerpo/${v}${t}.webp`, `img/cuerpo/${v}${t}-verde.webp`]));   // 1 MB
+  const faltan = [...ejercicios.filter((e) => e.img).map((e) => `img/mini/${e.id}.webp`), ...cuerpo];
   // De ocho en ocho para no saturar la red; si uno falla, los demás siguen y ese se guarda al verlo.
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let u = faltan.pop(); u; u = faltan.pop()) if (!(await img.match(u))) await img.add(new Request(u, { cache: 'reload' })).catch(() => {});
@@ -123,7 +124,7 @@ const abrir = (nombre) => (abiertas[nombre] ||= caches.open(nombre).catch((e) =>
 // Archivos propios: de la caché de ESTA app (no de cualquier caché del origen); si faltan, de la red.
 async function cachePrimero(peticion) {
   const ruta = new URL(peticion.url).pathname;
-  const cache = await abrir(/\/img\/(mini|anim|ejercicios)\//.test(ruta) ? CACHE_IMG : ruta.includes('/vendor/lector/') ? CACHE_LECTOR : CACHE_APP);
+  const cache = await abrir(/\/img\/(mini|anim|ejercicios|cuerpo)\//.test(ruta) ? CACHE_IMG : ruta.includes('/vendor/lector/') ? CACHE_LECTOR : CACHE_APP);
   const guardada = await cache.match(peticion, { ignoreSearch: true });
   if (guardada) return guardada;
   try {

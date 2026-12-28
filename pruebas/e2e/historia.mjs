@@ -34,7 +34,7 @@ const mirar = async (accion, listo, sel, ms = 700) => {
 await p.evaluate(() => { location.hash = '#/progreso'; }); await p.locator('main .historia:not(.por-llenar)').waitFor(); await p.locator('main #lo-demas:not(.por-llenar)').waitFor();
 const traza = await p.locator('.linita').evaluate((s) => s.classList.contains('se-traza')); await p.waitForTimeout(900); await foto('progreso-historia');
 const n = (await p.locator('.historia-numeros > div').allInnerTexts()).map((t) => t.replace(/\n+/g, ' '));
-ok('Progreso abre con la semana: cuerpo, tres números y los de la pasada', await p.locator('.historia svg.cuerpo').count() === 2 && /^1 entreno la pasada, 1$/.test(n[0]) && /^16 series la pasada, 9$/.test(n[1]) && /^7,680 kg movidos/.test(n[2]), n.join(' | '));
+ok('Progreso abre con la semana: cuerpo, tres números y los de la pasada', await p.locator('.historia cuerpo-musculos canvas').count() === 2 && /^1 entreno la pasada, 1$/.test(n[0]) && /^16 series la pasada, 9$/.test(n[1]) && /^7,680 kg movidos/.test(n[2]), n.join(' | '));
 ok('Lo demás está a un toque, en una sola pantalla', await p.locator('#lo-demas').evaluate((e) => e.getBoundingClientRect().top + scrollY < innerHeight) && await p.locator('#lo-demas .renglon').count() === 3, (await p.locator('#lo-demas').innerText()).replace(/\n+/g, ' / '));
 await ir('#/hoy', '#tarjeta-agua'); await p.evaluate(() => dispatchEvent(new CustomEvent('macros-datos-nuevos'))); await p.waitForTimeout(700); await ir('#/progreso', '#lo-demas:not(.por-llenar)');
 const otra = await p.locator('main .linita').evaluate((s) => s.classList.contains('se-traza'));
@@ -49,7 +49,9 @@ ok('La línea se traza solo la primera vez del día', traza && !otra, `${traza} 
   ok('Progreso sale antes que sus datos, y al llegar nada se mueve de lugar', l.length === 2 && l[0].startsWith('true,false') && l[1].startsWith('false,false') && l[0].slice(5) === l[1].slice(6), l.join(' | ')); }
 
 /* ---------- De la tarjeta a la pantalla ---------- */
+await p.evaluate(() => { const L = self.vacios = [], g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), f = () => { document.querySelectorAll('main cuerpo-musculos canvas').forEach((c) => { g.clearRect(0, 0, 1, 1); if (c.width) g.drawImage(c, 380, 700, 1, 1, 0, 0, 1, 1); L.push(g.getImageData(0, 0, 1, 1).data[3]); }); if (L.length < 160) requestAnimationFrame(f); }; f(); });   // un solo punto: leer la imagen entera en cada cuadro frenaría lo que se mide
 const va = await mirar(() => p.locator('.historia-cuerpo').click({ position: { x: 90, y: 120 } }), '.barras-musculo');
+ok('En todo el camino el cuerpo va dibujado: no parpadea', await p.evaluate(() => self.vacios.length > 40 && self.vacios.every((a) => a > 0)), await p.evaluate(() => `${self.vacios.filter((a) => !a).length} de ${self.vacios.length} vacíos`));
 ok('El cuerpo viaja de Progreso a Músculos', va.pasos.join() === 'viaja' && await p.evaluate(() => !document.querySelector('[style*="view-transition-name: viaja"]')), va.pasos.join());
 const viene = await mirar(() => p.locator('#volver').click(), '.historia');
 ok('Y al volver regresa a su tarjeta', viene.pasos.join() === 'regresa', viene.pasos.join());

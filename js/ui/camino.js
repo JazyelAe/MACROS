@@ -43,10 +43,12 @@ export function htmlPasos(niveles, nivel, cuenta) {
   </svg>`;
 }
 
-/** Se traza de izquierda a derecha la primera vez del día; después ya está puesto. */
+const recien = {};   // clave → cuándo empezó a trazarse
+/** Se traza de izquierda a derecha la primera vez del día; después ya está puesto. Si la pantalla se repinta a medio trazo, empieza otra vez. */
 export function trazar(svg, clave, hoy) {
   const k = `macros-trazo-${clave}`;
-  if (!svg || localStorage.getItem(k) === hoy) return;
+  if (!svg || (localStorage.getItem(k) === hoy && performance.now() - (recien[k] ?? -9999) > 1300)) return;
+  recien[k] ??= performance.now();
   try { localStorage.setItem(k, hoy); } catch { /* sin espacio: se trazará otra vez */ }
   svg.classList.add('se-traza');
 }
