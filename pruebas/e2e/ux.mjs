@@ -21,14 +21,27 @@ try {
   await p.locator('dialog .fila-ej').first().waitFor();
   ok('El selector muestra primero lo usado hace poco', (await p.locator('dialog .fila-ej').first().innerText()).includes('Remo con barra'));
   await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 }).catch(() => {});
-  await p.locator('dialog .mini-ej.corre').first().waitFor();
-  const lista = await p.evaluate(async () => {
-    const m = document.querySelector('dialog .mini-ej.corre'), vistas = new Set();
-    for (let i = 0; i < 20; i++) { vistas.add(getComputedStyle(m).backgroundPosition); await new Promise((r) => { setTimeout(r, 90); }); }
-    const caja = document.querySelector('#lista').getBoundingClientRect(), todas = [...document.querySelectorAll('dialog .mini-ej')], fuera = todas.filter((x) => { const r = x.getBoundingClientRect(); return r.bottom < caja.top || r.top > caja.bottom; });
-    return { vistas: vistas.size, filas: todas.length, corren: todas.filter((x) => x.classList.contains('corre')).length, correnFuera: fuera.filter((x) => x.classList.contains('corre')).length, bajadas: performance.getEntriesByType('resource').filter((r) => r.name.includes('/img/anim/')).length };
-  });
-  ok('En la lista se mueven solo los que están a la vista, y solo esos se bajan', lista.vistas > 5 && lista.filas > 200 && lista.corren > 2 && lista.corren < 14 && lista.correnFuera === 0 && lista.bajadas < 20, JSON.stringify(lista));
+  await p.locator('dialog .mini-ej.viva').first().waitFor();
+  await p.waitForTimeout(700);
+  /** Qué cuadros enseñó cada dibujo de la lista durante un rato, y si estaba a la vista. */
+  const observar = (ms = 1500) => p.evaluate(async (ms) => {
+    const caja = document.querySelector('#lista').getBoundingClientRect(), todas = [...document.querySelectorAll('dialog #lista .mini-ej')], cuadros = todas.map(() => new Set());
+    for (const fin = performance.now() + ms; performance.now() < fin;) { todas.forEach((m, i) => { const c = m.querySelector('canvas'); if (c) cuadros[i].add(c.cuadro); }); await new Promise((r) => { setTimeout(r, 30); }); }
+    return todas.map((m, i) => { const r = m.getBoundingClientRect(); return { id: m.dataset.mueve, visible: r.bottom > caja.top && r.top < caja.bottom, cuadros: cuadros[i].size, ultimo: m.querySelector('canvas')?.cuadro ?? null }; });
+  }, ms);
+  const lista = await observar(), mueven = lista.filter((x) => x.cuadros > 1), bajadas = await p.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/img/anim/')).length);
+  ok('En la lista se mueven solo los que están a la vista, seis a lo más, y solo esos se bajan', lista.length > 200 && mueven.length >= 3 && mueven.length <= 6 && mueven.every((x) => x.visible && x.cuadros > 5) && bajadas < 20, `${mueven.length} de ${lista.filter((x) => x.visible).length} a la vista, ${bajadas} bajados`);
+  const cdp = await contexto.newCDPSession(p); await cdp.send('Performance.enable');
+  const cuenta = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])), m0 = await cuenta();
+  await p.waitForTimeout(2000);
+  const m1 = await cuenta(), estilos = m1.RecalcStyleCount - m0.RecalcStyleCount, ocupado = Math.round((m1.TaskDuration - m0.TaskDuration) / 2 * 100);
+  ok('Moverlos casi no ocupa al teléfono', estilos < 20 && ocupado < 25, `${estilos} recálculos de estilo en 2 s, procesador al ${ocupado} %`);
+  await p.locator('#lista').evaluate((l) => { l.scrollTop = 1400; });
+  await p.waitForTimeout(900);
+  const lejos = await observar(700), antes = mueven[0], congelado = lejos.find((x) => x.id === antes.id);
+  ok('Al deslizar, lo que sale de la vista se congela y empieza lo nuevo', congelado.cuadros === 1 && !congelado.visible && lejos.filter((x) => x.cuadros > 1).length >= 3 && lejos.filter((x) => x.cuadros > 1).every((x) => x.visible), JSON.stringify(congelado));
+  await p.locator('#lista').evaluate((l) => { l.scrollTop = 0; });
+  await p.waitForTimeout(700);
   await capturar(p, carpeta, '70-selector');
   await p.selectOption('#f-grupo', 'espalda');
   await p.selectOption('#f-equipo', 'polea');
@@ -39,7 +52,8 @@ try {
   await elegir(p, 'Dominadas').click();
   await p.locator('dialog [data-ver=b-dominadas]').click();
   await p.locator('.hoja .mov.listo').waitFor();
-  const pos = () => p.$eval('.mov-tira', (x) => getComputedStyle(x).backgroundPosition), vistas = new Set();
+  const pos = () => p.$eval('.hoja .mov canvas', (x) => x.cuadro), vistas = new Set(), detras = await observar(600);
+  ok('Con una ventana encima, la lista de atrás se detiene', detras.every((x) => x.cuadros <= 1), `${detras.filter((x) => x.cuadros > 1).length} moviéndose`);
   for (let i = 0; i < 24; i++) { vistas.add(await pos()); await p.waitForTimeout(60); }
   const ficha = (await p.locator('.hoja .datos').innerText()).replace(/\n/g, ' ');
   ok('La ficha muestra el movimiento completo en grande y qué músculos trabajan', vistas.size > 6 && ficha.includes('Trabaja Espalda') && ficha.includes('También ayuda Bíceps, Antebrazo'), `${vistas.size} cuadros. ${ficha}`);
@@ -49,7 +63,7 @@ try {
   ok('Se puede pausar donde se quiera', await pos() === quieta && await p.getByRole('button', { name: 'Ver el movimiento' }).isVisible());
   const mov = await p.locator('.mov').boundingBox(), arrastrar = async (u) => { await p.mouse.move(mov.x + mov.width / 2, mov.y + 80); await p.mouse.down(); await p.mouse.move(mov.x + mov.width * u, mov.y + 80, { steps: 5 }); const x = await pos(); await p.mouse.up(); return x; };
   const [izq, der] = [await arrastrar(0.02), await arrastrar(0.98)];
-  ok('Pasando el dedo se recorre de principio a fin', izq === '0px 0%' && der === '0px 100%' && await pos() === der, `${izq} → ${der}`);
+  ok('Pasando el dedo se recorre de principio a fin', izq === 0 && der === 15 && await pos() === der, `${izq} → ${der}`);
   await p.getByRole('button', { name: 'Ver el movimiento' }).click();
   await p.waitForTimeout(300);
   await capturar(p, carpeta, '71-ficha');
