@@ -1,5 +1,7 @@
 // Aviso sonoro de fin de descanso con Web Audio. iOS exige "desbloquear" el audio con un toque del usuario.
 // Solo suena si la app está en pantalla: con el teléfono bloqueado, iOS suspende la PWA.
+import { trasPintar } from './transicion.js';
+
 let ctx = null;
 
 export function desbloquearAudio() {
@@ -8,6 +10,9 @@ export function desbloquearAudio() {
     if (ctx.state === 'suspended') ctx.resume();
   } catch { /* sin audio */ }
 }
+
+/** Crear el audio tarda: la primera vez se hace cuando ya se vio la respuesta al toque (el permiso del toque alcanza hasta ahí). */
+export function prepararAudio() { if (ctx) desbloquearAudio(); else trasPintar().then(desbloquearAudio); }
 
 export function pitido() {
   if (!ctx) return;

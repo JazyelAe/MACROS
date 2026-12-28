@@ -5,10 +5,10 @@ import { htmlCarga } from './carga.js';
 import { abrirEscaner, dibujarQR } from './escaner.js';
 import { montarCalendario, calendarioPropio } from './calendario.js';
 import { avatar, imagenSegura, pintarPublicaciones } from './publicacion.js';
-import { miniatura } from './ilustracion.js';
+import { miniatura, verEjercicio } from './ilustracion.js';
 import { abrirModal } from './modal.js';
 import { conAro, tarjetaRacha, tarjetaMes, vitrina } from './racha.js';
-import { biblioteca, rutinas } from '../datos-entreno.js';
+import { biblioteca, rutinas, catalogo } from '../datos-entreno.js';
 import { fechaLocal, fechaCorta, fechaCompleta } from '../fechas.js';
 import { recortar, verFoto } from './recorte.js';
 import { normalizarUsuario, errorUsuario, sugerirUsuario, usuarioFijoHasta, DIAS_USUARIO, textoQR, codigoDeQR, vitrinaDe } from '../social.js';
@@ -27,7 +27,7 @@ const estado = new Map();   // pestaña abierta de cada perfil
 export async function pantallaPerfil(main, ctx) {
   const uid = ctx.usuario.uid;
   let s;
-  if (!main.childElementCount) main.innerHTML = `<div class="fila entre cab-perfil"><h2>${esc(ctx.perfil.nombre)}</h2>${engrane}</div>${htmlCarga('Cargando')}`;
+  if (!main.childElementCount) main.innerHTML = htmlCarga('Cargando');
   try { s = await leerSocial(uid); } catch (e) {
     console.warn(e);
     main.innerHTML = `<div class="fila entre cab-perfil"><h2>${esc(ctx.perfil.nombre)}</h2>${engrane}</div><section class="tarjeta vidrio"><p class="suave" style="margin:0">${e.code === 'permission-denied'
@@ -116,6 +116,13 @@ function activarPestanas(main, id, s, { calendario, vacio }, yo) {
     await cargar().catch((e) => { caja.innerHTML = `<p class="suave centro">${esc(mensajeError(e))}</p>`; });
   };
   main.querySelector('#pestanas-perfil').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ver]'); if (b) ver(b.dataset.ver); });
+  // Un récord abre la ficha de su ejercicio. En el tuyo, con tus datos; en el de un amigo, solo cómo se hace.
+  main.querySelector('#contenido').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-ficha]');
+    if (!b) return;
+    const { ejercicios } = await biblioteca(), base = ejercicios.find((e) => e.id === b.dataset.ficha), mio = id === yo.uid ? (await catalogo(yo.uid, {}, { rapida: true }).catch(() => ({})))[b.dataset.ficha] : null;
+    verEjercicio(mio || base, null, b.querySelector('.mini-ej'));
+  });
   irDesdeNumeros(main);
   ver(estado.get(id) || 'entrenos');
 }
@@ -127,8 +134,10 @@ function masBoton(caja, fn) {
 async function htmlRecords(records) {
   const { ejercicios } = await biblioteca(), ej = Object.fromEntries(ejercicios.map((e) => [e.id, e]));
   const filas = Object.entries(records || {}).sort((a, b) => b[1].f.localeCompare(a[1].f) || a[1].n.localeCompare(b[1].n));
-  return `<section class="tarjeta vidrio renglones">${filas.map(([id, r]) => `<div class="renglon">${miniatura(ej[id])}<span class="renglon-texto"><b>${esc(r.n)}</b><small>${r.f ? esc(fechaCorta(r.f)) : ''}</small></span>
-    <span class="cifra derecha"><b>${r.kg} kg</b><small>1RM ${r.rm} kg</small></span></div>`).join('') || '<p class="suave" style="margin:14px 0">Aún no hay récords con peso.</p>'}</section>`;
+  return `<section class="tarjeta vidrio renglones">${filas.map(([id, r]) => {
+    const dentro = `${miniatura(ej[id])}<span class="renglon-texto"><b>${esc(r.n)}</b><small>${r.f ? esc(fechaCorta(r.f)) : ''}</small></span><span class="cifra derecha"><b>${r.kg} kg</b><small>1RM ${r.rm} kg</small></span>`;
+    return ej[id] ? `<button type="button" class="renglon enlace-renglon" data-ficha="${esc(id)}">${dentro}</button>` : `<div class="renglon">${dentro}</div>`;
+  }).join('') || '<p class="suave" style="margin:14px 0">Aún no hay récords con peso.</p>'}</section>`;
 }
 
 /* ---------- Crear y editar ---------- */
@@ -272,7 +281,7 @@ export async function pantallaPersona(main, ctx) {
   const s = (await amigos(uid, { rapida: !navigator.onLine })).includes(id) ? await leerSocial(id, { fresco: navigator.onLine }).catch(() => null) : null;
   if (s && navigator.onLine) marcarVistosDe(uid, id).then((n) => { if (n) avisarNovedades(); }).catch((e) => console.warn('Avisos:', e.code || e));
   if (!s) { main.innerHTML = '<section class="tarjeta vidrio"><p class="suave" style="margin:0">Este perfil solo lo ven sus amigos.</p></section>'; return; }
-  main.innerHTML = `<div class="cab-perfil"><h2>@${esc(s.username)}</h2></div>${cabecera(s)}
+  main.innerHTML = `<div class="cab-perfil"><h2>@${esc(s.username)}</h2></div>${cabecera({ ...s, uid: id })}
     <a class="boton primario bloque acciones-perfil" href="#/comparar/${esc(id)}">Comparar contigo</a>${vitrina(s, await porId())}${tarjetaRacha(s)}${tarjetaMes(s)}${htmlPestanas(id)}<div id="contenido"></div>
     <button type="button" class="enlace error-texto chico centro-bloque" id="quitar">Quitar de mis amigos</button>`;
   const orden = [...new Set(Object.keys(s.cal || {}).sort().map((f) => s.cal[f]))];

@@ -39,15 +39,23 @@ export async function limpiarEmuladores() {
   await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-macros/databases/(default)/documents', { method: 'DELETE' });
 }
 
-export async function abrirNavegador() {
+/** Toca la pantalla de carga en cuanto sale, como quien lleva prisa: la repetición completa la revisa carga.mjs y las demás no la esperan. */
+export const deprisa = (c) => c.addInitScript(() => { const r = setInterval(() => document.getElementById('carga-app')?.dispatchEvent(new PointerEvent('pointerdown')), 50); setTimeout(() => clearInterval(r), 9000); });
+
+/** `carga`: deja correr la pantalla de carga completa. */
+export async function abrirNavegador({ carga = false } = {}) {
   const navegador = await chromium.launch();
   const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
+  if (!carga) await deprisa(contexto);
   const p = await contexto.newPage();
   const errores = [];
   p.on('pageerror', (e) => errores.push(e.message));
   p.on('dialog', (d) => { errores.push('Alerta del sistema: ' + d.message()); d.dismiss(); });   // la app usa las suyas
   return { navegador, contexto, p, errores };
 }
+
+/** Espera a que todo haya subido. El letrero «En línea» se calla solo cuando no hay nada pendiente. */
+export const sincronizado = (p, timeout = 20000) => p.locator('#estado-sync[data-estado=ok]').waitFor({ state: 'attached', timeout });
 
 /** Toca el botón de aceptar de una pregunta de la app. */
 export const aceptar = (p) => p.locator('dialog.confirma [data-si]').click();
@@ -71,6 +79,7 @@ export async function cuentaLista(p, correo) {
   await p.fill('#nombre', 'Ejemplo');
   await p.getByRole('button', { name: 'Guardar y empezar' }).click();
   await p.locator('a[data-ruta=hoy]').waitFor();
+  for (let i = 0; i < 60 && !(await leerFS(`users/${uid}`).catch(() => null))?.fields?.zona; i++) await new Promise((si) => setTimeout(si, 100));   // el perfil recién creado ya está en el servidor: lo que siembre la prueba no se le adelanta
   return uid;
 }
 

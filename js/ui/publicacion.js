@@ -1,4 +1,5 @@
 // Una publicación del feed: foto, ejercicios, 💪 y comentarios. También la ventana para publicar un entrenamiento.
+import { aLaVista } from '../transicion.js';
 import { esc, conCarga, toast, mensajeError, ICONOS } from '../util.js';
 import { abrirModal, confirmar } from './modal.js';
 import { biblioteca } from '../datos-entreno.js';
@@ -13,7 +14,7 @@ export const imagenSegura = (d) => (typeof d === 'string' && JPEG.test(d) ? d : 
 /** Foto redonda, o la inicial si no hay foto. */
 export function avatar(p, tam = 44) {
   const foto = imagenSegura(p?.foto);
-  return `<span class="avatar" style="--tam:${tam}px" aria-hidden="true">${foto ? `<img src="${foto}" alt="">` : esc((p?.nombre || p?.username || '?')[0].toUpperCase())}</span>`;
+  return `<span class="avatar" ${p?.uid ? `data-viaja="cara-${esc(p.uid)}" ` : ''}style="--tam:${tam}px" aria-hidden="true">${foto ? `<img src="${foto}" alt="">` : esc((p?.nombre || p?.username || '?')[0].toUpperCase())}</span>`;
 }
 const marcaDe = (e) => (e.valor > 0 ? `${e.valor} ${esc(e.unidad)} × ${e.reps}` : `${e.series} × ${e.reps}`);
 const datosDe = (p) => [p.minutos && `${p.minutos} min`, p.series && `${p.series} ${p.series === 1 ? 'serie' : 'series'}`, p.volumenKg && `${p.volumenKg.toLocaleString('es-MX')} kg`].filter(Boolean).join(' · ');
@@ -68,6 +69,7 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, d
     const animos = detalle.ver === 'animos', el = animos ? art.querySelector('.quienes:not([hidden])') : [...art.querySelectorAll('[data-c]')].find((x) => x.dataset.c === detalle.ver);
     if (!el) { if (cargo && !animos) toast('Ese comentario ya se borró.', 'info'); return; }
     await art.querySelector('.foto-pub img')?.decode().catch(() => {});
+    await aLaVista(el);
     el.classList.add('resaltado');
     el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };

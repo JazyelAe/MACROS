@@ -10,6 +10,9 @@ export function esc(texto) {
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 let temporizadorToast = null;
+/** El dato queda a la vista y la explicación se abre al tocarla. `texto` ya es HTML seguro. */
+export const explica = (texto, titulo = '¿Cómo se calcula?') => `<details class="explica"><summary>${titulo}</summary><p>${texto}</p></details>`;
+
 export function toast(mensaje, tipo = 'info', ms = 3200) {
   const t = document.getElementById('toast');
   t.textContent = mensaje;

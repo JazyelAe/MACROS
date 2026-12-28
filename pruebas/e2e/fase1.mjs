@@ -74,7 +74,7 @@ await pagina.locator('[data-equipo=maquina] [data-u=lb]').click();
 await foto('03-asistente');
 await pagina.getByRole('button', { name: 'Guardar y empezar' }).click();
 await pagina.getByText('Hola, Ejemplo').waitFor();
-await pagina.getByText('En línea').waitFor({ timeout: 10000 });
+await pagina.locator('#estado-sync[data-estado=ok]').waitFor({ state: 'attached', timeout: 10000 });
 ok('Perfil creado y sincronizado ("En línea")', true);
 ok('Sin aviso de versión cuando no hay versión nueva', await pagina.locator('#aviso-version').isHidden());
 await foto('04-hoy');
@@ -105,7 +105,7 @@ await foto('05-perfil-offline');
 // 8) Vuelve la conexión: se sincroniza solo
 await contexto.setOffline(false);
 await pagina.evaluate(() => dispatchEvent(new Event('online')));
-await pagina.getByText('En línea').waitFor({ timeout: 20000 });
+await pagina.locator('#estado-sync[data-estado=ok]').waitFor({ state: 'attached', timeout: 20000 });
 const tras = await (await fetch(`${FS}/users/${uid}`, { headers: { Authorization: 'Bearer owner' } })).json();
 ok('Al reconectar sube el cambio al servidor', tras.fields?.nombre?.stringValue === 'Ejemplo Offline');
 

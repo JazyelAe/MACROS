@@ -1,5 +1,5 @@
 // Respaldo: descargar JSON (completo, restaurable) y CSV (para hojas de cálculo); restaurar con vista previa.
-import { esc, toast, conCarga, plural } from '../util.js';
+import { esc, toast, conCarga, plural, explica, ICONOS } from '../util.js';
 import { fechaLocal } from '../fechas.js';
 import { actualizarPerfil } from '../datos.js';
 import { crearRespaldo, prepararRestauracion, restaurar } from '../datos-progreso.js';
@@ -51,15 +51,17 @@ export function pantallaRespaldo(main, ctx) {
   main.innerHTML = `
     <section class="tarjeta vidrio pila">
       <h2>Descargar respaldo</h2>
-      <p class="suave chico">${ultimo ? `Último respaldo: ${esc(new Date(ultimo).toLocaleString('es-MX'))}.` : 'Aún no has hecho un respaldo.'} Tus datos están en internet y en este teléfono; el respaldo es una copia tuya, por si acaso.</p>
+      <p class="suave chico">${ultimo ? `Último respaldo: ${esc(new Date(ultimo).toLocaleString('es-MX'))}.` : 'Aún no has hecho un respaldo.'}</p>
       <button class="boton primario bloque" id="json">Respaldo completo (JSON)</button>
       <button class="boton bloque" id="csv">Tablas para Excel/Numbers (CSV)</button>
-      <p class="suave chico">En iPhone se abre <b>Compartir</b>: elige "Guardar en Archivos" (por ejemplo en iCloud Drive).</p>
+      ${explica('Tus datos ya están en internet y en este teléfono; el respaldo es una copia tuya, por si acaso. En iPhone se abre <b>Compartir</b>: elige «Guardar en Archivos», por ejemplo en iCloud Drive.', '¿Dónde se guarda?')}
     </section>
     <section class="tarjeta vidrio pila">
       <h2>Restaurar</h2>
-      <p class="suave chico">Elige un respaldo de Macros (termina en .json). Primero verás qué se va a recuperar; nada se duplica.</p>
-      <input id="archivo" type="file" accept="application/json,.json" aria-label="Archivo de respaldo">
+      <p class="suave chico">Primero verás qué se va a recuperar. Nada se duplica.</p>
+      <input id="archivo" class="fuera-de-vista" type="file" accept="application/json,.json" aria-label="Archivo de respaldo">
+      <label class="boton bloque" for="archivo">${ICONOS.subir} Elegir respaldo</label>
+      <p class="suave chico centro" id="archivo-nombre" hidden></p>
       <div id="vista"></div>
     </section>`;
 
@@ -76,8 +78,9 @@ export function pantallaRespaldo(main, ctx) {
   }));
   main.querySelector('#archivo').addEventListener('change', async (ev) => {
     const vista = main.querySelector('#vista');
-    const f = ev.target.files[0];
+    const f = ev.target.files[0], nombre = main.querySelector('#archivo-nombre');
     if (!f) return;
+    nombre.textContent = f.name; nombre.hidden = false;
     let respaldo, plan;
     try {
       respaldo = leerRespaldo(await f.text());

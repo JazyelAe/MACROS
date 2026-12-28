@@ -160,9 +160,10 @@ try {
 
   // --- Progreso ---
   await p.click('a[data-ruta=progreso]');
+  await p.locator('#lo-demas a[href="#/cuerpo"]').click();
   await p.locator('#estudios').waitFor();
   ok('La tendencia sigue al valor nuevo aunque haya un año entre estudios', /^(69|70)\.\d/.test(await p.locator('#medida-actual b').innerText()), await p.locator('#medida-actual b').innerText());
-  ok('Progreso lista los tres estudios', (await p.locator('[data-estudio]').count()) === 3);
+  ok('Tu cuerpo lista los tres estudios', (await p.locator('[data-estudio]').count()) === 3);
   ok('La gráfica marca los estudios con rombos, incluido el de hace más de un año', (await p.locator('.punto-estudio').count()) === 3);
   await foto('92-progreso-estudios');
   await p.getByRole('button', { name: 'Músculo', exact: true }).click();

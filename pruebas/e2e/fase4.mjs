@@ -1,6 +1,6 @@
 // Verificación de la fase 4 (agua y sueño) en Chromium tamaño iPhone, contra los emuladores.
 // Requisitos: emuladores (auth + firestore) y `npm run servir`. Uso: node pruebas/e2e/fase4.mjs <carpeta-capturas>
-import { capturar, ok, leerFS, val, escribirFS, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar } from './comun.mjs';
+import { capturar, ok, leerFS, val, escribirFS, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar, sincronizado } from './comun.mjs';
 
 const capturas = process.argv[2] || '.';
 await limpiarEmuladores();
@@ -56,7 +56,7 @@ try {
   ok('Sin conexión se registra agua', (await totalAgua()) === '3,250 ml');
   await contexto.setOffline(false);
   await p.evaluate(() => dispatchEvent(new Event('online')));
-  await p.getByText('En línea').waitFor({ timeout: 20000 });
+  await sincronizado(p, 20000);
   const diaHoy = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${hoy}`)).fields } });
   const tomas = Object.values(diaHoy.agua.tomas);
   ok('Firestore: 6 tomas (la deshecha no está) y la meta del día', tomas.length === 6 && tomas.reduce((s, t) => s + t.ml, 0) === 3250 && diaHoy.agua.metaMl === 2450,
@@ -66,6 +66,7 @@ try {
   await p.goto(p.url().split('#')[0] + '#/agua');
   await p.locator('.dato', { hasText: 'Racha' }).waitFor();
   ok('Racha de 3 días (hoy + 2 sembrados)', (await p.locator('.dato', { hasText: 'Racha' }).innerText()).includes('3 días'));
+  await p.getByText('Ver tabla').click();
   ok('Días sin registro dicen "Sin registro", no 0', (await p.locator('table').innerText()).includes('Sin registro'));
   await foto('41-agua-historial');
 
@@ -80,7 +81,7 @@ try {
   await p.getByRole('button', { name: 'Me voy a dormir' }).waitFor();
   ok('Cancelar regresa a "Me voy a dormir"', true);
 
-  await p.getByText('En línea').waitFor({ timeout: 20000 });   // que la cancelación no llegue después de lo sembrado
+  await sincronizado(p, 20000);   // que la cancelación no llegue después de lo sembrado
   // Noche real: el perfil dice que se durmió hace 7 h 30 min (como si la app se hubiera cerrado toda la noche).
   await escribirFS(`users/${uid}?updateMask.fieldPaths=suenoAbierto`, { suenoAbierto: Date.now() - 450 * 60000 });
   await p.reload();
@@ -94,24 +95,26 @@ try {
   // --- Historial de sueño: deuda, regularidad, siesta y edición ---
   await p.goto(p.url().split('#')[0] + '#/sueno');
   await p.locator('.dato', { hasText: 'Deuda' }).waitFor();
+  await p.locator('.tarjeta').first().getByText('¿Cómo se calcula?').click();
   const datos = await p.locator('.tarjeta').first().innerText();
   // 5 noches de 6 h (−2 h c/u) + hoy 7.5 h (−0.5 h), con pesos de 1.0 a 0.5 en 14 días → deuda > 0.
-  ok('Deuda de sueño calculada (6 días con registro)', /6\/14 días con registro/.test(datos) && !/Deuda \(14 días\)\s*0 min/.test(datos), datos.replace(/\n/g, ' '));
+  ok('Deuda de sueño calculada (6 días con registro)', /Cuenta 6 de 14 días/.test(datos) && !/Deuda \(14 días\)\s*0 min/.test(datos), datos.replace(/\n/g, ' '));
   ok('Regularidad con las horas de dormir y despertar', datos.includes('Regularidad'));
   await p.getByRole('button', { name: '+ Siesta' }).click();
   await modal().locator('#m-fecha').fill(d[0]);
   await modal().getByRole('button', { name: 'Guardar' }).click();
-  await p.locator('td', { hasText: '(con siesta)' }).waitFor();
+  await p.locator('td', { hasText: '(con siesta)' }).waitFor({ state: 'attached' });
+  await p.getByText('Ver tabla').click();
   ok('Siesta de 30 min suma al día (6 h 30 min)', (await p.locator('tr', { hasText: '(con siesta)' }).innerText()).includes('6 h 30 min'));
-  await p.locator(`[data-editar="${d[1]}"]`).click();
+  await p.locator(`td [data-editar="${d[1]}"]`).click();
   await modal().locator('#m-ini').fill('22:30');
   await modal().locator('#m-fin').fill('06:30');
   await modal().locator('#m-cal').fill('5');
   await modal().getByRole('button', { name: 'Guardar' }).click();
-  await p.locator('tr', { hasText: '8 h' }).first().waitFor();
+  await p.locator('tr', { hasText: '5/5' }).first().waitFor({ state: 'attached' });
   ok('Editar una noche (22:30–06:30 = 8 h, calidad 5)', (await p.locator('tr', { hasText: '5/5' }).count()) === 1);
   await foto('43-sueno-historial');
-  await p.getByText('En línea').waitFor({ timeout: 20000 });
+  await sincronizado(p, 20000);
   const diaAyer = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${d[0]}`)).fields } });
   ok('Firestore: siesta guardada en el día', Object.values(diaAyer.sueno.siestas || {}).length === 1 && diaAyer.sueno.min === 360);
 } catch (e) {

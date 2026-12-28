@@ -1,7 +1,7 @@
 // Verificación de la fase 3 (macros) en Chromium tamaño iPhone, contra los emuladores.
 // Requisitos: emuladores (auth + firestore) y `npm run servir`. Uso: node pruebas/e2e/fase3.mjs <carpeta-capturas>
 // Open Food Facts se simula SOLO en esta prueba (page.route) con un producto genérico inventado.
-import { capturar, ok, leerFS, val, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar } from './comun.mjs';
+import { capturar, ok, leerFS, val, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar, sincronizado } from './comun.mjs';
 
 const capturas = process.argv[2] || '.';
 await limpiarEmuladores();
@@ -31,8 +31,8 @@ try {
   await p.goto(p.url().split('#')[0] + '#/objetivos');
   await p.fill('#p', '150'); await p.fill('#c', '250'); await p.fill('#g', '60');
   ok('Calcula kcal = P×4 + C×4 + G×9', (await p.locator('#kcal-suma').innerText()).includes('2,140'), await p.locator('#kcal-suma').innerText());
-  await p.getByRole('button', { name: 'Guardar objetivos' }).click();
-  await p.getByText('Objetivos guardados').waitFor();
+  await p.getByRole('button', { name: 'Guardar metas' }).click();
+  await p.getByText('Metas guardadas').waitFor();
   let perfil;
   for (let i = 0; i < 40; i++) { perfil = await leerFS(`users/${uid}`); if (perfil.fields?.metasMacro) break; await p.waitForTimeout(150); }
   ok('Metas de macros guardadas en el perfil', val(perfil.fields?.metasMacro)?.p === 150 && val(perfil.fields?.metasMacro)?.kcalModo === 'suma');
@@ -176,7 +176,7 @@ try {
   ok('Indicador con pendientes', /pendiente/.test(await p.locator('#estado-sync .texto').innerText()));
   await contexto.setOffline(false);
   await p.evaluate(() => dispatchEvent(new Event('online')));
-  await p.getByText('En línea').waitFor({ timeout: 20000 });
+  await sincronizado(p, 20000);
   const diaHoy = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${hoy}`)).fields } });
   const items = Object.values(diaHoy.comidas).flatMap((c) => Object.values(c.items));
   ok('Al reconectar, Firestore tiene los 5 alimentos de hoy', items.length === 5, `${items.length}`);

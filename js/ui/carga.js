@@ -1,20 +1,28 @@
 // Pantalla de carga: press de banca de frente. Al abrir la app, siempre sobre negro; dentro de ella, sobre blanco si el tema es claro. Los cuadros
 // vienen ya dibujados en img/carga, para los dos fondos (se hacen con tools/carga), y arrancan al instante en cualquier aparato; aquí se decide cuál
 // toca en cada momento.
+//   <press-carga una rep>  al abrir la app: una repetición completa. Los brazos extendidos y los músculos en gris, baja controlada, toca el pecho y sube
+//                       con esfuerzo mientras se pintan. Se ve entera aunque la app ya esté lista; un toque la apura, y a media rutina va más rápida.
 //   <press-carga una>   un solo levantamiento: sube rápido y, si lo que se espera no acaba, el último esfuerzo se hace lento hasta terminar().
 //   <press-carga>       repeticiones, para esperas cortas de las que no se sabe cuánto falta. Empieza a los 300 ms: lo que carga antes no parpadea.
 // Se mueve aunque el aparato tenga apagadas las animaciones (es lo que dice que la app está trabajando), pero sin sacudida ni polvo.
 const ANCHO = 900, ALTO = 675, TAU = Math.PI * 2, GUARDADOS = 20;
 const CORTE = 0.5;     // si al llegar aquí lo que se espera no ha terminado, empieza el último esfuerzo
 const TOPE = 0.9445;   // hasta aquí llega el último esfuerzo; de aquí a los brazos extendidos, solo cuando termina
+const ESPERA = 0.18, PECHO = 0.12, ARRIBA = 0.28;   // la repetición completa: brazos extendidos, barra en el pecho y brazos extendidos otra vez, en segundos
 const quieto = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 /** La clase de lo que se pinta dentro de la app en tema claro. La pantalla de apertura viene en index.html y no la lleva. */
 const clase = () => (document.documentElement.dataset.modo === 'claro' ? ' en-claro' : '');
 const entre = (x, a, b) => Math.max(a, Math.min(b, x)), suave = (x) => { x = entre(x, 0, 1); return x * x * (3 - 2 * x); };
+/** ¿Hay un entrenamiento a medias? (js/pwa.js) El teléfono cierra la app al cambiar a otra y hay que volver rápido a la serie. */
+const aMediaRutina = () => { try { return localStorage.getItem('macros-actividad-en-curso') !== null; } catch { return false; } };
 /** Ondas de distinta frecuencia: juntas nunca se repiten igual. */
 const onda = (t, l) => l.reduce((s, [f, a, p]) => s + a * Math.sin(TAU * f * t + p), 0);
 /** Qué tan rápido sube un cuerpo en cada punto: arranca fuerte, se atora un poco a la mitad y frena arriba. */
 const libre = (k) => 2.05 * (k + 0.004) ** 0.42 * (1.0006 - Math.min(1, k)) ** 0.5 * (1 - 0.3 * Math.exp(-(((k - 0.48) / 0.13) ** 2)));
+
+/** El punto donde más cuesta de la repetición completa: poco después de la mitad. */
+const atora = (k) => Math.exp(-(((k - 0.6) / 0.15) ** 2));
 
 /* ---------- Los cuadros ---------- */
 /** Un paquete es [largo del índice, índice en JSON, imágenes]. → [{ k, x, y, blob }]: k es la altura de la barra, de 0 (en el pecho) a 1 (brazos extendidos). */
@@ -67,16 +75,20 @@ export function lugar(l, k) {
 /* ---------- El movimiento ---------- */
 /** Un levantamiento. Con `una` hay que avisarle con acabar(); si no, hace repeticiones. avanza(dt) lo mueve; fase, i, vista y pena dicen qué dibujar. */
 export class Levantamiento {
-  constructor(alturas, { una = false, ritmo = 1 } = {}) { Object.assign(this, { alturas, una, ritmo, fase: 'sube', i: 0, k: alturas[0], v: 0, t: 0, pena: 0, fin: 0, listo: false }); }
-  acabar() { this.listo = true; }
+  constructor(alturas, { una = false, ritmo = 1, rep = 0 } = {}) { Object.assign(this, { alturas, una, ritmo, rep, fase: rep ? 'extendido' : 'sube', i: 0, k: rep ? 1 : alturas[0], v: 0, t: 0, pena: 0, fin: 0, listo: false, prisa: false }); }
+  acabar() { this.listo = true; if (this.prisa) this.apurar(); }
+  /** Un toque: en cuanto se pueda, se va directo hacia arriba. */
+  apurar() { this.prisa = true; if (this.rep && this.listo && this.fase !== 'arriba') Object.assign(this, { fase: 'remata', v: Math.max(0.6, this.v) }); }
+  /** Al bajar, los músculos van en gris; al empujar se llenan de verde poco a poco, hasta casi bloquear los codos. */
+  get gris() { return !this.rep ? 0 : ['extendido', 'baja', 'abajo'].includes(this.fase) ? 1 : entre(1 - this.k / 0.9, 0, 1); }
   avanza(dt) {
     this.t += dt;
     if (this.fase === 'sube') this.#sube(dt);
-    else if (this.fase === 'cuesta' || this.fase === 'remata' || this.fase === 'baja') for (let r = dt; r > 1e-6; r -= 0.004) this.#empuja(Math.min(r, 0.004));
+    else if (['press', 'cuesta', 'remata', 'baja'].includes(this.fase)) for (let r = dt; r > 1e-6; r -= 0.004) this.#empuja(Math.min(r, 0.004));
     else {
       this.fin += dt;
-      if (this.fase === 'arriba' && !this.una && this.fin > 0.35) Object.assign(this, { fase: 'baja', v: 0 });
-      else if (this.fase === 'abajo' && this.fin > 0.16) Object.assign(this, { fase: 'sube', i: 0, fin: 0 });
+      if ((this.fase === 'arriba' && !this.una && this.fin > 0.35) || (this.fase === 'extendido' && this.fin > ESPERA / this.rep)) Object.assign(this, { fase: 'baja', v: 0, fin: 0 });
+      else if (this.fase === 'abajo' && this.fin > (this.rep ? PECHO / this.rep : 0.16)) Object.assign(this, { fase: this.rep ? 'press' : 'sube', i: 0, fin: 0 });
     }
   }
   /** Los cuadros de la subida están hechos a 60 por segundo: a ritmo 1 se ven uno por uno. */
@@ -93,7 +105,8 @@ export class Levantamiento {
     const { k } = this;
     let meta, fuerza;
     if (this.fase === 'arriba' || this.fase === 'abajo') return;   // llegó a media cuenta
-    if (this.fase === 'baja') { meta = -1.3 * (k + 0.002) ** 0.45 * Math.max(0, 1.02 - k) ** 0.42; fuerza = 10; } else if (this.listo) {
+    if (this.fase === 'press' && !this.listo && k > CORTE) this.fase = 'cuesta';
+    if (this.fase === 'baja') { meta = -(this.rep ? 2.45 * this.rep : 1.3) * (k + 0.002) ** 0.45 * Math.max(0, 1.02 - k) ** 0.42; fuerza = 10; } else if (this.fase === 'press') { meta = libre(k) * 1.42 * this.rep * (1 - 0.52 * atora(k)); fuerza = 13; } else if (this.listo) {
       this.fase = 'remata'; meta = libre(k) * 2.3 + 0.25; fuerza = 20;
     } else {   // el último esfuerzo: avanza cada vez menos, pero nunca se queda quieto
       if (k > 0.6) this.pena += h;
@@ -103,12 +116,16 @@ export class Levantamiento {
     this.v += (meta - this.v) * Math.min(1, fuerza * h);
     this.k = entre(k + this.v * h, 0, this.fase === 'cuesta' ? TOPE : 1);
     if (this.fase === 'baja' && this.k < 0.004) Object.assign(this, { fase: 'abajo', k: 0, v: 0, fin: 0 });
-    if (this.fase === 'remata' && this.k > 0.9985) Object.assign(this, { fase: 'arriba', k: 1, v: 0, fin: 0 });
+    if ((this.fase === 'remata' || this.fase === 'press') && this.k > 0.9985) Object.assign(this, { fase: 'arriba', k: 1, v: 0, fin: 0 });
   }
+  /** Cuánto le está costando, de 0 a 1. */
+  get esfuerzo() { return this.fase === 'cuesta' ? Math.min(1, this.pena / 1.4) : this.fase === 'press' ? 0.55 * atora(this.k) : 0; }
   /** La altura que se ve: en el último esfuerzo los brazos tiemblan, y la barra gana y pierde terreno. */
   get vista() {
+    const { t } = this;
+    if (this.fase === 'press') return entre(this.k + 0.0034 * this.esfuerzo * onda(t, [[8.7, 0.7, 0], [11.9, 0.45, 1.3], [6.1, 0.3, 2.2]]), 0, 1);
     if (this.fase !== 'cuesta') return this.k;
-    const { t } = this, g = Math.min(1, this.pena / 1.4), c = Math.min(1, this.pena / 6);
+    const g = Math.min(1, this.pena / 1.4), c = Math.min(1, this.pena / 6);
     return Math.min(TOPE, this.k + g * ((0.0022 + 0.0022 * c) * (0.65 + 0.35 * Math.sin(TAU * 1.9 * t)) * onda(t, [[8.7, 0.7, 0], [11.9, 0.45, 1.3], [6.1, 0.3, 2.2]]) + (0.004 + 0.005 * c) * (onda(t, [[0.37, 1, 0.4], [0.83, 0.5, 2]]) - 0.6)));
   }
 }
@@ -119,7 +136,9 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
     const una = this.hasAttribute('una'), cv = document.createElement('canvas'), clara = Boolean(clase()) && !this.closest('.carga-app:not(.en-claro)');
     this.classList.toggle('en-claro', clara);
     cv.width = ANCHO; cv.height = ALTO; cv.setAttribute('aria-hidden', 'true');
-    Object.assign(this, { cv, g: cv.getContext('2d', { alpha: false }), una, clara, subida: null, esfuerzo: null, pidio: false, lev: null, antes: 0, caida: [], motas: null, halo: null });
+    const rep = una && this.hasAttribute('rep') ? (aMediaRutina() ? 2.4 : 1) : 0;
+    if (rep) this.closest('.carga-app')?.addEventListener('pointerdown', () => { this.prisa = true; this.lev?.apurar(); });
+    Object.assign(this, { cv, g: cv.getContext('2d', { alpha: false }), una, rep, clara, subida: null, esfuerzo: null, pidio: false, lev: null, antes: 0, caida: [], motas: null, halo: null });
     const empezar = () => { if (!una && caja()) this.espera = setTimeout(empezar, 280); else this.#preparar(); };   // detrás de la pantalla completa no hace falta otra
     this.espera = setTimeout(empezar, una ? 0 : 280);
   }
@@ -133,10 +152,12 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
   async #preparar() {
     try {
       const l = await bajar(this.clara ? 'sube-claro' : 'sube');
-      await Promise.all(l.slice(0, 6).map(pedir));
+      if (this.rep) this.#pideEsfuerzo();
+      await Promise.all((this.rep ? l.slice(-6) : l.slice(0, 6)).map(pedir));
       if (!this.isConnected) return;
       this.subida = l;
-      this.lev = new Levantamiento(l.map((c) => c.k), { una: this.una, ritmo: this.una ? Number(this.getAttribute('una')) || 1 : 0.62 });
+      this.lev = new Levantamiento(l.map((c) => c.k), { una: this.una, rep: this.rep, ritmo: this.una ? Number(this.getAttribute('una')) || 1 : 0.62 });
+      if (this.prisa) this.lev.apurar();
       if (this.listo) this.lev.acabar();
       if (!quieto && !this.clara) this.motas = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), z: 0.35 + Math.random() * 0.65, f: Math.random() * 6.3, v: 0.008 + Math.random() * 0.014 }));
       this.cuadro = requestAnimationFrame(this.#paso);
@@ -153,11 +174,12 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
     const dt = this.antes ? Math.min(0.1, Math.max(0, ahora - this.antes) / 1000) : 1 / 60, faltaba = lev.fase !== 'arriba';
     this.antes = ahora;
     lev.avanza(dt);
-    if (this.una && !this.pidio && !lev.listo && lev.k > 0.2) { this.pidio = true; bajar(this.clara ? 'cuesta-claro' : 'cuesta').then((l) => { this.esfuerzo = l; l.slice(0, 4).forEach(pedir); }).catch(() => {}); }   // solo si va a hacer falta
+    if (this.una && !this.pidio && !lev.listo && lev.k > 0.2) this.#pideEsfuerzo();   // solo si va a hacer falta
     if (this.una && this.motas && faltaba && lev.fase === 'arriba') for (let i = 0; i < 26; i++) this.#suelta(0.245, 0.1, -0.03 + Math.random() * 0.05, 1.1);   // al bloquear los codos se sacude el magnesio de las manos
     this.#pintar(dt);
-    if (this.una && lev.fase === 'arriba' && lev.fin > 0.03) this.acaba?.();
+    if (this.una && lev.fase === 'arriba' && lev.fin > (this.rep ? ARRIBA / this.rep : 0.03)) this.acaba?.();
   };
+  #pideEsfuerzo() { this.pidio = true; bajar(this.clara ? 'cuesta-claro' : 'cuesta').then((l) => { this.esfuerzo = l; l.slice(0, 4).forEach(pedir); }).catch(() => {}); }
   /** Los dos cuadros vecinos y la mezcla. De paso pide los que siguen. */
   #cuales() {
     const { lev, subida: s, esfuerzo: f } = this, n = s.length - 1;
@@ -166,9 +188,9 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
       for (let j = a; j <= Math.min(n, a + 10); j++) pedir(s[j]);
       return [s[a], s[Math.min(n, a + 1)], entero ? 0 : lev.i - a];
     }
-    if (f && (lev.fase === 'cuesta' || lev.fase === 'remata') && lev.vista >= f[0].k && lev.vista < f.at(-1).k) {
+    if (f && ['press', 'cuesta', 'remata'].includes(lev.fase) && lev.vista >= f[0].k && lev.vista < f.at(-1).k) {
       const [a, m] = lugar(f, lev.vista);
-      for (let j = Math.max(0, a - 2); j < Math.min(f.length, a + (lev.fase === 'remata' ? 9 : 4)); j++) pedir(f[j]);
+      for (let j = Math.max(0, a - 2); j < Math.min(f.length, a + (lev.fase === 'cuesta' ? 4 : 9)); j++) pedir(f[j]);
       if (lev.pena > 0.2 || lev.listo) for (let j = lugar(s, TOPE)[0]; j <= n; j++) pedir(s[j]);
       return [f[a], f[Math.min(f.length - 1, a + 1)], m];
     }
@@ -180,14 +202,22 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
   #pintar(dt) {
     const { g, lev, cv } = this, [a, b, mezcla] = this.#cuales();
     if (!a.im) return;   // todavía no está abierto: se queda el anterior
-    const e = lev.fase === 'cuesta' ? Math.min(1, lev.pena / 1.4) : 0, s = quieto ? 0 : e, dx = Math.round(s * 1.1 * onda(lev.t, [[7.7, 1, 0]])), dy = Math.round(s * 0.9 * onda(lev.t, [[9.1, 1, 2]]));
+    const e = lev.esfuerzo, s = quieto ? 0 : e, dx = Math.round(s * 1.1 * onda(lev.t, [[7.7, 1, 0]])), dy = Math.round(s * 0.9 * onda(lev.t, [[9.1, 1, 2]]));
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = this.clara ? '#fff' : '#000'; g.fillRect(0, 0, ANCHO, ALTO);
     g.drawImage(a.im, a.x + dx, a.y + dy);
     if (mezcla > 0.03 && b.im && b !== a) { g.globalAlpha = mezcla; g.drawImage(b.im, b.x + dx, b.y + dy); }
+    if (lev.gris) this.#engrisar(lev.gris);
     if (e) this.#brillo(e);
     if (this.motas) this.#polvo(dt, e);
     g.globalAlpha = 1;
     if (!cv.isConnected) this.replaceChildren(cv);   // hasta aquí se veía la imagen fija
+  }
+  /** Le quita color a la figura sin tocar su luz. Donde no exista esta mezcla, la bajada va en verde. */
+  #engrisar(cuanto) {
+    const { g } = this;
+    g.globalAlpha = cuanto; g.globalCompositeOperation = 'saturation';
+    if (g.globalCompositeOperation === 'saturation') { g.fillStyle = '#000'; g.fillRect(150, 280, 600, 300); }
+    g.globalCompositeOperation = 'source-over';
   }
   /** Las fibras laten mientras más cuesta. Suma luz: sobre blanco solo se nota en la figura. */
   #brillo(e) {
@@ -221,7 +251,7 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
     return (this.final ||= new Promise((ok) => {
       this.acaba = ok;
       if (this.sinCuadros || !this.isConnected || document.hidden) ok();
-      else setTimeout(ok, this.lev ? 1500 : 2200);
+      else setTimeout(ok, this.rep ? 4600 : this.lev ? 1500 : 2200);
     }));
   }
 }
@@ -246,7 +276,7 @@ export function abrirCarga(texto = 'Preparando tu día') {
   const p = c.querySelector('p');
   if (p.textContent !== texto) p.textContent = texto;
 }
-/** Descubre la app cuando la barra llega arriba. Al abrir de cero siempre se ve la subida completa (0.6 s), aunque todo esté listo antes. */
+/** Descubre la app cuando la barra llega arriba. Al abrir de cero siempre se ve la repetición completa (3 s), aunque todo esté listo antes. */
 export function cerrarCarga() {
   const c = caja();
   if (!c) return Promise.resolve();

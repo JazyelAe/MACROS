@@ -39,6 +39,29 @@ test('si algo tarda, sube igual de rápido, el último esfuerzo se hace lento si
     if (espera >= 3) assert.ok(a(espera - 0.02) - a(1) > 0.03 && a(2.8) - a(1) < 0.2, `avanza poco a poco: ${a(1)} → ${a(espera - 0.02)}`);
   }
 });
+/** La repetición completa de al abrir la app. `rep`: 1 normal, 2.4 a media rutina. `toque`: cuándo se toca la pantalla. */
+function repeticion({ rep = 1, espera = 0.4, toque = 99, hz = 60 } = {}) {
+  const l = new Levantamiento(alturas, { una: true, rep }), fases = [], grises = [];
+  let t = 0;
+  while (!(l.fase === 'arriba' && l.fin > 0.28 / rep) && t < 40) { if (t >= espera && !l.listo) l.acabar(); if (t >= toque && !l.prisa) l.apurar(); l.avanza(1 / hz); t += 1 / hz; if (fases.at(-1) !== l.fase) fases.push(l.fase); grises.push([l.fase, l.k, l.gris]); assert.ok(l.vista >= 0 && l.vista <= 1); }
+  return { t, fases, grises };
+}
+test('al abrir la app se ve la repetición completa, aunque todo esté listo antes', () => {
+  for (const espera of [0, 0.4, 1.2]) for (const hz of [120, 60, 30]) { const { t, fases } = repeticion({ espera, hz }); assert.deepEqual(fases, ['extendido', 'baja', 'abajo', 'press', 'arriba']); assert.ok(t > 2.5 && t < 3.3, `${hz} Hz: ${t}`); }
+});
+test('los músculos bajan en gris y se van llenando de verde al subir', () => {
+  const { grises } = repeticion(), sube = grises.filter(([f]) => f === 'press');
+  assert.ok(grises.filter(([f]) => f === 'baja').every(([, , g]) => g === 1));
+  for (let i = 1; i < sube.length; i++) assert.ok(sube[i][2] <= sube[i - 1][2] + 0.01);
+  assert.ok(sube[5][2] > 0.8 && sube.at(-1)[2] === 0);
+});
+test('a media rutina va más rápida, un toque la apura y si la app tarda aparece el último esfuerzo', () => {
+  assert.ok(repeticion({ rep: 2.4 }).t < 1.6);
+  assert.ok(repeticion({ toque: 0.9 }).t < 1.9);
+  const lenta = repeticion({ espera: 5 });
+  assert.ok(lenta.fases.includes('cuesta') && lenta.fases.includes('remata') && lenta.t > 5 && lenta.t < 5.9, `${lenta.t}`);
+  assert.ok(repeticion({ espera: 3, toque: 0.5 }).t < 3.9);
+});
 test('las repeticiones suben, bajan y siguen', () => {
   const l = new Levantamiento(alturas, { ritmo: 0.62 }), fases = [];
   for (let i = 0; i < 60 * 9; i++) { l.avanza(1 / 60); if (fases.at(-1) !== l.fase) fases.push(l.fase); assert.ok(l.vista >= 0 && l.vista <= 1 && Number.isFinite(l.vista)); }
@@ -52,7 +75,7 @@ test('encuentra el cuadro que toca para cualquier altura', () => {
 });
 test('la página trae la carga puesta, con su primer cuadro, y el service worker guarda los demás', () => {
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../../sw.js', import.meta.url), 'utf8');
-  assert.match(html, /<body>\s*<!--[^>]*-->\s*<div class="carga-app" id="carga-app" role="status"><press-carga una><img src="data:image\/webp;base64,/);
+  assert.match(html, /<body>\s*<!--[^>]*-->\s*<div class="carga-app" id="carga-app" role="status"><press-carga una rep><img src="data:image\/webp;base64,/);
   assert.match(html, /rel="preload" href="img\/carga\/sube\.bin" as="fetch" crossorigin/);
   for (const n of ['sube', 'cuesta', 'sube-claro', 'cuesta-claro']) assert.ok(sw.includes(`'img/carga/${n}.bin'`), n);
 });

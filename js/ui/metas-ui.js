@@ -1,28 +1,36 @@
-// Metas: crear/editar, detalle con hitos y estado, fases encadenadas, habilidades y propuestas semanales.
-import { esc, toast, conCarga, plural } from '../util.js';
+// Metas: crear/editar, detalle con su camino (lo planeado, lo tuyo y hoy), fases encadenadas, habilidades y propuestas semanales.
+import { esc, toast, conCarga, plural, explica } from '../util.js';
 import { confirmar } from './modal.js';
-import { fechaLocal, sumarDias, idSemana, fechaCorta, esFecha } from '../fechas.js';
+import { fechaLocal, sumarDias, idSemana, rangoSemana, fechaCorta, esFecha, diasEntre, diaSemana } from '../fechas.js';
 import { metaKcal, KCAL_MINIMAS } from '../nutricion.js';
-import { listarMetas, guardarMeta, cambiarMeta, borrarMeta } from '../datos-progreso.js';
+import { listarMetas, guardarMeta, cambiarMeta, borrarMeta, serieDe } from '../datos-progreso.js';
+import { htmlCamino, htmlPasos, trazar } from './camino.js';
 import { actualizarPerfil } from '../datos.js';
 import { catalogo } from '../datos-entreno.js';
 import { TIPOS_META, UNIDAD_META, PROGRESIVAS, SEMANALES, esMantener, hitos, estadoMeta, riesgoRitmo, propuestas, avanzarHabilidad, pasoSemanal, tocaRevision } from '../metas.js';
 import { contextoMetas, renglonMeta } from './progreso.js';
+import { metasDiarias } from './objetivos.js';
+import { htmlVacio } from './vacio.js';
 import { activada } from '../semana.js';
 import { nuevoId } from '../ids.js';
 
 const n2 = (x) => (x === null || x === undefined ? '–' : (Math.round(x * 100) / 100).toLocaleString('es-MX'));
 const recargar = () => dispatchEvent(new HashChangeEvent('hashchange'));
 
+/** Las dos partes de Metas: lo de cada día y lo que se quiere lograr. */
+const partes = (diarias) => `<div class="segmentado partes" role="group" aria-label="Qué metas ver">${[['#/metas/diarias', 'Diarias', -1, diarias], ['#/metas', 'A futuro', 1, !diarias]]
+  .map(([ir, nombre, lado, es]) => `<button type="button" data-hermana="${lado}" data-ir="${ir}" aria-pressed="${es}">${nombre}</button>`).join('')}</div>`;
+
 export async function pantallaMetas(main, ctx) {
+  if (ctx.params[0] === 'diarias') { main.innerHTML = partes(true); metasDiarias(main, ctx); return; }
   const metas = await listarMetas(ctx.usuario.uid), activas = metas.filter((m) => m.estado === 'activa');
   const cm = activas.length ? await contextoMetas(ctx, activas, { rapida: true }) : null;
   const grupos = { activa: 'Activas', pendiente: 'Fases siguientes (pendientes)', cumplida: 'Cumplidas', archivada: 'Archivadas' };
-  main.innerHTML = Object.entries(grupos).map(([estado, titulo]) => {
+  main.innerHTML = partes(false) + (metas.length ? '' : htmlVacio('Ponte una meta de peso, de fuerza o de constancia y mira cada semana cómo vas.', '<a class="boton primario" href="#/meta/nueva">Crear mi primera meta</a>')) + Object.entries(grupos).map(([estado, titulo]) => {
     const lista = metas.filter((m) => m.estado === estado);
     return lista.length ? `<section class="tarjeta vidrio renglones"><h2 class="cab-renglones">${titulo}</h2>${lista.map((m) => (estado === 'activa' ? renglonMeta(m, cm)
       : `<a class="renglon" href="#/meta/${esc(m.id)}"><span class="renglon-texto"><b>${esc(m.nombre || TIPOS_META[m.tipo])}</b><small>${esc(TIPOS_META[m.tipo])}</small></span><span class="suave" aria-hidden="true">›</span></a>`)).join('')}</section>` : '';
-  }).join('') + '<a class="boton primario bloque" href="#/meta/nueva">+ Nueva meta</a>';
+  }).join('') + (metas.length ? '<a class="boton primario bloque" href="#/meta/nueva">+ Nueva meta</a>' : '');
 }
 
 export async function pantallaMeta(main, ctx) {
@@ -35,6 +43,33 @@ export async function pantallaMeta(main, ctx) {
   return detalle(main, ctx, m, metas);
 }
 
+/** En pocas palabras, cómo va. */
+function comoVa(m, e, actual, u, hoy) {
+  const dif = n2(Math.abs(e.diferencia ?? 0)), semanas = m.fechaFin ? Math.max(0, Math.ceil(diasEntre(hoy, m.fechaFin) / 7)) : 0, falta = `Faltan ${n2(Math.abs(m.objetivo - actual))} ${u}${semanas ? ` y ${plural(semanas, 'semana', 'semanas')}` : '; el plazo termina hoy'}`;
+  if (m.estado !== 'activa') return [m.estado === 'pendiente' ? 'Empieza después' : m.estado === 'cumplida' ? 'Meta cumplida' : 'Archivada', ''];
+  if (e.estado === 'sin datos') return ['Aún sin datos', m.tipo === 'fuerza' ? 'Tu línea empieza con tu primer entrenamiento de este ejercicio.' : `Registra tu ${m.tipo === 'grasa' ? '% de grasa' : 'peso'} en Progreso y aquí verás tu línea.`];
+  if (e.estado === 'cumplida') return ['¡Lo lograste!', SEMANALES.includes(m.tipo) ? `${n2(actual)} de ${n2(m.objetivo)} ${u} esta semana` : `Llegaste a ${n2(actual)} ${u}`];
+  if (SEMANALES.includes(m.tipo)) return [e.estado === 'atrasado' ? 'Vas atrasado' : 'Vas en ritmo', `${n2(actual)} de ${n2(m.objetivo)} ${u}. ${7 - diaSemana(hoy) ? `Quedan ${plural(7 - diaSemana(hoy), 'día', 'días')}` : 'Hoy termina la semana'}`];
+  if (esMantener(m)) return [e.estado === 'en ritmo' ? 'Te mantienes' : 'Fuera de rango', `Estás a ${dif} ${u} de ${n2(m.objetivo)} ${u}`];
+  if (e.estado === 'en ritmo') return ['Vas en ritmo', falta];
+  return e.estado === 'adelantado' ? ['Vas adelantado', `${dif} ${u} mejor de lo planeado para hoy`] : ['Vas atrasado', `Te faltan ${dif} ${u} para lo planeado a hoy`];
+}
+/** Los puntos de cada línea. Lo tuyo es solo lo registrado: tu tendencia de peso o grasa, tus series más pesadas o lo que llevas cada día de la semana. */
+function camino(m, e, actual, cm, u) {
+  const bien = !['atrasado', 'fuera de rango'].includes(e.estado), titulo = `Camino de la meta: ${m.estado === 'activa' ? e.estado : m.estado}`;
+  if (SEMANALES.includes(m.tipo)) {
+    const { inicio } = rangoSemana(idSemana(cm.hoy)), antes = sumarDias(inicio, -1), sumaDia = (d) => ({ frecuencia: Object.keys(d?.entreno || {}).length, volumen: Object.values(d?.entreno || {}).reduce((s, x) => s + (x.volumenKg || 0), 0), cardio: Object.values(d?.cardio || {}).reduce((s, x) => s + (x.min || 0), 0) }[m.tipo]);
+    let va = 0;
+    const mia = [{ fecha: antes, v: 0 }, ...Array.from({ length: diasEntre(inicio, cm.hoy) + 1 }, (_, i) => { const fecha = sumarDias(inicio, i); va += sumaDia(cm.dias.find((d) => d.fecha === fecha)); return { fecha, v: va }; })];
+    return htmlCamino({ plan: [{ fecha: antes, v: 0 }, { fecha: sumarDias(inicio, 6), v: m.objetivo }], mia, hoy: { fecha: cm.hoy, v: actual, dice: n2(actual) }, inicio: { dice: 'Lunes' }, meta: { dice: `${n2(m.objetivo)} ${u}`, abajo: 'Domingo' }, bien, titulo });
+  }
+  const desde = m.fechaIni, hasta = cm.hoy < m.fechaFin ? cm.hoy : m.fechaFin;
+  const serie = m.tipo === 'fuerza' ? cm.marcas(m) : serieDe(cm.dias.filter((d) => d.peso).map((d) => ({ fecha: d.fecha, ...d.peso })), m.tipo === 'peso' ? 'kg' : 'grasaPct').map((x) => ({ fecha: x.fecha, v: x.tendencia }));
+  const mia = serie.filter((x) => x.fecha >= desde && x.fecha <= hasta), empezo = cm.hoy >= desde && actual !== null && actual !== undefined;
+  return htmlCamino({ plan: [{ fecha: desde, v: m.inicio }, { fecha: m.fechaFin, v: m.objetivo }], mia: mia.length && mia[0].fecha > desde ? [{ fecha: desde, v: m.inicio }, ...mia] : mia,
+    hoy: empezo ? { fecha: hasta, v: actual, dice: `${n2(actual)} ${u}` } : null, inicio: { dice: fechaCorta(desde) }, meta: { dice: `${n2(m.objetivo)} ${u}`, abajo: fechaCorta(m.fechaFin) }, bien, margen: esMantener(m) ? (m.tipo === 'peso' ? Math.max(0.5, m.objetivo * 0.01) : 1) : 0, titulo });
+}
+
 async function detalle(main, ctx, m, metas) {
   const uid = ctx.usuario.uid;
   const cm = await contextoMetas(ctx, [m]);
@@ -44,31 +79,31 @@ async function detalle(main, ctx, m, metas) {
   const siguiente = m.siguienteId ? metas.find((x) => x.id === m.siguienteId) : null;
   const riesgo = riesgoRitmo(m, ctx.perfil.ultimoPeso?.kg ?? actual);
   const props = m.estado === 'activa' ? propuestas(m, actual, cm.hoy) : [];
-  const terminoPlazo = m.fechaFin && cm.hoy > m.fechaFin;
+  const terminoPlazo = m.fechaFin && cm.hoy > m.fechaFin, habilidad = m.tipo === 'habilidad', progresiva = PROGRESIVAS.includes(m.tipo), semanal = SEMANALES.includes(m.tipo);
+  const [va, porque] = habilidad ? [m.nivel >= m.niveles.length ? 'Completaste todos los niveles' : m.niveles[m.nivel].nombre, ''] : comoVa(m, e, actual, u, cm.hoy);
   main.innerHTML = `
-    <section class="tarjeta vidrio">
-      <div class="fila entre"><h2 style="margin:0">${esc(m.nombre || TIPOS_META[m.tipo])}</h2><span class="estado-meta" data-estado="${esc(e.estado)}">${esc(m.estado === 'activa' ? e.estado : m.estado)}</span></div>
-      <p class="suave chico">${esc(TIPOS_META[m.tipo])}${m.tipo === 'fuerza' ? ` · ${esc(cm.nombreEjercicio(m.ejercicioId))} (${m.medida === 'pesoKg' ? 'mejor peso' : '1RM estimado'})` : ''}
-        ${m.fechaIni ? ` · ${esc(fechaCorta(m.fechaIni))} → ${esc(fechaCorta(m.fechaFin))}` : ''}</p>
-      ${m.tipo === 'habilidad' ? htmlHabilidad(m) : `
+    <section class="tarjeta vidrio meta-camino">
+      <div class="fila entre"><span class="suave">${esc(m.nombre || TIPOS_META[m.tipo])}</span><span class="estado-meta" data-estado="${esc(e.estado)}">${esc(m.estado === 'activa' ? e.estado : m.estado)}</span></div>
+      <h2 class="como-va">${esc(va)}</h2>${porque ? `<p class="suave porque">${esc(porque)}</p>` : ''}
+      ${habilidad ? htmlPasos(m.niveles, m.nivel, m.cuenta || 0) + htmlHabilidad(m) : `${camino(m, e, actual, cm, u)}
       <div class="datos">
-        <div class="dato"><span class="suave chico">${SEMANALES.includes(m.tipo) ? 'Esta semana' : 'Actual'}</span><b>${n2(actual)} ${u}</b></div>
-        <div class="dato"><span class="suave chico">${SEMANALES.includes(m.tipo) ? 'Objetivo semanal' : 'Objetivo'}</span><b>${n2(m.objetivo)} ${u}</b></div>
-        ${e.esperado !== null ? `<div class="dato"><span class="suave chico">Esperado hoy</span><b>${n2(e.esperado)} ${u}</b></div>` : ''}
+        <div class="dato"><span class="suave chico">${semanal ? 'Esta semana' : 'Actual'}</span><b>${n2(actual)} ${u}</b></div>
+        ${e.esperado !== null && !semanal ? `<div class="dato"><span class="suave chico">Esperado hoy</span><b>${n2(e.esperado)} ${u}</b></div>` : ''}
+        <div class="dato"><span class="suave chico">${semanal ? 'Objetivo semanal' : 'Objetivo'}</span><b>${n2(m.objetivo)} ${u}</b></div>
       </div>
-      ${PROGRESIVAS.includes(m.tipo) ? `<p class="suave chico">Ritmo planeado: ${pasoSemanal(m) > 0 ? '+' : ''}${n2(pasoSemanal(m))} ${u} por semana.${m.tipo === 'peso' ? ' Se compara con tu tendencia de peso, no con un pesaje suelto.' : ''}</p>` : ''}`}
       ${riesgo ? `<p class="aviso-caja chico">${esc(riesgo)}</p>` : ''}
+      ${progresiva && m.fechaIni ? `<details class="explica"><summary>Ver hitos por semana</summary><div>
+        <p>${m.tipo === 'fuerza' ? `${esc(cm.nombreEjercicio(m.ejercicioId))}, ${m.medida === 'pesoKg' ? 'mejor peso' : '1RM estimado'}. ` : ''}Ritmo planeado: ${pasoSemanal(m) > 0 ? '+' : ''}${n2(pasoSemanal(m))} ${u} por semana.${m.tipo === 'peso' ? ' Se compara con tu tendencia, no con un pesaje suelto.' : ''}</p>
+        <table class="tabla"><thead><tr><th>Semana</th><th>Fecha</th><th class="num">Hito</th></tr></thead><tbody>
+        ${hitos(m).map((h) => `<tr${h.fecha <= cm.hoy ? ' class="suave"' : ''}><td>${h.semana}</td><td>${esc(fechaCorta(h.fecha))}</td><td class="num">${n2(h.valor)} ${u}</td></tr>`).join('')}
+        </tbody></table></div></details>` : ''}`}
     </section>
-    ${props.length ? `<section class="tarjeta vidrio destacada"><h2>Ajustes posibles</h2><p class="suave chico">Vas ${esc(e.estado)}. Elige uno o ninguno.</p>
+    ${props.length ? `<section class="tarjeta vidrio destacada"><h2>Ajustes posibles</h2><p class="suave chico">Elige uno o ninguno.</p>
       ${htmlPropuestas(props, ctx)}</section>` : ''}
     ${(e.estado === 'cumplida' || terminoPlazo) && m.estado === 'activa' ? `<section class="tarjeta vidrio destacada">
       <h2>${e.estado === 'cumplida' ? '¡Meta cumplida!' : 'Terminó el plazo'}</h2>
       ${siguiente ? `<p class="suave">Sigue: <b>${esc(siguiente.nombre || TIPOS_META[siguiente.tipo])}</b>.</p><button class="boton primario bloque" id="siguiente">Empezar la siguiente fase</button>` : ''}
       <button class="boton bloque" id="cerrar-meta" style="margin-top:10px">Marcar como ${e.estado === 'cumplida' ? 'cumplida' : 'terminada'}</button></section>` : ''}
-    ${PROGRESIVAS.includes(m.tipo) && m.fechaIni ? `<section class="tarjeta vidrio"><h2>Hitos semanales</h2>
-      <table class="tabla"><thead><tr><th>Semana</th><th>Fecha</th><th class="num">Hito</th></tr></thead><tbody>
-      ${hitos(m).map((h) => `<tr${h.fecha <= cm.hoy ? ' class="suave"' : ''}><td>${h.semana}</td><td>${esc(fechaCorta(h.fecha))}</td><td class="num">${n2(h.valor)} ${u}</td></tr>`).join('')}
-      </tbody></table></section>` : ''}
     <section class="tarjeta vidrio pila">
       <a class="boton bloque" href="#/meta/${esc(m.id)}/editar">Editar</a>
       ${!siguiente && PROGRESIVAS.includes(m.tipo) ? `<a class="boton bloque" href="#/meta/nueva/${esc(m.id)}">+ Fase siguiente (se encadena al terminar)</a>` : ''}
@@ -76,6 +111,7 @@ async function detalle(main, ctx, m, metas) {
       <button class="boton peligro bloque" id="borrar">Borrar</button>
     </section>`;
 
+  trazar(main.querySelector('.camino'), `meta-${m.id}`, cm.hoy);
   activarPropuestas(main, ctx, m, props);
   main.querySelector('#avance')?.addEventListener('click', () => {
     const r = avanzarHabilidad(m);
@@ -104,12 +140,10 @@ export function empezarSiguiente(uid, m, siguiente, actual) {
 }
 
 function htmlHabilidad(m) {
-  const n = m.niveles || [];
-  const actual = n[m.nivel];
-  return `${actual ? `<p>Nivel ${m.nivel + 1} de ${n.length}: <b>${esc(actual.nombre)}</b></p>
-    <p class="suave">Criterio: ${esc(actual.criterio)}. Llevas ${m.cuenta || 0} de ${plural(actual.sesiones, 'sesión', 'sesiones')}.</p>
-    <button class="boton primario bloque" id="avance">Cumplí el criterio hoy</button>` : '<p>Completaste todos los niveles.</p>'}
-    <ol class="pasos">${n.map((x, i) => `<li class="${i < m.nivel ? 'suave' : ''}">${i < m.nivel ? '✓ ' : ''}<b>${esc(x.nombre)}</b> — ${esc(x.criterio)} (${plural(x.sesiones, 'sesión', 'sesiones')})</li>`).join('')}</ol>`;
+  const n = m.niveles || [], actual = n[m.nivel];
+  return `${actual ? `<p>Nivel ${m.nivel + 1} de ${n.length}. <span class="suave">${esc(actual.criterio)}. Llevas ${m.cuenta || 0} de ${plural(actual.sesiones, 'sesión', 'sesiones')}.</span></p>
+    <button class="boton primario bloque" id="avance">Cumplí el criterio hoy</button>` : ''}
+    <details class="explica"><summary>Ver todos los niveles</summary><ol class="pasos">${n.map((x, i) => `<li class="${i < m.nivel ? 'suave' : ''}">${i < m.nivel ? '✓ ' : ''}<b>${esc(x.nombre)}</b>: ${esc(x.criterio)} (${plural(x.sesiones, 'sesión', 'sesiones')})</li>`).join('')}</ol></details>`;
 }
 
 /* ---------- Propuestas: aquí y en Hoy ---------- */

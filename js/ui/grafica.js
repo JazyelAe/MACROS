@@ -1,6 +1,8 @@
 // Gráficas SVG pequeñas: línea (tendencia + puntos) y barras de una serie.
 // Marcas delgadas, rejilla discreta, una sola escala, tooltip al tocar y siempre con su tabla/lista aparte.
 import { esc } from '../util.js';
+import { trazar } from './camino.js';
+import { fechaLocal } from '../fechas.js';
 
 const W = 340, H = 180, M = { i: 40, d: 12, a: 14, b: 26 };
 const fmt = (v, dec = 1) => (v === null || v === undefined ? '–' : Number(v).toLocaleString('es-MX', { maximumFractionDigits: dec }));
@@ -18,7 +20,7 @@ function marcas(min, max, n = 4) {
  * Línea: [{etiqueta, fecha (opcional: coloca cada punto en su día), y (puntos crudos, opcional), t (tendencia), estudio (rombo)}]. Serie 1 = tendencia (línea),
  * serie 2 = pesajes (puntos neutros). Leyenda abajo.
  */
-export function graficaLinea(cont, datos, { unidad = 'kg', nombreLinea = 'Tendencia', nombrePuntos = 'Pesaje', titulo = '' } = {}) {
+export function graficaLinea(cont, datos, { unidad = 'kg', nombreLinea = 'Tendencia', nombrePuntos = 'Pesaje', titulo = '', clave = '' } = {}) {
   if (datos.length < 2) { cont.innerHTML = '<p class="suave chico">Aún no hay suficientes datos para la gráfica (mínimo 2).</p>'; return; }
   const vals = datos.flatMap((d) => [d.y, d.t]).filter((v) => typeof v === 'number');
   const min = Math.floor(Math.min(...vals) * 2) / 2, max = Math.ceil(Math.max(...vals) * 2) / 2;
@@ -35,7 +37,7 @@ export function graficaLinea(cont, datos, { unidad = 'kg', nombreLinea = 'Tenden
       <text class="eje" x="${M.i}" y="${H - 6}">${esc(datos[0].etiqueta)}</text>
       <text class="eje" x="${W - M.d}" y="${H - 6}" text-anchor="end">${esc(datos[datos.length - 1].etiqueta)}</text>
       ${datos.map((d, i) => (typeof d.y === 'number' && !d.estudio ? `<circle class="punto-crudo" cx="${x(i)}" cy="${y(d.y)}" r="4"/>` : '')).join('')}
-      <polyline class="linea-serie" points="${linea}"/>
+      <polyline class="linea-serie" pathLength="1" points="${linea}"/>
       ${datos.map((d, i) => (d.estudio ? `<rect class="punto-estudio" x="${x(i) - 5}" y="${y(d.y) - 5}" width="10" height="10" rx="1.5" transform="rotate(45 ${x(i)} ${y(d.y)})"/>` : '')).join('')}
       <line class="cursor" y1="${M.a}" y2="${H - M.b}" hidden/>
       <circle class="punto-activo" r="5" hidden/>
@@ -43,10 +45,18 @@ export function graficaLinea(cont, datos, { unidad = 'kg', nombreLinea = 'Tenden
     </svg>
     <div class="tooltip-grafica" hidden></div>
     <p class="leyenda chico"><span class="muestra linea"></span>${esc(nombreLinea)} <span class="muestra punto"></span>${esc(nombrePuntos)}${datos.some((d) => d.estudio) ? ' <span class="muestra rombo"></span>Estudio' : ''}</p>`;
+  if (clave) trazar(cont.querySelector('svg'), clave, fechaLocal());
   activarToque(cont, datos.length, x, (i) => {
     const d = datos[i];
     return { cx: x(i), cy: y(typeof d.t === 'number' ? d.t : d.y), texto: `<b>${esc(d.etiqueta)}</b><br>${d.estudio ? 'Estudio' : esc(nombrePuntos)}: ${fmt(d.y, 2)} ${unidad}<br>${esc(nombreLinea)}: ${fmt(d.t, 2)} ${unidad}` };
   });
+}
+
+/** Línea pequeña para un renglón: solo la forma; el dato va escrito al lado. */
+export function htmlLinita(valores, clave = '') {
+  if (valores.length < 3) return '';
+  const w = 84, h = 30, min = Math.min(...valores), max = Math.max(...valores), y = (v) => (max === min ? h / 2 : 3 + (max - v) * (h - 6) / (max - min)), x = (i) => 3 + i * (w - 8) / (valores.length - 1);
+  return `<svg class="linita" viewBox="0 0 ${w} ${h}" aria-hidden="true" data-clave="${clave}"><polyline pathLength="1" points="${valores.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/><circle cx="${x(valores.length - 1)}" cy="${y(valores.at(-1))}" r="3"/></svg>`;
 }
 
 /** Barras de una sola serie: [{etiqueta, v}]. Un valor null se marca "sin registro" (no es 0). */

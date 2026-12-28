@@ -3,7 +3,7 @@
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar } from './comun.mjs';
+import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, deprisa } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 const CODIGO = '7501234567893';
 
@@ -36,6 +36,7 @@ const ruta = join(dir, 'codigo.y4m');
 video(ruta);
 const navegador = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${ruta}`] });
 const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark', permissions: ['camera'] });
+await deprisa(contexto);
 const p = await contexto.newPage();
 const errores = [];
 p.on('pageerror', (e) => errores.push(e.message));

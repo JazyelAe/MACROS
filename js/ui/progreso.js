@@ -1,14 +1,17 @@
-// Pestaña Progreso: peso y % de grasa con tendencia, metas (con su estado) y acceso a reportes.
+// Pestaña Progreso: abre con la semana (cuerpo y tres números); lo demás queda a un toque. También «Tu cuerpo»: peso, grasa y músculo con su gráfica.
 import { htmlCarga } from './carga.js';
 import { esc, toast, ICONOS } from '../util.js';
 import { fechaLocal, fechaCorta, sumarDias, rangoSemana, idSemana } from '../fechas.js';
 import { composicion, serieDe, registrarComposicion, borrarComposicion, listarMetas, diasRecientes } from '../datos-progreso.js';
 import { tendencia } from '../nutricion.js';
+import { aKg } from '../unidades.js';
+import { epley } from '../fuerza.js';
 import { estadoMeta, TIPOS_META, UNIDAD_META } from '../metas.js';
 import { catalogo } from '../datos-entreno.js';
-import { graficaLinea } from './grafica.js';
+import { graficaLinea, htmlLinita } from './grafica.js';
+import { trazar } from './camino.js';
 import { abrirModal, confirmar } from './modal.js';
-import { tarjetaMusculos } from './musculos.js';
+import { htmlHistoria, llenarHistoria } from './musculos.js';
 
 const kg = (x) => (x === null || x === undefined ? '–' : `${(Math.round(x * 10) / 10).toLocaleString('es-MX')}`);
 
@@ -33,6 +36,8 @@ export async function contextoMetas(ctx, metas, { dias: leidos = null, rapida = 
       if (m.tipo === 'cardio') return semana.reduce((s, d) => s + Object.values(d.cardio || {}).reduce((t, c) => t + (c.min || 0), 0), 0);
       return null;
     },
+    /** Tus series más pesadas que la app guarda de ese ejercicio, de la más vieja a la más nueva. */
+    marcas: (m) => (cat[m.ejercicioId]?.historialTope || []).map((h) => { const k = aKg(h.valor, h.unidad); return { fecha: h.fecha, v: Math.round((m.medida === 'pesoKg' ? k : epley(k, h.reps)) * 10) / 10 }; }).filter((x) => x.v > 0).reverse(),
     nombreEjercicio: (id) => cat[id]?.nombre || ''
   };
 }
@@ -98,48 +103,73 @@ export function renglonMeta(m, cm) {
 
 let medida = 'kg';   // la última que se vio, mientras la app está abierta
 
+/** Lo último de una medida y su cambio en 7 días: «72.4 kg, −0.3 en 7 días». */
+function resumenDe(s, unidad) {
+  const ultimo = s.at(-1), hace7 = s.filter((r) => r.fecha <= sumarDias(fechaLocal(), -7)).pop();
+  const cambio = ultimo && hace7 && hace7 !== ultimo ? ultimo.tendencia - hace7.tendencia : null;
+  return { ultimo, cambio, texto: ultimo ? `${kg(ultimo.tendencia)} ${unidad}${cambio === null ? '' : `, ${cambio >= 0 ? '+' : ''}${kg(cambio)} en 7 días`}` : '' };
+}
+/** «2 activas: 1 en ritmo, 1 atrasada». */
+function resumenMetas(activas, cm) {
+  if (!activas.length) return 'Ponte una y mira cada semana cómo vas';
+  const cuenta = {}, ella = { atrasado: 'atrasada', adelantado: 'adelantada' };
+  activas.forEach((m) => { const { estado } = estadoMeta(m, cm.actual(m), cm.hoy), e = ella[estado] || estado; cuenta[e] = (cuenta[e] || 0) + 1; });
+  return activas.length === 1 ? `${activas[0].nombre || TIPOS_META[activas[0].tipo]}: ${Object.keys(cuenta)[0]}` : `${activas.length} activas: ${Object.entries(cuenta).map(([e, n]) => `${n} ${e}`).join(', ')}`;
+}
+
+/** Sale sin esperar a leer 90 días: cada dato ya tiene su lugar apartado y aparece ahí cuando llega. */
 export async function pantallaProgreso(main, ctx) {
   const uid = ctx.usuario.uid;
+  main.innerHTML = `${htmlHistoria(uid)}
+    <section class="tarjeta vidrio renglones por-llenar" id="lo-demas">
+      <div class="renglon"><a class="renglon-texto" href="#/cuerpo"><b>Tu cuerpo <span class="suave" aria-hidden="true">›</span></b><small class="llega" id="peso-actual">&nbsp;</small></a>
+        <svg class="linita" aria-hidden="true"></svg><button class="boton chico" id="pesar">Registrar</button></div>
+      <a class="renglon" href="#/metas"><span class="renglon-texto"><b>Metas</b><small class="llega" id="resumen-metas">&nbsp;</small></span><span class="suave" aria-hidden="true">›</span></a>
+      <a class="renglon" href="#/reportes"><span class="renglon-texto"><b>Reportes</b><small>Semana, mes y año</small></span><span class="suave" aria-hidden="true">›</span></a>
+    </section>
+    <p class="grupo">Historiales</p>
+    <nav class="tarjeta vidrio menu">
+      <a href="#/historial">Entrenamientos <span>›</span></a>
+      <a href="#/agua">Agua <span>›</span></a>
+      <a href="#/sueno">Sueño <span>›</span></a>
+      <button id="cardio">Cardio <span>+ Registrar</span></button>
+    </nav>`;
+  main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, recargar));
+  main.querySelector('#cardio').addEventListener('click', () => modalCardio(ctx));
+  const semana = main.querySelector('.historia'), historia = llenarHistoria(semana, uid).catch((e) => { console.warn('Semana:', e); semana.remove(); });   // primero lo de arriba: las lecturas se atienden en orden
+  const dias = diasRecientes(uid, { rapida: '90' }), [registros, metas] = await Promise.all([composicion(uid, { dias, rapida: true }), listarMetas(uid, { rapida: true })]);
+  const activas = metas.filter((m) => m.estado === 'activa'), cm = await contextoMetas(ctx, activas, { dias, rapida: true }), peso = serieDe(registros, 'kg');
+  main.querySelector('#peso-actual').textContent = resumenDe(peso, 'kg').texto || 'Peso, grasa y músculo';
+  main.querySelector('#resumen-metas').textContent = resumenMetas(activas, cm);
+  main.querySelector('.linita').outerHTML = htmlLinita(peso.slice(-30).map((x) => x.tendencia), 'progreso');
+  trazar(main.querySelector('.linita'), 'progreso', fechaLocal());
+  main.querySelector('#lo-demas').classList.remove('por-llenar');
+  await historia;
+}
+
+/** Tu cuerpo: peso, grasa y músculo con su tendencia, y los estudios que subiste. */
+export async function pantallaCuerpo(main, ctx) {
+  const uid = ctx.usuario.uid;
   main.innerHTML = htmlCarga('Cargando');
-  const dias = diasRecientes(uid, { rapida: '90' });
-  const [registros, metas, musculos] = await Promise.all([composicion(uid, { dias, rapida: true }), listarMetas(uid, { rapida: true }),
-    tarjetaMusculos(uid).catch((e) => { console.warn('Músculos:', e); return ''; })]);
-  const activas = metas.filter((m) => m.estado === 'activa');
-  const cm = await contextoMetas(ctx, activas, { dias, rapida: true });
-  const estudios = registros.filter((r) => r.estudio).reverse();
-  main.innerHTML = `${musculos}
+  const registros = await composicion(uid, { dias: diasRecientes(uid, { rapida: '90' }), rapida: true }), estudios = registros.filter((r) => r.estudio).reverse();
+  main.innerHTML = `
     <section class="tarjeta vidrio" id="composicion">
       <div class="segmentado tres" role="group" aria-label="Medida">${Object.entries(MEDIDAS).map(([k, m]) => `<button type="button" data-ver="${k}" aria-pressed="${k === medida}">${m.nombre}</button>`).join('')}</div>
       <div class="fila entre" style="margin:14px 0 6px"><div id="medida-actual"></div><button class="boton chico primario" id="pesar">Registrar</button></div>
       <div class="grafica-caja" id="grafica-peso"></div>
       <div id="medida-tabla"></div>
     </section>
-    <section class="tarjeta vidrio renglones">
-      <div class="fila entre" style="padding-top:12px"><h2 style="margin:0">Metas</h2><a class="boton chico" href="#/meta/nueva">+ Meta</a></div>
-      ${activas.map((m) => renglonMeta(m, cm)).join('') || '<p class="suave">Sin metas activas.</p>'}
-      ${metas.length > activas.length ? '<a class="enlace subrayado chico" href="#/metas" style="display:inline-block">Ver todas (incluye pendientes y cumplidas)</a>' : ''}
-    </section>
     ${estudios.length ? `<p class="grupo">Estudios</p><section class="tarjeta vidrio renglones" id="estudios">${estudios.map((r) => `<button class="renglon enlace-renglon" data-estudio="${esc(r.fecha)}">${ICONOS.documento}
-      <span class="renglon-texto"><b>${esc(fechaCorta(r.fecha))} ${r.fecha.slice(0, 4)}</b><small>${[r.kg && `${kg(r.kg)} kg`, r.grasaPct && `${kg(r.grasaPct)} % grasa`, r.musculoKg && `${kg(r.musculoKg)} kg músculo`, r.visceral && `visceral ${kg(r.visceral)}`].filter(Boolean).join(', ')}</small></span><span class="suave" aria-hidden="true">›</span></button>`).join('')}</section>` : ''}
-    <p class="grupo">Historiales</p>
-    <nav class="tarjeta vidrio menu">
-      <a href="#/reportes">Reportes <span>semana, mes, año ›</span></a>
-      <a href="#/historial">Entrenamientos <span>›</span></a>
-      <a href="#/agua">Agua <span>›</span></a>
-      <a href="#/sueno">Sueño <span>›</span></a>
-      <button id="cardio">Cardio <span>+ Registrar</span></button>
-    </nav>`;
+      <span class="renglon-texto"><b>${esc(fechaCorta(r.fecha))} ${r.fecha.slice(0, 4)}</b><small>${[r.kg && `${kg(r.kg)} kg`, r.grasaPct && `${kg(r.grasaPct)} % grasa`, r.musculoKg && `${kg(r.musculoKg)} kg músculo`, r.visceral && `visceral ${kg(r.visceral)}`].filter(Boolean).join(', ')}</small></span><span class="suave" aria-hidden="true">›</span></button>`).join('')}</section>` : ''}`;
 
   const pintar = () => {
     const m = MEDIDAS[medida], s = serieDe(registros, medida);
-    const ultimo = s[s.length - 1];
-    const hace7 = s.filter((r) => r.fecha <= sumarDias(fechaLocal(), -7)).pop();
-    const cambio = ultimo && hace7 && hace7 !== ultimo ? ultimo.tendencia - hace7.tendencia : null;
+    const { ultimo, cambio } = resumenDe(s, m.unidad);
     main.querySelector('#medida-actual').innerHTML = ultimo
       ? `<b class="grande">${kg(ultimo.tendencia)} ${m.unidad}</b><small class="sub">Tendencia${cambio === null ? '' : `, ${cambio >= 0 ? '+' : ''}${kg(cambio)} en 7 días`}. Último: ${kg(ultimo.v)} (${esc(fechaCorta(ultimo.fecha))})</small>`
       : `<b>Sin registros</b><small class="sub">Regístralo aquí o sube un estudio en Perfil › Configuración.</small>`;
     graficaLinea(main.querySelector('#grafica-peso'), s.map((r) => ({ etiqueta: `${fechaCorta(r.fecha)}${r.fecha.slice(0, 4) !== fechaLocal().slice(0, 4) ? ' ' + r.fecha.slice(0, 4) : ''}`, fecha: r.fecha, y: r.v, t: r.tendencia, estudio: r.estudio })),
-      { titulo: `${m.nombre}: registros y tendencia`, unidad: m.unidad, nombrePuntos: 'Registro' });
+      { titulo: `${m.nombre}: registros y tendencia`, unidad: m.unidad, nombrePuntos: 'Registro', clave: medida });
     main.querySelector('#medida-tabla').innerHTML = s.length ? `<details style="margin-top:8px"><summary class="suave chico">Ver registros (tabla)</summary>
       <table class="tabla"><thead><tr><th>Día</th><th class="num">${m.nombre} (${m.unidad})</th><th class="num">Tendencia</th></tr></thead><tbody>
       ${[...s].reverse().slice(0, 30).map((r) => `<tr><td><button class="enlace" style="padding:4px 0" data-dia="${r.fecha}">${esc(fechaCorta(r.fecha))}</button></td><td class="num">${kg(r.v)}</td><td class="num">${kg(r.tendencia)}</td></tr>`).join('')}
@@ -154,7 +184,6 @@ export async function pantallaProgreso(main, ctx) {
   pintar();
   main.querySelectorAll('[data-estudio]').forEach((b) => b.addEventListener('click', () => modalPeso(ctx, recargar, registros.find((r) => r.fecha === b.dataset.estudio))));
   main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, recargar));
-  main.querySelector('#cardio').addEventListener('click', () => modalCardio(ctx));
 }
 
 export function modalCardio(ctx) {

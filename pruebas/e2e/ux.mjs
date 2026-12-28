@@ -1,6 +1,6 @@
 // Verificación del rediseño: selector con dibujos, tabla de series, hojas de opciones y atajos del escáner.
 // Requisitos: emuladores y `npm run servir`. Uso: node pruebas/e2e/ux.mjs <carpeta-capturas>
-import { elegir, ok, abrirNavegador, limpiarEmuladores, cuentaLista, escribirFS, leerFS, val, terminar, capturar, fechaPagina, aceptar } from './comun.mjs';
+import { elegir, ok, abrirNavegador, limpiarEmuladores, cuentaLista, escribirFS, leerFS, val, terminar, capturar, fechaPagina, aceptar, sincronizado } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 await limpiarEmuladores();
 const { navegador, contexto, p, errores } = await abrirNavegador();
@@ -19,7 +19,8 @@ try {
   await p.getByRole('button', { name: 'Entreno libre' }).click();
   await p.locator('#agregar-ej').click();
   await p.locator('dialog .fila-ej').first().waitFor();
-  ok('El selector muestra primero lo usado hace poco', (await p.locator('dialog .fila-ej').first().innerText()).includes('Remo con barra'));
+  await p.locator('dialog h3', { hasText: 'Usados hace poco' }).waitFor({ timeout: 5000 }).catch(() => {});
+  ok('El selector muestra primero lo usado hace poco', (await p.locator('dialog .fila-ej').first().textContent()).includes('Remo con barra'));
   await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 }).catch(() => {});
   await p.locator('dialog .mini-ej.viva').first().waitFor();
   await p.waitForTimeout(700);
@@ -43,19 +44,19 @@ try {
   await p.locator('#lista').evaluate((l) => { l.scrollTop = 0; });
   await p.waitForTimeout(700);
   await capturar(p, carpeta, '70-selector');
-  await p.selectOption('#f-grupo', 'espalda');
+  await p.locator('.tira [data-grupo=espalda]').click();
   await p.selectOption('#f-equipo', 'polea');
-  const poleas = await p.locator('dialog .fila-ej').allInnerTexts();
+  const poleas = await p.locator('dialog .fila-ej').allTextContents();   // los que no se ven no tienen innerText
   ok('Filtra por músculo y equipo', poleas.length === 7 && poleas.every((t) => /Espalda, polea/.test(t)), `${poleas.length}`);
   await p.selectOption('#f-equipo', '');
   await elegir(p, 'Remo con barra').click();
   await elegir(p, 'Dominadas').click();
   await p.locator('dialog [data-ver=b-dominadas]').click();
-  await p.locator('.hoja .mov.listo').waitFor();
-  const pos = () => p.$eval('.hoja .mov canvas', (x) => x.cuadro), vistas = new Set(), detras = await observar(600);
+  await p.locator('dialog.hoja .mov.listo').waitFor();
+  const pos = () => p.$eval('dialog.hoja .mov canvas', (x) => x.cuadro), vistas = new Set(), detras = await observar(600);
   ok('Con una ventana encima, la lista de atrás se detiene', detras.every((x) => x.cuadros <= 1), `${detras.filter((x) => x.cuadros > 1).length} moviéndose`);
   for (let i = 0; i < 24; i++) { vistas.add(await pos()); await p.waitForTimeout(60); }
-  const ficha = (await p.locator('.hoja .datos').innerText()).replace(/\n/g, ' ');
+  const ficha = (await p.locator('dialog.hoja .datos').innerText()).replace(/\n/g, ' ');
   ok('La ficha muestra el movimiento completo en grande y qué músculos trabajan', vistas.size > 6 && ficha.includes('Trabaja Espalda') && ficha.includes('También ayuda Bíceps, Antebrazo'), `${vistas.size} cuadros. ${ficha}`);
   await p.getByRole('button', { name: 'Pausar' }).click();
   const quieta = await pos();
@@ -67,7 +68,7 @@ try {
   await p.getByRole('button', { name: 'Ver el movimiento' }).click();
   await p.waitForTimeout(300);
   await capturar(p, carpeta, '71-ficha');
-  await p.locator('.hoja [data-cerrar]').click();
+  await p.locator('dialog.hoja [data-cerrar]').click();
   await p.click('#agregar-elegidos');
   await p.locator('.ejercicio').nth(1).waitFor();
   ok('Agrega varios ejercicios de una vez, en el orden elegido', (await p.locator('.nombre-ej').allInnerTexts()).join('|') === 'Remo con barra|Dominadas');
@@ -101,13 +102,14 @@ try {
   await p.click('#descanso-saltar');
 
   await fila(remo, 1).locator('.marca-serie').click();
-  await p.locator('.hoja .opcion').first().waitFor();
+  await p.locator('dialog.hoja .opcion').first().waitFor();
   await p.waitForTimeout(200);
   await capturar(p, carpeta, '73-tipo');
-  await p.locator('.hoja [data-tipo=drop]').click();
+  await p.locator('dialog.hoja [data-tipo=drop]').click();
   ok('Cambiar el tipo desde el número de serie; las normales se renumeran', (await remo.locator('.marca-serie').allInnerTexts()).join('') === '1D2', (await remo.locator('.marca-serie').allInnerTexts()).join(''));
+  await p.locator('.saliendo').waitFor({ state: 'detached' });
   await fila(remo, 1).locator('.marca-serie').click();
-  await p.locator('.hoja [data-rir="1"]').click();
+  await p.locator('dialog.hoja [data-rir="1"]').click();
   ok('El RIR se ve en la fila', await fila(remo, 1).getByText('RIR 1').isVisible());
   await remo.getByRole('button', { name: '+ Agregar serie' }).click();
   ok('+ Agregar serie', (await remo.locator('.serie').count()) === 4);
@@ -119,7 +121,7 @@ try {
 
   // --- Menú del ejercicio ---
   await dom.locator('[data-accion=menu]').click();
-  await p.locator('.hoja').waitFor();
+  await p.locator('dialog.hoja').waitFor();
   await p.locator('[data-op=subir]').click();
   ok('Mover arriba', (await p.locator('.nombre-ej').first().innerText()) === 'Dominadas');
   await dom.locator('[data-accion=menu]').click();
@@ -130,7 +132,7 @@ try {
   ok('Reemplazar conserva el lugar', (await p.locator('.nombre-ej').allInnerTexts()).join('|') === 'Jalón al pecho|Remo con barra');
 
   // Todo eso llegó a Firestore
-  await p.getByText('En línea').waitFor({ timeout: 20000 });
+  await sincronizado(p, 20000);
   await p.waitForTimeout(3500);
   const docs = (await leerFS(`users/${uid}/entrenos`)).documents;
   const ejs = Object.values(val({ mapValue: { fields: docs[0].fields } }).ejercicios).sort((a, b) => a.orden - b.orden);
@@ -149,7 +151,7 @@ try {
   await p.locator('dialog [data-ver=b-curl-arana]').click();
   await p.getByText('Sin conexión. El movimiento se baja').waitFor();
   ok('Sin conexión, el movimiento que no se ha visto lo dice y deja la figura fija', await p.locator('.mov-fijo').evaluate((x) => x.naturalWidth === 160 && getComputedStyle(x).visibility === 'visible'));
-  await p.locator('.hoja [data-cerrar]').click();
+  await p.locator('dialog.hoja [data-cerrar]').click();
   await p.locator('dialog [data-cerrar]').first().click();
   await contexto.setOffline(false);
   await p.getByRole('button', { name: 'Descartar entrenamiento' }).click(); await aceptar(p);

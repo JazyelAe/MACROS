@@ -6,6 +6,15 @@ import {
 import { db } from './servicios.js';
 import { ZONA } from './fechas.js';
 
+/** Cuántas veces ha cambiado algo desde que se abrió la app: una pantalla guardada solo sirve si no ha cambiado nada desde que se pintó. */
+let cambios = 0, sociales = 0;
+/** `social`: el de las pantallas de amigos, que además cambian por lo que hacen los demás. */
+export const selloDeCambios = (social = false) => (social ? `${cambios}.${sociales}` : `${cambios}`);
+/** Lo social se guarda sin pasar por `escribir` (js/datos-social.js) y no toca lo demás. */
+export const cambioSocial = (x) => { sociales++; return x; };
+globalThis.addEventListener?.('macros-datos-nuevos', () => { cambios++; });
+globalThis.addEventListener?.('macros-novedades', () => { sociales++; });
+
 /* ---------- Estado de sincronización ---------- */
 const estado = { pendientes: 0, error: null, desconocido: true };
 const oyentes = new Set();
@@ -42,6 +51,7 @@ export function limpiarErrorSync() { estado.error = null; avisar(); }
  */
 export function escribir(promesa) {
   estado.pendientes++;
+  cambios++;
   avisar();
   promesa
     .catch((e) => { estado.error = e.code === 'permission-denied' ? 'Sin permiso para guardar' : e.message; console.error(e); })

@@ -121,7 +121,7 @@ try {
   ok('El descanso es el de la rutina', /1:4[0-5]/.test(await p.locator('#descanso-tiempo').innerText()), await p.locator('#descanso-tiempo').innerText());
   await p.locator('#descanso-saltar').click();
   await p.locator('#terminar').click(); await aceptar(p);
-  await p.getByText('¡Entrenamiento guardado!').waitFor();
+  await p.locator('.fin').waitFor();
 
   /* ---------- Word en libras ---------- */
   await p.click('a[data-ruta=entreno]');
@@ -192,6 +192,9 @@ try {
 
   /* ---------- Editar una rutina guardada ---------- */
   await p.evaluate((id) => { location.hash = `#/rutina/${id}`; }, docs[1].id);
+  await p.locator('.fila-rutina').first().waitFor();
+  contiene('Cada renglón dice lo principal', await p.locator('.fila-rutina').first().innerText(), ['5 × 5', '100 kg']);
+  await p.locator('.fila-rutina').first().click();
   await p.locator('.detalle-rutina').first().waitFor();
   contiene('El editor muestra lo indicado', await p.locator('.detalle-rutina').first().innerText(), ['5 × 5', '100 kg', 'descanso 3 min']);
   await p.locator('.detalle-rutina').first().click();

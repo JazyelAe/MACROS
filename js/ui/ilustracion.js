@@ -3,6 +3,7 @@
 // que los mueve está en js/movimiento.js.
 import { esc, ICONOS } from '../util.js';
 import { abrirModal } from './modal.js';
+import { viajaAHoja } from '../transicion.js';
 import { biblioteca } from '../datos-entreno.js';
 import { fechaCorta } from '../fechas.js';
 import { MUSCULOS, trabajaCon } from '../musculos.js';
@@ -80,8 +81,9 @@ export async function moverFigura(el, id) {
   if (!quieto()) f.mover();
 }
 
-/** Ficha del ejercicio: movimiento, músculos, récords y última sesión. */
-export async function verEjercicio(ej) {
+/** Ficha del ejercicio: movimiento, músculos, récords y última sesión. `alEditar(caja, cerrar)` pone los campos en lugar de los datos.
+ *  `desde` es el dibujo que se tocó: viaja y crece hasta su lugar en la hoja. */
+export async function verEjercicio(ej, alEditar = null, desde = null) {
   if (!ej) return;
   const b = await biblioteca(), r = ej.records || {}, ultimas = ej.ultima?.series || [];
   const { principal, ayuda } = trabajaCon(ej.id, ej.grupo), nombres = (l) => l.map((m) => MUSCULOS[m]).filter(Boolean).join(', ');
@@ -89,13 +91,16 @@ export async function verEjercicio(ej) {
   abrirModal(`
     <h2>${esc(ej.nombre)}</h2>
     ${ej.img ? htmlMovimiento(ej) : '<p class="aviso-caja chico">Este ejercicio todavía no tiene dibujo.</p>'}
-    <div class="datos" style="margin-top:14px">
+    <div class="ficha"><div class="datos" style="margin-top:14px">
       ${dato(ej.img ? 'Trabaja' : 'Músculo', nombres(principal) || b.grupos[ej.grupo] || ej.grupo, ej.img ? 'tono fuerte' : '')}${ej.img ? dato('También ayuda', nombres(ayuda), 'tono') : ''}
       ${dato('Equipo', EQUIPOS[ej.equipo] || ej.equipo)}${dato('Mejor peso', r.pesoKg && `${r.pesoKg} kg`)}${dato('1RM estimado', r.unoRMKg && `${r.unoRMKg} kg`)}
     </div>
     ${ultimas.length ? `<h3>Última vez, ${esc(fechaCorta(ej.ultima.fecha))}</h3>
       <p style="margin:0">${ultimas.map((s) => `${s.valor ?? 0} ${esc(s.unidad)} × ${s.reps}`).join('<br>')}</p>` : ''}
-    <button class="boton bloque" data-cerrar style="margin-top:12px">Cerrar</button>`, (d) => { if (ej.img) activarMovimiento(d, ej.id); }, 'hoja');
+    <div class="fila" style="margin-top:12px">${alEditar ? '<button type="button" class="boton" style="flex:1" data-editar-ej>Editar</button>' : ''}<button class="boton" style="flex:1" data-cerrar>Cerrar</button></div></div>`, (d, cerrar) => {
+    if (ej.img) { activarMovimiento(d, ej.id); viajaAHoja(d, desde, d.querySelector('.mov')); }
+    d.querySelector('[data-editar-ej]')?.addEventListener('click', () => alEditar(d.querySelector('.ficha'), cerrar));
+  }, 'hoja');
 }
 
 /** Deja guardados en el teléfono los movimientos de los ejercicios de tus rutinas, para verlos en el gimnasio sin señal. Uno por uno y sin prisa. */

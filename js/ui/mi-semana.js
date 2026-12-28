@@ -82,7 +82,7 @@ export async function pintarSemana(cont, ctx, { alCambiar }) {
     const barra = (n, v, pct) => `<div class="ia-medida"><span>${n}</span><b>${v}</b></div><div class="ia-barra"><i style="width:${Math.max(0, Math.min(100, Math.round(pct)))}%"></i></div>`;
     cont.innerHTML = `<section class="tarjeta-ia"><div class="ia-paso"><button type="button" data-paso="-7" aria-label="Semana anterior">‹</button><h3>Semana ${Number(semana.slice(-2))}<span>${rangoTexto(inicio, fin)}</span></h3><button type="button" data-paso="7" aria-label="Semana siguiente" ${semana === actual ? 'disabled' : ''}>›</button></div>
         ${barra('Entrenos', plan ? `${s.entrenos} de ${plan}` : s.entrenos, plan ? 100 * s.entrenos / plan : s.entrenos ? 100 : 0)}
-        ${s.metaP ? barra('Días con tu proteína', `${s.proteina} de 7`, 100 * s.proteina / 7) : '<div class="ia-medida"><span>Días con tu proteína</span><a href="#/objetivos">Pon tu meta</a></div>'}
+        ${s.metaP ? barra('Días con tu proteína', `${s.proteina} de 7`, 100 * s.proteina / 7) : '<div class="ia-medida"><span>Días con tu proteína</span><a href="#/metas/diarias">Pon tu meta</a></div>'}
         ${barra('Sueño promedio', s.suenoMin ? formatoHM(s.suenoMin) : 'Sin registro', s.suenoMin ? 100 * s.suenoMin / necesidadSueno(ctx.perfil) : 0)}</section>
       <div id="ia-decisiones">${htmlDecisiones(d, ctx)}</div>
       <section class="tarjeta-ia"><h3>Logros</h3>${lo.map((x) => `<div class="ia-logro"><em>${x.icono}</em><span>${esc(x.titulo)}${x.detalle ? `<small>${esc(x.detalle)}</small>` : ''}</span></div>`).join('') || `<p class="ia-nota">${s.conDatos ? 'Todavía ninguno esta semana.' : 'Registra tu semana y aquí aparecen.'}</p>`}</section>

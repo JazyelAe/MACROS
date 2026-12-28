@@ -1,4 +1,5 @@
 // Pestaña Entreno: rutina de hoy, rutinas, historial y detalle de una sesión.
+import { prepararAudio } from '../sonido.js';
 import { htmlCarga } from './carga.js';
 import { esc, conCarga, toast, plural, ICONOS } from '../util.js';
 import { confirmar } from './modal.js';
@@ -17,6 +18,7 @@ const kg = (v) => `${Math.round(v).toLocaleString('es-MX')} kg`;
 
 export async function empezar(ctx, rutina) {
   if (activa.sesion) { location.hash = '#/sesion'; return; }
+  prepararAudio();   // con este toque: así marcar la primera serie no espera
   await iniciar(ctx.usuario.uid, ctx.perfil, rutina, rutina?.ejercicios || []);
   location.hash = '#/sesion';
 }
@@ -128,12 +130,8 @@ async function detalle(main, ctx, id) {
   main.innerHTML = htmlCarga('Cargando');
   const [e, b] = await Promise.all([leerEntreno(ctx.usuario.uid, id), biblioteca()]);
   if (!e) { main.innerHTML = '<section class="tarjeta vidrio"><p>No se encontró el entrenamiento.</p></section>'; return; }
-  const recien = JSON.parse(sessionStorage.getItem('macros-recien-' + id) || 'null');
   const r = e.resumen || {};
   main.innerHTML = `
-    ${recien ? `<section class="tarjeta vidrio destacada"><h2>¡Entrenamiento guardado!</h2>
-      ${recien.length ? recien.map((x) => `<p>🏆 ${esc(x.nombre)}: récord de ${x.nuevos.map((n) => ({ peso: 'peso', unoRM: '1RM estimado', volumen: 'volumen' }[n])).join(', ')}</p>`).join('') : '<p class="suave">Sin récords nuevos esta vez.</p>'}
-    </section>` : ''}
     <section class="tarjeta vidrio">
       <h2>${esc(e.rutinaNombre)}</h2>
       <p class="suave">${esc(fechaCorta(e.fecha))} · ${r.minutos ?? '–'} min · ${r.volumenKg !== undefined ? kg(r.volumenKg) : ''} · ${plural(r.series ?? 0, 'serie efectiva', 'series efectivas')}</p>
@@ -149,7 +147,7 @@ async function detalle(main, ctx, id) {
     <div id="publicar-aqui"></div>
     <button class="boton peligro bloque" id="borrar">Eliminar este entrenamiento</button>
     <p class="suave chico">Eliminarlo no cambia los récords ni la "vez anterior" ya calculados.</p>`;
-  zonaPublicar(main, ctx, e, Boolean(recien)).catch((err) => console.warn('Publicar no disponible:', err));
+  zonaPublicar(main.querySelector('#publicar-aqui'), ctx, e).catch((err) => console.warn('Publicar no disponible:', err));
   main.querySelector('#borrar').addEventListener('click', async () => {
     if (!await confirmar({ titulo: '¿Eliminar este entrenamiento?', texto: 'Sale de tu historial. No se puede deshacer.', si: 'Eliminar', peligro: true })) return;
     borrarEntreno(ctx.usuario.uid, id);
@@ -160,12 +158,11 @@ async function detalle(main, ctx, id) {
   });
 }
 
-/** Botón «Publicar»: arriba si acabas de terminar; si no, al final del detalle. */
-async function zonaPublicar(main, ctx, e, recien) {
+/** Botón «Publicar»: al acabar de terminar y en el detalle. */
+export async function zonaPublicar(zona, ctx, e, recien = false) {
   const uid = ctx.usuario.uid;
   if (!navigator.onLine || e.estado !== 'terminado') return;
   const s = await leerSocial(uid);
-  const zona = recien ? main.querySelector('.destacada') : main.querySelector('#publicar-aqui');
   const pintar = (publicado) => {
     zona.querySelector('.zona-publicar')?.remove();
     zona.insertAdjacentHTML('beforeend', `<div class="zona-publicar">${publicado ? '<a class="boton bloque" href="#/perfil">Publicado: ver en tu perfil</a>'

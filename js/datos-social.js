@@ -1,16 +1,21 @@
 // Perfil social, amigos, publicaciones y avisos en Firestore. Lo ven solo su dueño y los amigos que aceptó (firestore.rules).
 import {
-  doc, getDoc, getDocFromCache, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs, writeBatch,
+  doc, getDoc, getDocFromCache, setDoc as poner, updateDoc as cambiar, deleteDoc as quitar, collection, query, where, orderBy, limit, getDocs, writeBatch as lote,
   serverTimestamp, deleteField, arrayUnion, arrayRemove
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
 import { leerConsulta } from './lectura.js';
+import { cambioSocial } from './datos.js';
 import { catalogo, entrenosEntre, rutinas } from './datos-entreno.js';
 import { recordsPublicos, idPar, socialLimpio, publicacionLimpia, avisoLimpio, agruparAvisos, usuarioFijoHasta, usuarioLibre } from './social.js';
 import { avisarAmigos } from './avisos.js';
 import { fechaLocal, sumarDias, fechaCompleta } from './fechas.js';
 import { diasDeRutinas, planAlDia, cargaDe, sumarCarga, mejoresHasta } from './racha.js';
 import { resumen } from './entreno.js';
+
+// Lo social no pasa por `escribir` de datos.js: al guardarse, las pantallas que se conservan para volver rápido dejan de valer.
+const setDoc = (...a) => poner(...a).then(cambioSocial), updateDoc = (...a) => cambiar(...a).then(cambioSocial), deleteDoc = (...a) => quitar(...a).then(cambioSocial);
+const writeBatch = (base) => { const b = lote(base), subir = b.commit.bind(b); b.commit = () => subir().then(cambioSocial); return b; };
 
 const DIAS_CAL = 400, DIAS_CARGA = 130;   // la cuadrícula muestra 18 semanas
 const social = (uid) => doc(db, 'social', uid);
@@ -32,7 +37,7 @@ export function exigirRed() {
 const tsJSON = (o) => JSON.stringify(Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, v && typeof v === 'object' ? Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)) : v]));
 
 /* ---------- Mi perfil ---------- */
-const memoria = new Map();   // uid → perfil social ya leído en esta sesión
+const memoria = new Map(), sinPerfil = new Map();   // uid → perfil social ya leído en esta sesión · uid → cuándo contestó el servidor que no existe
 const datos = (s) => (s.exists() ? s.data() : null);
 const perfilDe = (s) => (s?.exists() ? socialLimpio(s.data()) : null);
 
@@ -40,14 +45,15 @@ const perfilDe = (s) => (s?.exists() ? socialLimpio(s.data()) : null);
 export async function leerSocial(uid, { fresco = false } = {}) {
   if (!fresco) {
     if (memoria.has(uid)) return memoria.get(uid);
+    if (Date.now() - (sinPerfil.get(uid) || 0) < 60000) return null;   // quien no lo ha creado no espera al servidor cada vez que entra
     const local = perfilDe(await getDocFromCache(social(uid)).catch(() => null));
     if (local) { memoria.set(uid, local); return local; }
   }
   const d = perfilDe(await getDoc(social(uid)));
-  if (d) memoria.set(uid, d); else memoria.delete(uid);
+  if (d) { memoria.set(uid, d); sinPerfil.delete(uid); } else { memoria.delete(uid); sinPerfil.set(uid, Date.now()); }
   return d;
 }
-export const olvidarSocial = () => memoria.clear();
+export const olvidarSocial = () => { memoria.clear(); sinPerfil.clear(); };
 export const leerPrivado = async (uid) => datos(await getDoc(privado(uid)));
 
 /** Lo que sale de los entrenos guardados: calendario, carga por día y el mejor peso de hace 30 días. */

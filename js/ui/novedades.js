@@ -1,6 +1,6 @@
 // Novedades: lo que hicieron tus amigos. Cada una lleva a donde pasó: la publicación, con ese comentario o esos 💪 resaltados. También los
 // avisos que llegan al teléfono.
-import { esc, conCarga, toast, mensajeError, ICONOS } from '../util.js';
+import { esc, conCarga, toast, mensajeError, ICONOS, explica } from '../util.js';
 import { avatar, pintarPublicaciones } from './publicacion.js';
 import { conPerfil, htmlSolicitudes, activarSolicitudes } from './social.js';
 import { leerSocial, leerAvisos, solicitudesRecibidas, marcarVistos, marcarVistosDe, borrarAvisosViejos, leerPublicacion, amigos } from '../datos-social.js';
@@ -8,6 +8,7 @@ import { agruparAvisos, nombrar, queHizo, destinoAviso, hace } from '../social.j
 import { estadoAvisos, activarAvisos, desactivarAvisos, probarAviso } from '../avisos.js';
 import { estadoGuardado, leerEstado } from '../datos-asistente.js';
 import { avisoAlSalir, ponerAvisoAlSalir } from './burbuja.js';
+import { htmlVacio } from './vacio.js';
 
 const avisarNovedades = () => dispatchEvent(new CustomEvent('macros-novedades'));
 const reglas = (e) => console.warn('Avisos:', e.code || e);
@@ -29,8 +30,7 @@ export async function pantallaNovedades(main, ctx) {
     <span class="renglon-texto"><span><b>${esc(nombrar(g.quienes))}</b> ${esc(queHizo(g))}</span>${g.texto && g.tipo !== 'nombre' ? `<q>${esc(g.texto)}</q>` : ''}<small>${esc(hace(g.ts))}</small></span>${g.visto ? '' : '<i class="punto" role="img" aria-label="Sin ver"></i>'}</a>`;
   const bloque = (titulo, l) => (l.length ? `<section class="tarjeta vidrio renglones"><h2 class="cab-lista">${titulo}</h2>${l.map(fila).join('')}</section>` : '');
   main.innerHTML = `${htmlSolicitudes(rec)}${bloque('Nuevas', nuevas)}<div id="al-telefono"></div>${bloque(nuevas.length ? 'Anteriores' : 'Lo más reciente', antes)}
-    ${rec.length || grupos.length ? '' : `<section class="tarjeta vidrio pila"><p class="suave" style="margin:0">Aquí verás quién te da 💪, te comenta o acepta tu solicitud. Al tocarlo llegas directo a esa publicación.</p>
-      ${otros.length ? '<a class="boton bloque" href="#/amigos">Ver a mis amigos</a>' : '<a class="boton primario bloque" href="#/qr">Agregar un amigo</a>'}</section>`}`;
+    ${rec.length || grupos.length ? '' : htmlVacio('Aquí verás quién te da 💪, te comenta o acepta tu solicitud.', otros.length ? '<a class="boton primario" href="#/amigos">Ver a mis amigos</a>' : '<a class="boton primario" href="#/qr">Agregar un amigo</a>')}`;
   activarSolicitudes(main, uid, rec, () => { if (main.isConnected) pantallaNovedades(main, ctx); avisarNovedades(); });
   ofrecerTelefono(main.querySelector('#al-telefono'), uid);
 
@@ -68,8 +68,8 @@ export async function pantallaPublicacion(main, ctx) {
 
 /* ---------- Avisos al teléfono ---------- */
 const TIPOS = [
-  ['amigos', 'Lo que hacen tus amigos', 'Cuando te dan 💪, comentan, te responden o te mandan solicitud. Tocar el aviso abre esa publicación.'],
-  ['semana', 'Resumen de la semana', 'Los domingos en la noche. Tu peso y tu grasa no salen a la vista.']
+  ['amigos', 'Lo que hacen tus amigos', '💪, comentarios, respuestas y solicitudes'],
+  ['semana', 'Resumen de la semana', 'Los domingos en la noche']
 ];
 export async function pantallaAvisos(main, ctx) {
   const uid = ctx.usuario.uid, vapid = await claveAvisos();
@@ -78,11 +78,12 @@ export async function pantallaAvisos(main, ctx) {
     const problema = e === 'instalar' ? 'Para recibirlos, abre Macros desde el ícono de tu pantalla de inicio.' : e === 'sin-soporte' ? 'Este navegador no permite avisos.'
       : e === 'bloqueado' ? 'Están bloqueados en tu teléfono. Actívalos en Ajustes → Notificaciones → Macros y vuelve aquí.' : !vapid ? (navigator.onLine ? 'Todavía no están activados en el servidor.' : 'Necesitas conexión para cambiarlos.') : '';
     const local = e === 'instalar' || e === 'sin-soporte' || e === 'bloqueado';   // el del entrenamiento lo pone el teléfono: no depende del servidor ni de internet
-    main.innerHTML = `<section class="tarjeta vidrio"><p class="suave chico" style="margin-top:0">Llegan a este teléfono aunque la app esté cerrada.</p>
+    main.innerHTML = `<section class="tarjeta vidrio">
       ${problema ? `<p class="aviso-caja">${problema}</p>` : ''}
       ${TIPOS.map(([t, n, d]) => `<label class="interruptor"><span><b>${n}</b><small>${d}</small></span><input type="checkbox" role="switch" data-tipo="${t}" ${activo(t) ? 'checked' : ''} ${problema ? 'disabled' : ''}></label>`).join('')}
-      <label class="interruptor"><span><b>Volver a tu entrenamiento</b><small>Si sales de la app a media rutina, te deja un aviso para regresar a tu serie. Se quita al volver.</small></span><input type="checkbox" role="switch" data-salir ${avisoAlSalir() ? 'checked' : ''} ${local ? 'disabled' : ''}></label>
-      ${TIPOS.some(([t]) => activo(t)) ? '<button type="button" class="boton bloque" id="probar">Enviarme uno de prueba</button>' : ''}</section>`;
+      <label class="interruptor"><span><b>Volver a tu entrenamiento</b><small>Si sales de la app a media rutina</small></span><input type="checkbox" role="switch" data-salir ${avisoAlSalir() ? 'checked' : ''} ${local ? 'disabled' : ''}></label>
+      ${TIPOS.some(([t]) => activo(t)) ? '<button type="button" class="boton bloque" id="probar">Enviarme uno de prueba</button>' : ''}
+      ${explica('Llegan a este teléfono aunque la app esté cerrada. Tocar el de un amigo abre esa publicación. En el resumen de la semana, tu peso y tu grasa no salen a la vista. El de tu entrenamiento se quita solo al volver.', '¿Cómo funcionan?')}</section>`;
     main.querySelector('#probar')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await probarAviso(); toast('Enviado. Llega en unos segundos.'); }));
   };
   pintar();

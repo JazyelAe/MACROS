@@ -4,7 +4,7 @@ import { esc } from '../util.js';
 import { activa, anteriores, guardarEdicion, marcarSerie, fijarDescanso, asegurarCatalogo, serieEnCurso, avance } from '../sesion-estado.js';
 import { ordenados } from '../entreno.js';
 import { serieDelPlan, textoReps } from '../plan.js';
-import { desbloquearAudio } from '../sonido.js';
+import { prepararAudio } from '../sonido.js';
 import { iniciarBarraDescanso, ocultarBarraDescanso, mmss } from './sesion.js';
 import { htmlFigura, moverFigura, miniatura } from './ilustracion.js';
 import { ofertaAviso } from './burbuja.js';
@@ -60,13 +60,13 @@ export async function pintarRapido(caja, ctx, verTodo) {
       campo.classList.remove('falta');
       await editar(cambia, n);
     } else if (op === 'hecha') {
-      desbloquearAudio();
       const { eid, sid } = serieEnCurso(), r = marcarSerie(uid, ctx.perfil, eid, sid);
       if (r.falta) { const c = caja.querySelector(`[data-campo="${r.falta}"]`); c.classList.add('falta'); c.focus(); return; }
       ultima = { eid, sid };
-      await r.guardado;
-      iniciarBarraDescanso();
+      iniciarBarraDescanso();   // se ve primero y se guarda después
       pintar();
+      prepararAudio();
+      await r.guardado;
     } else if (op === 'deshacer' && ultima) {
       const { eid, sid } = ultima;
       ultima = null;

@@ -10,6 +10,7 @@ import {
 } from '../datos-comida.js';
 import { macrosDe, totalesDia, progreso, nombreComida, buscarAlimentos, kcalDeMacros, receta as calcularReceta, codigoValido } from '../nutricion.js';
 import { abrirModal, confirmar } from './modal.js';
+import { htmlVacio } from './vacio.js';
 import { abrirEscaner } from './escaner.js';
 import { nuevoId } from '../ids.js';
 
@@ -25,15 +26,15 @@ export function htmlResumenMacros(totales, metas) {
     const x = pr[k];
     const pct = x.meta ? Math.min(100, Math.round(100 * x.actual / x.meta)) : 0;
     return `<div class="barra-macro macro-${k} ${x.meta && x.actual > x.meta * 1.05 ? 'pasado' : ''}">
-      <span class="suave">${nombre}</span><span class="cifra"><b>${r0(x.actual)}</b><small>${x.meta ? ` / ${r0(x.meta)} g` : ' g'}</small></span>
-      ${x.meta ? `<div class="pista" role="progressbar" aria-label="${nombre}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}</div>`;
+      <span class="suave">${nombre}</span><span class="cifra"><b data-rueda="${k}">${r0(x.actual)}</b><small>${x.meta ? ` / ${r0(x.meta)} g` : ' g'}</small></span>
+      ${x.meta ? `<div class="pista" role="progressbar" aria-label="${nombre}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span data-rueda="barra-${k}" style="width:${pct}%"></span></div>` : ''}</div>`;
   };
   const k = pr.kcal;
   return `
-    <div class="kcal-grande"><span><span class="grande">${r0(k.actual)}</span> <span class="suave">${k.meta ? `de ${r0(k.meta)} kcal` : 'kcal'}</span></span>
+    <div class="kcal-grande"><span><span class="grande" data-rueda="kcal">${r0(k.actual)}</span> <span class="suave">${k.meta ? `de ${r0(k.meta)} kcal` : 'kcal'}</span></span>
       <span class="suave chico">${k.meta ? (k.falta >= 0 ? `Faltan ${r0(k.falta)}` : `${r0(-k.falta)} arriba`) : 'Sin meta'}</span></div>
     <div class="barras-macro">${columna('p', 'Proteína')}${columna('c', 'Carbos')}${columna('g', 'Grasa')}</div>
-    ${!metas ? '<a class="boton chico" href="#/objetivos" style="margin-bottom:14px">Configurar metas de macros</a>' : ''}`;
+    ${!metas ? '<a class="boton chico" href="#/metas/diarias" style="margin-bottom:14px">Configurar metas de macros</a>' : ''}`;
 }
 
 // Comidas desplegadas (fecha|id): se recuerdan mientras la app está abierta.
@@ -49,10 +50,10 @@ export async function pantallaComida(main, ctx) {
   const comidas = Object.entries(dia.comidas || {}).sort(([, a], [, b]) => a.hora.localeCompare(b.hora));
   main.innerHTML = `
     <div class="navegar-dia">
-      <a class="boton redondo" href="#/comida/${sumarDias(fecha, -1)}" aria-label="Día anterior">‹</a>
+      <a class="boton redondo" data-lado="-1" href="#/comida/${sumarDias(fecha, -1)}" aria-label="Día anterior">‹</a>
       <div class="centro"><b>${esc(fecha === hoy ? 'Hoy' : fechaLarga(fecha))}</b>
-        ${fecha !== hoy ? `<br><a class="chico" href="#/comida/${hoy}" style="color:var(--texto)">Ir a hoy</a>` : ''}</div>
-      <a class="boton redondo" href="#/comida/${sumarDias(fecha, 1)}" aria-label="Día siguiente" ${fecha >= hoy ? 'aria-disabled="true" style="visibility:hidden"' : ''}>›</a>
+        ${fecha !== hoy ? `<br><a class="chico" data-hermana="1" href="#/comida" style="color:var(--texto)">Ir a hoy</a>` : ''}</div>
+      <a class="boton redondo" data-lado="1" href="#/comida${sumarDias(fecha, 1) >= hoy ? '' : `/${sumarDias(fecha, 1)}`}" aria-label="Día siguiente" ${fecha >= hoy ? 'aria-disabled="true" style="visibility:hidden"' : ''}>›</a>
     </div>
     <section class="tarjeta vidrio" id="resumen">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}
       <div class="fila">
@@ -80,7 +81,7 @@ export async function pantallaComida(main, ctx) {
     </section>
     <nav class="tarjeta vidrio menu">
       <a href="#/alimentos">Mis alimentos y recetas <span>›</span></a>
-      <a href="#/objetivos">Metas de macros y agua <span>›</span></a>
+      <a href="#/metas/diarias">Metas de macros y agua <span>›</span></a>
     </nav>`;
 
   main.querySelectorAll('.desplegar').forEach((b) => b.addEventListener('click', () => {
@@ -393,7 +394,7 @@ export function modalAlimento(ctx, previo, alGuardar, aviso = '') {
 export async function pantallaAlimentos(main, ctx) {
   const uid = ctx.usuario.uid;
   const [propios, recetas] = await Promise.all([misAlimentos(uid), misRecetas(uid)]);
-  main.innerHTML = `
+  main.innerHTML = !propios.length && !recetas.length ? htmlVacio('Guarda lo que comes seguido y agrégalo después en un toque.', '<button type="button" class="boton primario" id="nuevo">Crear un alimento</button><a class="enlace subrayado" href="#/receta/nueva">o una receta</a>') : `
     <section class="tarjeta vidrio">
       <div class="fila entre"><h2 style="margin:0">Recetas</h2><a class="boton chico" href="#/receta/nueva">+ Receta</a></div>
       <ul class="lista">${recetas.map((r) => `<li><a class="elegir" href="#/receta/${esc(r.docId)}"><span>${esc(r.nombre)}</span>

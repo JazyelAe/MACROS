@@ -1,10 +1,10 @@
-// Prueba e2e de la pantalla de carga: al abrir la app siempre es negra y se ve por menos de un segundo; dentro de la app va en blanco con el tema
+// Prueba e2e de la pantalla de carga: al abrir la app siempre es negra y se ve la repetición completa; dentro de la app va en blanco con el tema
 // claro. Si algo tarda, el último esfuerzo se hace lento. Uso: node pruebas/e2e/carga.mjs [carpeta-capturas]
 import { BASE, ok, limpiarEmuladores, abrirNavegador, cuentaLista, terminar } from './comun.mjs';
 
 const CAPTURAS = process.argv[2];
 await limpiarEmuladores();
-const { navegador, contexto, p, errores } = await abrirNavegador();
+const { navegador, contexto, p, errores } = await abrirNavegador({ carga: true });
 // Anota en la página cuándo se ve la carga, cuándo se mueve y cuándo se va
 await contexto.addInitScript(() => {
   const m = self.marca = { visible: null, mueve: null, descubre: null, fin: null, pantalla: null, muestras: [] };
@@ -21,7 +21,8 @@ await contexto.addInitScript(() => {
   requestAnimationFrame(mira);
 });
 const abrir = async (q = p) => { await q.reload(); await q.waitForFunction(() => self.marca.fin !== null, null, { timeout: 15000 }); return q.evaluate(() => self.marca); };
-const subio = (m) => m.muestras[0][1] - Math.min(...m.muestras.map((x) => x[1]));
+/** Alturas de la barra en la pantalla: al empezar, en el pecho y al final. */
+const rep = (m) => { const y = m.muestras.map((x) => x[1]); return [y[0], Math.max(...y), y.at(-1)]; };
 
 await cuentaLista(p, 'carga@prueba.mx');
 await p.waitForFunction(() => navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true));
@@ -32,10 +33,15 @@ const tiempos = [];
 for (let i = 0; i < 3; i++) tiempos.push(await abrir());
 const dura = tiempos.map((m) => Math.round((m.descubre ?? m.fin) - m.visible));
 ok('Al abrir de cero siempre se ve la carga', tiempos.every((m) => m.visible !== null && m.mueve !== null), JSON.stringify(dura));
-ok('La barra sube completa: del pecho a los brazos extendidos', tiempos.every((m) => subio(m) > 110), tiempos.map(subio).join(', '));
-// Lo que tarda depende de la computadora; lo que no debe pasar es que la carga detenga a la app cuando ya está lista y la barra ya subió
-const demas = tiempos.map((m) => Math.round(m.descubre - Math.max(m.pantalla, m.mueve + 600)));
-ok('Dura un instante y no agrega espera cuando la app ya está lista', Math.min(...dura) > 500 && Math.min(...demas) < 450, `${dura.join(', ')} ms en total; ${demas.join(', ')} ms después de estar lista`);
+ok('Se ve la repetición completa: empieza arriba, baja al pecho y termina arriba', tiempos.map(rep).every(([a, b, c]) => b - a > 110 && Math.abs(c - a) < 14), tiempos.map((m) => rep(m).join(' → ')).join(' | '));
+ok('Dura unos tres segundos aunque la app ya esté lista debajo', dura.every((x) => x > 2500 && x < 4300) && tiempos.some((m) => m.pantalla < m.descubre - 900), `${dura.join(', ')} ms`);
+const presto = (m) => m.descubre - m.visible < 2300 || m.descubre - m.pantalla < 900;   // si la computadora está ocupada, lo que tarda es la app y no la repetición
+const dice = (m) => `${Math.round(m.descubre - m.visible)} ms; ${Math.round(m.descubre - m.pantalla)} después de estar lista`;
+await p.reload(); await p.waitForFunction(() => { const c = document.querySelector('#carga-app'); return c?.querySelector('canvas') && c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+await p.waitForFunction(() => self.marca.fin !== null, null, { timeout: 15000 });
+const tocada = await p.evaluate(() => self.marca); ok('Un toque la apura en cuanto la app está lista', presto(tocada), dice(tocada));
+await p.evaluate(() => localStorage.setItem('macros-actividad-en-curso', 'prueba')); const media = await abrir(); await p.evaluate(() => localStorage.removeItem('macros-actividad-en-curso'));
+ok('A media rutina va más rápida', presto(media), dice(media));
 ok('Al irse queda la app', await p.locator('#carga-app').count() === 0 && await p.locator('#pestanas').isVisible() && await p.locator('main .pantalla').count() === 1);
 
 /* ---------- Tema claro ---------- */

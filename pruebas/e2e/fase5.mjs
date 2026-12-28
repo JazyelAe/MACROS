@@ -88,7 +88,7 @@ try {
   const idF1 = p.url().split('#/meta/')[1];
   ok('Meta guardada y abierta en su detalle', Boolean(idF1));
   await p.locator('#volver').click();
-  await p.locator('#composicion').waitFor();
+  await p.locator('#lo-demas:not(.por-llenar)').waitFor();
   ok('Volver tras guardar va a Progreso, no al formulario', p.url().endsWith('#/progreso'));
   await ir('meta/' + idF1);
   await p.locator('.estado-meta').waitFor();
@@ -136,8 +136,13 @@ try {
   ok('Cada meta activa dice cómo va sin entrar a verla', (await p.locator('main .renglon .estado-meta').count()) >= 1, (await p.locator('main .estado-meta').allInnerTexts()).join());
   await foto('52-metas');
   await p.click('a[data-ruta=progreso]');
+  await p.locator('.historia:not(.por-llenar)').waitFor({ timeout: 10000 }); await p.locator('#lo-demas:not(.por-llenar)').waitFor();
+  ok('Progreso abre con la semana: el cuerpo y tres números', await p.locator('.historia svg.cuerpo').count() === 2 && await p.locator('.historia-numeros b').count() === 3);
+  ok('Las metas se resumen en un renglón', /\d activas: /.test(await p.locator('#lo-demas a[href="#/metas"]').innerText()), (await p.locator('#lo-demas a[href="#/metas"]').innerText()).replace(/\n/g, ' '));
+  await foto('53-progreso-historia');
+  await p.locator('#lo-demas a[href="#/cuerpo"]').click();
   await p.locator('#grafica-peso svg').waitFor({ timeout: 10000 });
-  ok('Progreso muestra la gráfica de peso', true);
+  ok('La gráfica de peso está a un toque', true);
   await foto('53-progreso');
 } catch (e) {
   ok('Sin excepciones en la prueba', false, process.env.DETALLE ? e.message : e.message.split('\n')[0]);

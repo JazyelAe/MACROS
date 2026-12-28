@@ -1,5 +1,5 @@
 // Agua y sueño: tarjetas de Hoy (un toque por vaso, deshacer 5 s; dormir/desperté) y pantallas de historial.
-import { esc, toast, ICONOS } from '../util.js';
+import { esc, toast, explica, ICONOS } from '../util.js';
 import { fechaLocal, horaLocal, sumarDias, fechaCorta } from '../fechas.js';
 import { escribirDia, leerDias, borrar } from '../datos-dias.js';
 import { actualizarPerfil } from '../datos.js';
@@ -7,6 +7,8 @@ import { ajustesAgua, metaAgua, totalAgua, ritmoAgua, rachaAgua } from '../agua.
 import { necesidadSueno, registroSueno, minutosDia, deudaSueno, promedioSueno, regularidad, formatoHM, formatoCorto } from '../sueno.js';
 import { nuevoId } from '../ids.js';
 import { abrirModal } from './modal.js';
+import { rodarCambios } from './numeros.js';
+import { htmlBarras14, activarBarras14 } from './barras.js';
 
 const ml = (x) => `${Math.round(x).toLocaleString('es-MX')} ml`;
 
@@ -22,9 +24,9 @@ export function htmlAgua(perfil, dia, meta) {
   const ritmo = ritmoAgua(total, meta, horaLocal(), cfg);
   const estado = !meta ? '' : total >= meta ? '¡Meta cumplida!' : ritmo.diferenciaMl >= 0 ? 'Vas al día' : `Faltan ${ml(-ritmo.diferenciaMl)} para ir al día`;
   return `
-    <a class="cab-enlace" href="#/agua" aria-label="Agua: ver historial"><span><b>Agua</b> <span id="agua-total">${ml(total)}</span>${meta ? ` <span class="suave">de ${ml(meta)}</span>` : ''}</span>
+    <a class="cab-enlace" href="#/agua" aria-label="Agua: ver historial"><span><b>Agua</b> <span id="agua-total" data-rueda="agua">${ml(total)}</span>${meta ? ` <span class="suave">de ${ml(meta)}</span>` : ''}</span>
       <span class="suave" aria-hidden="true">›</span></a>
-    ${meta ? `<div class="progreso-agua" role="progressbar" aria-label="Agua" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    ${meta ? `<div class="progreso-agua" role="progressbar" aria-label="Agua" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span data-rueda="barra-agua" style="width:${pct}%"></span></div>
       <p class="suave chico" style="margin:0">${estado}</p>`
       : `<p class="suave chico">${cfg.modo === 'peso' ? 'Registra tu peso para calcular tu meta.' : ''}</p>`}
     <div class="vasos">${cfg.vasos.map((v) => `<button class="boton" data-vaso="${v.ml}"><span>${esc(v.nombre)}</span><small>${ml(v.ml)}</small></button>`).join('')}</div>
@@ -32,8 +34,9 @@ export function htmlAgua(perfil, dia, meta) {
 }
 
 /** Conecta los botones de vaso. alCambiar(dia) para volver a pintar. */
-export function activarAgua(cont, ctx, dia, meta, alCambiar) {
+export function activarAgua(cont, ctx, dia, meta, repintar) {
   let temporizador = null, ultima = null;
+  const alCambiar = () => { const antes = cont.cloneNode(true); repintar(); rodarCambios(antes, cont); };
   const fecha = dia.fecha;
   cont.querySelectorAll('[data-vaso]').forEach((b) => b.addEventListener('click', () => {
     const id = nuevoId(8);
@@ -66,20 +69,23 @@ export async function pantallaAgua(main, ctx) {
   for (const d of dias) mapa[d.fecha] = { totalMl: totalAgua(d.agua), metaMl: d.agua?.metaMl || null };
   const racha = rachaAgua(mapa, hoy);
   const ult = Array.from({ length: 14 }, (_, i) => sumarDias(hoy, -i));
+  const barras = ult.map((f) => { const x = mapa[f], bien = Boolean(x?.metaMl && x.totalMl >= x.metaMl); return { fecha: f, valor: x?.totalMl || 0, meta: x?.metaMl, bien, dice: x?.totalMl ? `${ml(x.totalMl)}${bien ? ', meta cumplida' : ''}` : 'sin registro' }; }).reverse();
+  const meta = barras.findLast((d) => d.meta)?.meta || null;
   main.innerHTML = `
     <section class="tarjeta vidrio">
       <div class="datos"><div class="dato"><span class="suave chico">Racha</span><b>${racha} día${racha === 1 ? '' : 's'}</b></div>
         <div class="dato"><span class="suave chico">Promedio 14 días</span><b>${(() => { const v = ult.map((f) => mapa[f]?.totalMl).filter((x) => x > 0); return v.length ? ml(v.reduce((s, x) => s + x, 0) / v.length) : '–'; })()}</b></div></div>
-      <p class="suave chico">✓ = meta cumplida. La racha cuenta días seguidos con la meta cumplida. El promedio solo usa días con registro.</p>
+      ${explica('La racha cuenta días seguidos con la meta cumplida; esos días van en verde. El promedio solo usa días con registro.')}
     </section>
-    <section class="tarjeta vidrio"><h2>Últimos 14 días</h2>
-      <table class="tabla"><thead><tr><th>Día</th><th class="num">Tomado (ml)</th><th class="num">Meta (ml)</th></tr></thead><tbody>
+    <section class="tarjeta vidrio"><h2>Últimos 14 días</h2>${htmlBarras14(barras, meta && { valor: meta, dice: ml(meta) }, 'Agua de los últimos 14 días')}
+      <details class="explica"><summary>Ver tabla</summary><table class="tabla"><thead><tr><th>Día</th><th class="num">Tomado (ml)</th><th class="num">Meta (ml)</th></tr></thead><tbody>
       ${ult.map((f) => { const x = mapa[f]; const cumplida = x?.metaMl && x.totalMl >= x.metaMl;
         return `<tr><td style="white-space:nowrap">${esc(fechaCorta(f))}</td>
         <td class="num">${x?.totalMl ? `${cumplida ? '<span class="ok-texto" aria-label="meta cumplida">✓</span> ' : ''}${Math.round(x.totalMl).toLocaleString('es-MX')}` : 'Sin registro'}</td>
         <td class="num">${x?.metaMl ? Math.round(x.metaMl).toLocaleString('es-MX') : '–'}</td></tr>`; }).join('')}
-      </tbody></table></section>
-    <nav class="tarjeta vidrio menu"><a href="#/objetivos">Meta, horario y botones de vaso <span>›</span></a></nav>`;
+      </tbody></table></details></section>
+    <nav class="tarjeta vidrio menu"><a href="#/metas/diarias">Meta, horario y botones de vaso <span>›</span></a></nav>`;
+  activarBarras14(main, barras, (d) => `<b>${d.valor ? ml(d.valor) : 'Sin registro'}</b><span>${esc(fechaCorta(d.fecha))}${d.bien ? ', <span class="ok-texto">meta cumplida</span>' : d.valor && d.meta ? `, de ${ml(d.meta)}` : ''}</span>`);
 }
 
 /* ---------- Sueño ---------- */
@@ -144,6 +150,7 @@ export async function pantallaSueno(main, ctx) {
   const prom = promedioSueno(ult14.map((f) => minutos[f]));
   const noches = ult14.map((f) => porFecha[f]?.sueno).filter((s) => s?.inicio && s?.fin);
   const reg = regularidad(noches);
+  const barras = ult14.map((f) => { const s = porFecha[f]?.sueno, m = minutos[f] || 0, siesta = Object.keys(s?.siestas || {}).length > 0; return { fecha: f, valor: m, bien: m >= necesidad, calidad: s?.calidad, siesta, dice: m ? `${formatoHM(m)}${s?.calidad ? `, calidad ${s.calidad} de 5` : ''}` : 'sin registro' }; }).reverse();
   main.innerHTML = `
     <section class="tarjeta vidrio">
       <div class="datos">
@@ -151,20 +158,19 @@ export async function pantallaSueno(main, ctx) {
         <div class="dato"><span class="suave chico">Promedio</span><b>${formatoCorto(prom)}</b></div>
         <div class="dato"><span class="suave chico">Necesidad</span><b>${formatoCorto(necesidad)}</b></div>
       </div>
-      <p class="suave chico">${deuda.cobertura}/14 días con registro. Los días sin registro no cuentan como 0.
-        ${reg ? `Regularidad: te duermes con ±${reg.dormirMin} min de variación y despiertas con ±${reg.despertarMin} min.` : 'La regularidad necesita al menos 3 noches con horas.'}</p>
+      ${reg ? `<p class="suave chico" style="margin:10px 0 0">Regularidad: ±${reg.dormirMin} min al dormir y ±${reg.despertarMin} min al despertar.</p>` : ''}
+      ${explica(`Cuenta ${deuda.cobertura} de 14 días: los que no tienen registro no se toman como 0. La noche cuenta para el día en que despiertas. La deuda es lo que te faltó para llegar a tu necesidad.${reg ? ' La regularidad es cuánto cambian tus horas de un día a otro.' : ' Con 3 noches con horas verás también tu regularidad.'}`)}
     </section>
     <div class="fila" style="margin-bottom:14px">
       <button class="boton" style="flex:1" id="agregar-noche">+ Noche</button>
       <button class="boton" style="flex:1" id="agregar-siesta">+ Siesta</button>
     </div>
-    <section class="tarjeta vidrio"><h2>Últimos 14 días</h2>
-      <table class="tabla"><thead><tr><th>Día</th><th class="num">Dormido</th><th class="num">Calidad</th></tr></thead><tbody>
+    <section class="tarjeta vidrio"><h2>Últimos 14 días</h2>${htmlBarras14(barras, { valor: necesidad, dice: formatoHM(necesidad) }, 'Sueño de los últimos 14 días')}
+      <details class="explica"><summary>Ver tabla</summary><table class="tabla"><thead><tr><th>Día</th><th class="num">Dormido</th><th class="num">Calidad</th></tr></thead><tbody>
       ${ult14.map((f) => { const s = porFecha[f]?.sueno; const m = minutos[f];
         return `<tr><td><button class="enlace dia-tabla" data-editar="${f}">${esc(fechaCorta(f))}</button></td>
           <td class="num">${m ? formatoHM(m) : 'Sin registro'}${Object.keys(s?.siestas || {}).length ? ' (con siesta)' : ''}</td><td class="num">${s?.calidad ? s.calidad + '/5' : '–'}</td></tr>`; }).join('')}
-      </tbody></table>
-      <p class="suave chico">La noche cuenta para el día en que despiertas. Toca un día para editarlo.</p></section>`;
+      </tbody></table></details></section>`;
 
   const editar = (fecha, siesta = false) => {
     const s = porFecha[fecha]?.sueno || {};
@@ -204,7 +210,8 @@ export async function pantallaSueno(main, ctx) {
       });
     });
   };
-  main.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () => editar(b.dataset.editar)));
+  activarBarras14(main, barras, (d) => `<b>${d.valor ? formatoHM(d.valor) : 'Sin registro'}</b><span>${esc(fechaCorta(d.fecha))}${d.calidad ? `, calidad ${d.calidad} de 5` : ''}${d.siesta ? ', con siesta' : ''}</span><button type="button" class="boton chico" data-editar="${d.fecha}">${d.valor ? 'Editar' : 'Agregar'}</button>`);
+  main.addEventListener('click', (ev) => { const b = ev.target.closest('[data-editar]'); if (b) editar(b.dataset.editar); });
   main.querySelector('#agregar-noche').addEventListener('click', () => editar(hoy));
   main.querySelector('#agregar-siesta').addEventListener('click', () => editar(hoy, true));
 }

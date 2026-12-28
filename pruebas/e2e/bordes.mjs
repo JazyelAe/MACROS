@@ -30,9 +30,9 @@ try {
   await p.reload(); await p.locator('a[data-ruta=hoy]').waitFor();
 
   /* ---------- Gráfica ---------- */
-  await ir('progreso');
+  await ir('cuerpo');
   const zona = p.locator('#grafica-peso .zona-toque');
-  await zona.waitFor(); await p.waitForTimeout(500);
+  await zona.waitFor(); await p.waitForTimeout(500); await p.waitForFunction(() => !document.documentElement.dataset.paso);
   await zona.scrollIntoViewIfNeeded();
   const z = await zona.boundingBox();
   await p.mouse.move(z.x + z.width * 0.6, z.y + z.height / 2);
@@ -65,7 +65,7 @@ try {
   await escribirFS(`users/${uid}/rutinas/angosta`, { nombre: 'Angosta', dias: [], orden: 0, ejercicios: [{ ejercicioId: 'b-press-banca', series: 2, plantilla: 'libre' }] });
   await escribirFS(`users/${uid}/ejercicios/b-press-banca`, { nombre: 'Press de banca', grupo: 'pecho', equipo: 'barra', unidad: 'kg', incremento: 2.5, ultima: { fecha: hoy, series: [1, 2].map(() => ({ tipo: 'normal', valor: 102.5, unidad: 'kg', kg: 102.5, reps: 12 })) } });
   await ir('rutina/angosta'); await p.locator('.item-rutina').waitFor();
-  const encima = await p.evaluate(() => { const n = document.querySelector('.item-rutina .nombre-ej').getBoundingClientRect(), b = document.querySelector('[data-mover="-1"]').getBoundingClientRect(); return n.right > b.left && n.bottom > b.top && n.top < b.bottom; });
+  const encima = await p.evaluate(() => { const n = document.querySelector('.item-rutina .nombre-ej').getBoundingClientRect(), b = document.querySelector('.item-rutina .abre').getBoundingClientRect(); return n.right > b.left && n.bottom > b.top && n.top < b.bottom; });
   ok('En el editor, el nombre del ejercicio no queda debajo de los botones', !encima);
   await ir('entreno'); await p.waitForTimeout(400); await p.reload();
   await p.locator('[data-empezar="angosta"]').first().click();
@@ -141,7 +141,7 @@ try {
 
   /* ---------- La app se cierra en el instante de terminar o descartar un entrenamiento ---------- */
   const estados = async () => Object.fromEntries(((await leerFS(`users/${uid}/entrenos`)).documents || []).map((d) => [d.name.split('/').pop(), d.fields.estado?.stringValue]));
-  for (const [boton, sigue] of [['#descartar', '#/entreno'], ['#terminar', '#/historial/']]) {
+  for (const [boton, sigue] of [['#descartar', '#/entreno'], ['#terminar', '#/terminado/']]) {
     await ir('entreno');
     await p.locator('#libre').click(); await p.locator('#agregar-ej').click();
     await p.locator('dialog .elegir').first().click(); await p.click('#agregar-elegidos');

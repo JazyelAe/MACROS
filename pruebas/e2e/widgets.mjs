@@ -1,9 +1,10 @@
 // Widgets: la pantalla detecta el teléfono, da los pasos de su reloj, copia lo que toca y el resumen se pone al día solo. Datos de ejemplo.
 // Requisitos: emuladores y `npm run servir`. Uso: node pruebas/e2e/widgets.mjs <carpeta-capturas>
-import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, aceptar, capturar, escribirFS, leerFS, val, fechaPagina, BASE } from './comun.mjs';
+import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, aceptar, capturar, escribirFS, leerFS, val, fechaPagina, BASE, deprisa } from './comun.mjs';
 const carpeta = process.argv[2] || '.', errores = [], navegador = await chromium.launch(), CLAVE = 'Ab3'.repeat(11).slice(0, 32);
 async function telefono(aparato) {
   const c = await navegador.newContext({ ...devices[aparato], deviceScaleFactor: 1, colorScheme: 'dark', permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), pedidos = [];
+  await deprisa(c);
   p.setDefaultTimeout(10000);
   p.on('pageerror', (e) => errores.push(e.message));
   await c.route('**/servidor-simulado', async (r) => { const d = r.request().postDataJSON(); pedidos.push(d.accion); await r.fulfill({ json: d.accion === 'crearClaveWidget' ? { ok: true, clave: CLAVE } : { ok: true } }); });

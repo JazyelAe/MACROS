@@ -21,18 +21,25 @@ const texto = (d) => JSON.stringify(d, (k, v) => (k === 'modificado' ? undefined
 const huella = (s) => s.docs.map((d) => d.id + texto(d.data())).sort().join('\n');
 const avisar = () => dispatchEvent(new CustomEvent('macros-datos-nuevos'));
 
+/** Con qué datos se arma una pantalla: mientras corre `f`, cada lectura deja su huella en `mapa`. Así, al volver a una pantalla guardada, se sabe si lo que
+    enseña sigue siendo cierto aunque el cambio haya llegado al teléfono por otra lectura. */
+const anotan = new Set();
+export async function anotando(mapa, f) { anotan.add(mapa); try { return await f(); } finally { anotan.delete(mapa); } }
+const anotar = (clave, h) => { for (const m of anotan) m.set(clave, h); return h; };
+
 /** Consulta para mostrar. `clave` la identifica (con el uid); sin clave, o la primera vez, espera al servidor. */
 export async function leerConsulta(q, clave = null) {
   if (clave && conocidas().has(clave)) {
     const local = await getDocsFromCache(q).catch(() => null);
     if (local) {
-      const antes = huella(local);
+      const antes = anotar(clave, huella(local));
       // La comparación espera a que la pantalla se pinte: las dos lecturas a la vez se estorban.
       setTimeout(() => getDocs(q).then((s) => { if (!s.metadata.fromCache && huella(s) !== antes) avisar(); }).catch(() => {}), 400);
       return local;
     }
   }
   const s = await getDocs(q);
+  if (clave) anotar(clave, huella(s));
   if (clave && !s.metadata.fromCache) marcar(clave);
   return s;
 }
@@ -45,7 +52,7 @@ export async function leerDocumento(ref) {
   const servidor = getDoc(ref);
   let mostrado = local && datos(local), pintado = local !== undefined;
   const revisar = servidor.then((s) => { if (pintado && !s.metadata.fromCache && texto(datos(s)) !== texto(mostrado)) avisar(); return datos(s); });
-  if (pintado) { revisar.catch(() => {}); return mostrado; }
+  if (pintado) { revisar.catch(() => {}); anotar(ref.path, texto(mostrado)); return mostrado; }
   return Promise.race([revisar.catch(() => null), new Promise((si) => setTimeout(si, ESPERA_DOC, null))])
-    .then((d) => { mostrado = d; pintado = true; return d; });
+    .then((d) => { mostrado = d; pintado = true; anotar(ref.path, texto(d)); return d; });
 }

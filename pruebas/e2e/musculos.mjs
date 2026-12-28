@@ -1,7 +1,7 @@
 // Músculos de la semana, racha, resumen del mes, vitrina y dibujos en verde. Datos de ejemplo. Uso: node pruebas/e2e/musculos.mjs <carpeta-capturas>
-import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, capturar, escribirFS, leerFS, val, fechaPagina } from './comun.mjs';
+import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, capturar, escribirFS, leerFS, val, fechaPagina, deprisa } from './comun.mjs';
 const carpeta = process.argv[2] || '.', errores = [];
-const nav = await chromium.launch(), c = await nav.newContext({ ...devices['iPhone 14'], colorScheme: 'dark' }), p = await c.newPage();
+const nav = await chromium.launch(), c = await nav.newContext({ ...devices['iPhone 14'], colorScheme: 'dark' }), p = await c.newPage(); await deprisa(c);
 p.setDefaultTimeout(12000);
 p.on('pageerror', (e) => errores.push(e.message));
 const ir = (h) => p.evaluate((x) => { location.hash = '#/' + x; }, h);
@@ -21,8 +21,8 @@ try {
   const uid = await cuentaLista(p, 'ana@ejemplo.com'), hoy = await fechaPagina(p);
   const { sumarDias, diaSemana, idSemana } = await import('../../js/fechas.js');
   await ir('progreso');
-  await p.getByText('Aún no hay entrenamientos esta semana.').waitFor();
-  ok('Progreso sin entrenos: el cuerpo sale en gris', await p.locator('.tarjeta-musculos svg.cuerpo').count() === 2 && await p.locator('.cuerpo .m1, .cuerpo .m2, .cuerpo .m3').count() === 0);
+  await p.locator('main .historia:not(.por-llenar)').waitFor(); await p.getByText('Aún no hay entrenamientos esta semana.').waitFor();
+  ok('Progreso sin entrenos: el cuerpo sale en gris', await p.locator('.historia svg.cuerpo').count() === 2 && await p.locator('.cuerpo .m1, .cuerpo .m2, .cuerpo .m3').count() === 0);
   // 17 semanas: todos los días que tocan salvo hoy; esta semana, Empuje, Jalón y Pierna en los días que ya pasaron o hoy
   const N = Object.keys(RUT), toca = [1, 2, 4, 5].includes(diaSemana(hoy)) ? [1, 2, 4, 5] : [...new Set([1, 3, diaSemana(hoy)])].sort();
   for (const [i, n] of N.entries()) await escribirFS(`users/${uid}/rutinas/r${i}`, { nombre: n, dias: toca.filter((_, k) => k % 3 === i), ejercicios: [], orden: i });
@@ -37,11 +37,11 @@ try {
   /* ---------- Músculos ---------- */
   await ir('progreso');
   await p.getByText('Lo más trabajado').waitFor();
-  const frase = await texto('.tarjeta-musculos');
+  const frase = await texto('.historia');
   ok('Progreso: solo tú lo ves y dice qué falta', frase.includes('Solo tú lo ves') && /Sin trabajar: pantorrilla y abdomen/.test(frase), frase.replace(/\n/g, ' '));
   await p.waitForTimeout(400);
   await capturar(p, carpeta, '110-progreso');
-  await p.locator('.tarjeta-musculos').click();
+  await p.locator('.historia-cuerpo').click();
   await p.locator('.barras-musculo').waitFor();
   const barra = async (m) => Number(await texto(`button[data-musculo="${m}"] b`));
   const una = await barra('aductor');
@@ -57,10 +57,10 @@ try {
   await capturar(p, carpeta, '111-musculos');
   await p.locator('button[data-musculo=antebrazo]').click();
   ok('Tocar una barra elige el músculo y explica la media serie', (await texto('#detalle-musculo')).includes('cada serie cuenta media') && await p.locator('button[data-musculo=antebrazo]').getAttribute('aria-pressed') === 'true');
-  ok('No se puede ir a semanas futuras', await p.locator('[data-paso="7"]').isDisabled());
-  await p.locator('[data-paso="-7"]').click();
+  ok('No se puede ir a semanas futuras', await p.locator('main [data-lado="1"]').getAttribute('aria-disabled') === 'true');
+  await p.locator('main [data-lado="-1"]').click(); await p.waitForFunction(() => location.hash.includes('/musculos/') && !document.querySelector('.deslizando'));
   await p.getByText('Semana pasada').waitFor();
-  ok('Semana anterior con sus propias series', await p.locator('[data-paso="7"]').isEnabled() && await p.locator('.cuerpo .m0').count() < 80);
+  ok('Semana anterior con sus propias series', await p.locator('main [data-lado="1"]').getAttribute('aria-disabled') === null && await p.locator('.cuerpo .m0').count() < 80);
 
   /* ---------- Reporte semanal ---------- */
   const sem = idSemana(sumarDias(hoy, -7)), { rangoPeriodo, agregarDias } = await import('../../js/reportes.js'), rango = rangoPeriodo(sem);
@@ -102,11 +102,11 @@ try {
   await escribirFS('social/beto', { username: 'beto', nombre: 'Beto Ejemplo', bio: '', records: { 'b-press-banca': { n: 'Press de banca', kg: 100, rm: 120, f: hoy } }, cal: { [hoy]: 'Empuje' } });
   await escribirFS(`amistades/${[uid, 'beto'].sort().join('_')}`, { uids: [uid, 'beto'].sort(), ts: 1 });
   await ir('persona/beto');
-  await p.locator('#racha').waitFor();
+  await p.locator('main .cab-perfil', { hasText: '@beto' }).waitFor(); await p.locator('main #racha').waitFor();
   ok('Un amigo sin la versión nueva se ve bien: llama apagada y sin datos inventados', await p.locator('#racha .llama.n0').count() === 1 && !(await texto('#racha')).includes('Falta') && await p.locator('.vitrina em').count() === 0 && await p.locator('.cuadricula .c1').count() === 1);
   await capturar(p, carpeta, '116-amigo');
   await p.evaluate(() => { window.macrosApariencia.cambiar({ tema: 'claro', letra: 20 }); });
-  for (const [h, espera] of [['progreso', '.tarjeta-musculos'], ['musculos', '.barras-musculo'], ['reportes/' + sem, '.cuerpos'], ['perfil', '.vitrina']]) {
+  for (const [h, espera] of [['progreso', '.historia'], ['musculos', '.barras-musculo'], ['reportes/' + sem, '.cuerpos'], ['perfil', '.vitrina']]) {
     await ir(h);
     await p.locator(espera).waitFor();
     await p.waitForTimeout(300);

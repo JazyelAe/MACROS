@@ -1,4 +1,5 @@
 // Estado del entrenamiento activo: borrador local primero, Firestore después.
+import { trasPintar } from './transicion.js';
 import { leerBorrador, guardarBorrador, borrarBorrador } from './borrador.js';
 import { crearEntreno, actualizarEntreno, entrenoActivo, borrarEntreno, asentar, guardarEjercicio, sumarAlDia, catalogo as leerCatalogo } from './datos-entreno.js';
 import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes, compactarRutas, anteriorDe, completarSerie, conKg, descansoTras, recalcularDesdeTope, serieQueToca, NOMBRE_TIPO } from './entreno.js';
@@ -83,9 +84,12 @@ export function enviar(uid) {
 
 /** Guarda el descanso (solo local: es estado de pantalla). */
 export async function fijarDescanso(uid, segundos) {
+  ponerDescanso(segundos);
+  await guardarBorrador(CLAVE, { ...copia(), uid });
+}
+function ponerDescanso(segundos) {
   activa.finDescanso = segundos > 0 ? Date.now() + segundos * 1000 : null;
   activa.totalDescanso = segundos;
-  await guardarBorrador(CLAVE, { ...copia(), uid });
 }
 
 /** La serie que toca y cómo se dice. Lo usan la burbuja, su ventana y el aviso al salir. */
@@ -120,9 +124,10 @@ export async function guardarEdicion(uid, perfil, eid, sid, campo) {
   } else await cambiar(uid, { [`ejercicios.${eid}.series.${sid}`]: ej.series[sid] });
 }
 
-/** Marca o desmarca una serie; al marcarla empieza su descanso. → { falta: 'valor' | 'reps' } si no tiene los datos, o { serie, guardado }. */
+/** Marca o desmarca una serie; al marcarla empieza su descanso. Lo que se ve ya cambió al regresar; se guarda enseguida, después de pintarlo.
+ *  → { falta: 'valor' | 'reps' } si no tiene los datos, o { serie, guardado }. */
 export function marcarSerie(uid, perfil, eid, sid) {
-  const ej = activa.sesion.ejercicios[eid], cat = activa.catalogo?.[ej.ejercicioId] || {};
+  const s = activa.sesion, ej = s.ejercicios[eid], cat = activa.catalogo?.[ej.ejercicioId] || {};
   let x = ej.series[sid];
   if (!x.hecha) {
     const lista = completarSerie(x, anteriores(ej)[sid], { corporal: cat.equipo === 'otro' });
@@ -132,10 +137,8 @@ export function marcarSerie(uid, perfil, eid, sid) {
   x.hecha = !x.hecha;
   x.ts = Date.now();
   if (x.tipo === 'fallo' && x.hecha && (x.rir === null || x.rir === undefined)) x.rir = 0;
-  const guardado = (async () => {
-    await cambiar(uid, { [`ejercicios.${eid}.series.${sid}`]: x }, { inmediato: true });
-    if (x.hecha) await fijarDescanso(uid, descansoTras(activa.sesion, eid, sid, perfil));
-  })();
+  if (x.hecha) ponerDescanso(descansoTras(s, eid, sid, perfil));
+  const guardado = trasPintar().then(() => (activa.sesion === s ? cambiar(uid, { [`ejercicios.${eid}.series.${sid}`]: x }, { inmediato: true }) : null));   // si ya terminó, no se revive
   return { serie: x, guardado };
 }
 

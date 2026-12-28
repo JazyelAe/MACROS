@@ -1,5 +1,47 @@
 # Estudio de experiencia de usuario e interfaz
 
+## Versión 25: que se sienta fluida
+
+27 cambios de movimiento, gestos y orden, aprobados uno por uno. Los datos de las medidas son de ejemplo y el teléfono se simuló en un
+navegador: falta probarlo en un iPhone real.
+
+| Qué | Cambio |
+|---|---|
+| Entrar y salir | La pantalla anterior se queda hasta que la nueva está lista. La nueva entra desde la derecha y al volver se va por donde llegó |
+| Pestañas | Las cinco se conservan como estaban y empiezan a armarse al tocarlas, no al soltar. Tocar la actual sube al inicio. La pastilla se desliza |
+| De la tarjeta a la pantalla | El cuerpo, la foto de un amigo y el dibujo de un ejercicio viajan y crecen hasta su lugar nuevo. La tarjeta de la rutina crece al empezar |
+| Ventanas | Todas suben desde abajo y se jalan para cerrarlas. Al centro, solo las preguntas cortas |
+| Marcar una serie | La palomita sale en el mismo toque; se guarda después |
+| Terminar | Su propia pantalla: los números ruedan y los récords entran con un destello verde |
+| Días, semanas y meses | Se deslizan de lado y el contenido sigue al dedo. Las flechas se quedan |
+| Agua y Sueño | 14 barras que se recorren con el dedo. La tabla queda en *Ver tabla* |
+| Progreso | Abre con la semana: el cuerpo y tres números. Sale de inmediato y cada dato llega a su lugar; después de entrenar, los músculos se encienden y los números ruedan. Peso, metas y reportes, a un toque |
+| Metas | Un solo lugar con dos partes: *Diarias* y *A futuro*. Cada meta enseña su camino |
+| Rutinas y ejercicios | Un renglón por ejercicio que se abre y se arrastra. Los músculos se eligen en botones que se deslizan |
+| Pesita y avisos | Se hace a un lado si taparía un botón. Los mensajes salen por arriba del descanso |
+| Carga al abrir | Se ve la repetición completa, unos 3 s: baja en gris, toca el pecho y sube llenándose de verde. Un toque la apura y a media rutina va más rápida |
+| Animaciones de los ejercicios | Solo se mueven los que están a la vista, seis a la vez como máximo |
+
+**Se decidió así**
+- Tocar durante una animación la termina y el toque cuenta: nadie espera a que acabe.
+- Una copia guardada nunca se queda vieja: se compara con el servidor al volver, y las pantallas de amigos se vuelven a leer a los 20 s.
+- Con *Reducir movimiento* todo queda en un fundido corto. Los gestos siguen funcionando.
+- En un iPhone con iOS 17 o anterior las pantallas cambian sin animación; lo demás es igual.
+
+**Medido** con la misma prueba y datos de ejemplo, la v24 y la v25 una tras otra en la misma computadora. Del toque a que se ve el contenido:
+
+| Al tocar | v24 → v25 | Con el procesador 4 veces más lento |
+|---|---|---|
+| Progreso, recién abierta la app | 0.16 → 0.11 s | 0.9 → 0.35 s |
+| Progreso, otra vez | 0.17 → 0.06 s | 0.8 → 0.15 s |
+| Volver a Progreso | 0.19 → 0.08 s | 0.7 → 0.23 s |
+| Las otras pestañas | 0.04 → 0.08 s | 0.08 → 0.22 s |
+| Entrar a Músculos | 0.06 → 0.19 s | 0.11 → 0.37 s |
+| Marcar la primera serie | no se midió | 0.38 → 0.18 s |
+| Pantalla vacía al cambiar | hasta 0.17 s → nunca | hasta 0.73 s → nunca |
+
+Lo que ya era inmediato tarda unas centésimas más: es la transición, que antes no había.
+
 ## Versión 22: ¿cumple con lo necesario?
 
 **Sí.** Lo diario cuesta de uno a tres toques, se lee bien en claro y en oscuro y abre rápido con mala señal. Se corrigieron las

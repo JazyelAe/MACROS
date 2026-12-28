@@ -2,7 +2,7 @@
 //   sube.bin    el empujón completo, a 60 cuadros por segundo. Es lo que se ve al abrir la app.
 //   cuesta.bin  el último esfuerzo, a pasos de un pixel, para que avance lento sin brincos.
 //   …-claro.bin  los mismos sobre blanco y con más luz: la carga de dentro de la app, en tema claro.
-// Se guarda dibujado porque armar la figura en vivo tarda: en Windows, la primera vez, casi 12 segundos. También deja en index.html el primer cuadro.
+// Se guarda dibujado porque armar la figura en vivo tarda: en Windows, la primera vez, casi 12 segundos. También deja en index.html el primer cuadro: brazos extendidos, en gris.
 // Uso: node tools/carga/cuadros.mjs <carpeta-temporal> [negro|blanco]   (la carpeta del paso 1; sin color, los dos)
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { abrir } from './navegador.mjs';
@@ -30,7 +30,7 @@ async function dibujar(que, tono) {
       pinta(est[i]); const r = Object.assign(document.createElement('canvas'), { width: w, height: h }); r.getContext('2d', { alpha: false }).drawImage(o, -x, -y);
       const b = new Uint8Array(await (await new Promise((ok) => r.toBlob(ok, 'image/webp', q))).arrayBuffer()); let s = ''; for (const c of b) s += String.fromCharCode(c); return { k: est[i].k, x, y, b: btoa(s) };
     };
-    self.primero = (w, q) => { pinta(est[0]); const r = Object.assign(document.createElement('canvas'), { width: w, height: Math.round(w * H / W) }), c = r.getContext('2d', { alpha: false }); c.imageSmoothingQuality = 'high'; c.drawImage(o, 0, 0, r.width, r.height); return r.toDataURL('image/webp', q); };
+    self.primero = (w, q) => { pinta(est.at(-1)); g.globalCompositeOperation = 'saturation'; g.fillRect(150, 280, 600, 300); g.globalCompositeOperation = 'source-over'; const r = Object.assign(document.createElement('canvas'), { width: w, height: Math.round(w * H / W) }), c = r.getContext('2d', { alpha: false }); c.imageSmoothingQuality = 'high'; c.drawImage(o, 0, 0, r.width, r.height); return r.toDataURL('image/webp', q); };
     return est.length;
   }, [que, ANCHO, ALTO, CALIDAD, fondo, luz]);
   const cab = [], datos = [];
@@ -46,7 +46,7 @@ async function dibujar(que, tono) {
 for (const tono of solo ? [solo] : Object.keys(TONOS)) {
   const [inicial] = await Promise.all([dibujar('sube', tono), dibujar('cuesta', tono)]);
   if (!inicial) continue;
-  const ruta = new URL('index.html', RAIZ), html = readFileSync(ruta, 'utf8'), nuevo = html.replace(/(<press-carga una>)[\s\S]*?(<\/press-carga>)/, (_, a, b) => `${a}<img src="${inicial}" alt="" width="900" height="675">${b}`);
+  const ruta = new URL('index.html', RAIZ), html = readFileSync(ruta, 'utf8'), nuevo = html.replace(/(<press-carga una rep>)[\s\S]*?(<\/press-carga>)/, (_, a, b) => `${a}<img src="${inicial}" alt="" width="900" height="675">${b}`);
   writeFileSync(ruta, nuevo);
   console.log(nuevo === html ? 'index.html ya estaba al día' : 'index.html actualizado;', 'primer cuadro:', Math.round(inicial.length / 1024), 'KB');
 }

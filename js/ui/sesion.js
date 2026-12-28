@@ -1,4 +1,5 @@
 // Pantalla del entrenamiento activo: una tabla por ejercicio (serie · anterior · peso · reps · ✓), siempre editable.
+import { rodar } from './numeros.js';
 import { esc, toast } from '../util.js';
 import {
   activa, cambiar, enviar, fijarDescanso, terminar, descartar, asegurarCatalogo, agregarEjercicio, reemplazarEjercicio, moverEjercicio, anteriores, guardarEdicion, marcarSerie
@@ -11,7 +12,8 @@ import { sugerencia } from '../fuerza.js';
 import { serieDelPlan, textoReps, textoPlan } from '../plan.js';
 import { quitarCampo } from '../datos-entreno.js';
 import { mantenerPantalla } from '../pwa.js';
-import { desbloquearAudio, pitido } from '../sonido.js';
+import { prepararAudio, pitido } from '../sonido.js';
+import { ENTRA, sinMovimiento } from '../transicion.js';
 import { abrirModal, confirmar } from './modal.js';
 import { elegirEjercicio } from './rutinas.js';
 import { miniatura, verEjercicio } from './ilustracion.js';
@@ -98,7 +100,7 @@ function filaSerie(eid, sid, x, marca, ant, unidad, meta = '') {
       <button class="anterior" data-accion="copiar" ${copiable ? `aria-label="Copiar lo anterior: ${esc(antTexto)}"` : 'disabled'}>${esc(antTexto)}</button>
       <input class="celda" data-campo="valor" type="number" inputmode="decimal" step="any" min="0" placeholder="${copiable ? ant.valor ?? 0 : '–'}" aria-label="Peso en ${esc(unidad)}, ${n}" autocomplete="off">
       <span class="celda-reps"><input class="celda" data-campo="reps" type="number" inputmode="numeric" step="1" min="0" placeholder="${esc(ant?.reps ?? (meta || '–'))}" aria-label="Repeticiones, ${n}${meta ? `. Indicado: ${esc(meta)}` : ''}" autocomplete="off"><small class="rir" hidden></small></span>
-      <button class="check" data-accion="check" aria-label="Marcar ${n}" aria-pressed="false">✓</button>
+      <button class="check" data-accion="check" aria-label="Marcar ${n}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
     </div>`;
 }
 
@@ -124,8 +126,11 @@ function sincronizar(main) {
     rir.textContent = `RIR ${x.rir}`;
   });
   const todas = Object.values(s.ejercicios).flatMap((e) => Object.values(e.series));
-  main.querySelector('#volumen-sesion').textContent = `${Math.round(resumen(s).volumenKg).toLocaleString('es-MX')} kg`;
-  main.querySelector('#series-sesion').textContent = `${todas.filter((x) => x.hecha).length}/${todas.length}`;
+  for (const [id, texto] of [['volumen', `${Math.round(resumen(s).volumenKg).toLocaleString('es-MX')} kg`], ['series', `${todas.filter((x) => x.hecha).length}/${todas.length}`]]) {
+    const e = main.querySelector(`#${id}-sesion`), antes = e.textContent;
+    e.textContent = texto;
+    if (antes) rodar(e, antes);
+  }
 }
 
 function conectar(main, ctx) {
@@ -172,16 +177,18 @@ function conectar(main, ctx) {
 
     switch (boton.dataset.accion) {
       case 'check': {
-        desbloquearAudio();
-        const r = marcarSerie(uid, ctx.perfil, eid, sid);
+        const fila = boton.closest('.serie'), r = marcarSerie(uid, ctx.perfil, eid, sid);
         if (r.falta) {
           toast('Escribe peso y repeticiones antes de marcarla.', 'error');
-          boton.closest('.serie').querySelector(`[data-campo=${r.falta}]`).focus();
+          fila.querySelector(`[data-campo=${r.falta}]`).focus();
           return;
         }
+        // Primero se ve: la palomita se traza, el verde llena el renglón y sube el descanso (sin descanso, en superserie, se oculta). Luego se guarda.
+        fila.classList.toggle('recien', r.serie.hecha);
         sincronizar(main);
+        if (r.serie.hecha) { iniciarBarraDescanso(); setTimeout(() => fila.classList.remove('recien'), 600); }
+        prepararAudio();
         await r.guardado;
-        if (r.serie.hecha) iniciarBarraDescanso();   // sin descanso (superserie) la oculta
         return;
       }
       case 'copiar': {
@@ -312,7 +319,7 @@ function conectar(main, ctx) {
     const r = await terminar(uid, ctx.perfil);
     ocultarBarraDescanso();
     sessionStorage.setItem('macros-recien-' + r.id, JSON.stringify(r.recordsNuevos));
-    location.hash = '#/historial/' + r.id;
+    location.hash = '#/terminado/' + r.id;
   });
   main.querySelector('#descartar').addEventListener('click', async () => {
     if (!await confirmar({ titulo: '¿Descartar entrenamiento?', texto: 'Se borra todo lo registrado en él. No se puede deshacer.', si: 'Descartar', peligro: true })) return;
@@ -323,7 +330,7 @@ function conectar(main, ctx) {
 }
 
 /* ---------- Barra de descanso (fija, sobre las pestañas) ---------- */
-let animacion = null;
+let relojDescanso = 0, avance = null;
 let avisado = false;
 
 function barra() {
@@ -352,35 +359,40 @@ function barra() {
   return b;
 }
 
+/** El número cambia una vez por segundo y la barra baja sola (la anima el teléfono, no este código): contar no debe ocupar al procesador. */
 export function iniciarBarraDescanso() {
-  cancelAnimationFrame(animacion);
+  clearTimeout(relojDescanso);
   if (!activa.finDescanso) { ocultarBarraDescanso(); return; }
-  const b = barra();
+  const b = barra(), sale = b.hidden && !activa.burbuja, tiempo = b.querySelector('#descanso-tiempo'), etiqueta = b.querySelector('#descanso-etiqueta'), queda = () => (activa.finDescanso - Date.now()) / 1000;   // la verdad es la hora de fin, no un contador
   b.hidden = activa.burbuja;   // fuera de esta pantalla el descanso va en la burbuja; aquí se sigue contando para avisar con el sonido
+  dispatchEvent(new Event('macros-descanso'));
   b.classList.remove('terminado');
+  if (sale && !sinMovimiento()) b.animate([{ opacity: 0, translate: '0 70px' }, { opacity: 1, translate: '0 0' }], { duration: 300, delay: 80, easing: ENTRA, fill: 'backwards' });
   avisado = activa.finDescanso <= Date.now();   // si ya terminó mientras estaba bloqueado, no suena tarde
-  const tick = () => {
+  avance?.cancel();
+  const falta = Math.max(0, queda()), parte = Math.min(1, falta / (activa.totalDescanso || 1));
+  avance = b.querySelector('.progreso span').animate([{ transform: `scaleX(${parte})` }, { transform: 'scaleX(0)' }], { duration: falta * 1000, fill: 'both' });
+  const tic = () => {
     if (!activa.finDescanso) { ocultarBarraDescanso(); return; }
-    const restante = (activa.finDescanso - Date.now()) / 1000;   // la verdad es la hora de fin, no un contador
-    b.querySelector('#descanso-tiempo').textContent = mmss(Math.max(0, Math.ceil(restante)));
-    b.querySelector('.progreso span').style.width = `${Math.max(0, Math.min(100, 100 * restante / (activa.totalDescanso || 1)))}%`;
+    const restante = queda();
+    tiempo.textContent = mmss(Math.max(0, Math.ceil(restante)));
     if (restante <= 0) {
       b.classList.add('terminado');
-      b.querySelector('#descanso-etiqueta').textContent = '¡Descanso terminado!';
+      etiqueta.textContent = '¡Descanso terminado!';
       if (!avisado && document.visibilityState === 'visible') { pitido(); avisado = true; }
       if (restante < -8) { fijarDescanso(window.__uid, 0); ocultarBarraDescanso(); return; }
-    } else {
-      b.querySelector('#descanso-etiqueta').textContent = 'Descanso';
-    }
-    animacion = requestAnimationFrame(tick);
+    } else if (etiqueta.textContent !== 'Descanso') etiqueta.textContent = 'Descanso';
+    relojDescanso = setTimeout(tic, restante > 0 ? Math.max(30, (restante - Math.ceil(restante) + 1) * 1000 + 5) : 500);   // justo cuando cambia el segundo
   };
-  tick();
+  tic();
 }
 
 export function ocultarBarraDescanso() {
-  cancelAnimationFrame(animacion);
+  clearTimeout(relojDescanso);
   const b = document.getElementById('descanso');
-  if (b) b.hidden = true;
+  if (!b || b.hidden) return;
+  b.hidden = true;
+  dispatchEvent(new Event('macros-descanso'));
 }
 
 // Al volver de segundo plano, la barra se recalcula con la hora real.

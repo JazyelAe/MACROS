@@ -23,45 +23,46 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 9 | Subir una rutina en PDF, Word o foto; revisión de seguridad, velocidad y experiencia de uso | ✅ |
 | 10 | Los 254 ejercicios redibujados con su movimiento, avisos de amigos que llevan a la interacción y widgets para teléfono y reloj | ✅ |
 | 11 | Pantalla de carga con el press de banca, burbuja del entrenamiento en curso y cambio de nombre de usuario cada 15 días | ✅ |
+| 12 | Fluidez: 27 mejoras de movimiento, gestos y orden ([estudio](docs/ESTUDIO-UX.md)) | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
 ## Uso: entrenamiento
 1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
-2. **Entreno → + Nueva rutina**: nombre, días de la semana y ejercicios (254 con dibujos animados, filtros y selección múltiple; escribe *Smith* para ver los de esa máquina). Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Elige una superserie (A a E) para encadenarlos.
+2. **Entreno → + Nueva rutina**: nombre, días de la semana y ejercicios (254 con dibujos animados, filtros y selección múltiple; escribe *Smith* para ver los de esa máquina). Cada uno puede ser *Heavy duty* (aproximaciones + serie al fallo + back-off; el 2.º ejercicio del mismo músculo usa la variante corta) o *Libre* (n series). Elige una superserie (A a E) para encadenarlos. Cada ejercicio es un renglón: tócalo para abrirlo, y deja el dedo encima y arrástralo para cambiarlo de lugar.
    - **¿Ya la tienes en un archivo?** *Entreno → Subir*: un PDF, un Word (.docx), un texto o hasta 3 fotos. La app arma las rutinas con su nombre, días, ejercicios, series, repeticiones, peso, RIR, descansos, superseries y notas, y te las enseña para corregir antes de guardar. Lo que no quedó claro sale marcado. Un ejercicio que no está en la biblioteca se crea con su músculo y equipo.
    - **Se lee en tu teléfono.** Con *Leer con IA* encendido (se puede apagar), las fotos y lo que no se entendió se mandan a Groq; un archivo que se leyó bien no se manda. Son 8 lecturas con IA al día.
    - **Ordenarlas**: en *Mis rutinas*, abre una y usa *Mover* ↑ ↓.
-   - Lo que indique la rutina aparece en cada ejercicio al entrenar y su descanso es el que corre. Para cambiarlo: *Editar rutina* y toca el renglón de series y repeticiones.
+   - Lo que indique la rutina aparece en cada ejercicio al entrenar y su descanso es el que corre. Para cambiarlo: *Editar rutina*, abre el ejercicio y toca el renglón de series y repeticiones.
 3. **Hoy → Empezar entrenamiento**: cada ejercicio es una tabla. Toca el peso o las reps y escribe; toca *Anterior* para copiar la vez pasada; **✓** marca la serie y arranca el descanso. Toca el número de la serie para cambiar su tipo (A aproximación, F fallo, D drop, B back-off), anotar el RIR o quitarla. **⋯** mueve, reemplaza o quita el ejercicio. Al cambiar el peso de la serie al fallo se recalculan las demás.
 4. Si cierras la app a media sesión, al abrirla vuelve a la sesión. Funciona sin conexión y se sincroniza después.
    - **Burbuja**: si te cambias de pantalla sin terminar, la pesita se vuelve una burbuja con un aro que marca el descanso y tus series. Tócala y se abre completa: ahí registras la serie que toca (peso, repeticiones, *Serie hecha*), ajustas el descanso y, con el botón de arriba, te deslizas entre *Entrenamiento* y *Asistente*. En una superserie va alternando. Se arrastra a donde no estorbe; suéltala en la ✕ y se guarda en la orilla.
    - **Al salir de la app**: ningún teléfono deja que una app web dibuje encima de las demás. Lo más cercano es un aviso que se pone solo al salir a media rutina, sin sonar, y se quita al volver: tócalo y regresas a tu serie. En Android trae un botón por modo. Se ofrece la primera vez que abres la burbuja y se apaga en *Perfil → Configuración → Avisos*. Lo pone tu teléfono, así que sale también sin internet.
-5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio. La próxima vez verás "Antes" y una sugerencia de doble progresión.
+5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio, y te lo enseña en su propia pantalla, con *Publicar* a la mano. La próxima vez verás "Antes" y una sugerencia de doble progresión.
 
 Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que el aviso de fin de descanso no suena (al volver verás el tiempo real). Una PWA no lee Apple Salud.
 
 ## Uso: comida y macros
-1. **Perfil → Configuración → Metas de macros, agua y sueño**: proteína, carbohidratos y grasa. Las calorías son P×4 + C×4 + G×9 (o un valor fijo). Ahí mismo: meta de agua y horas de sueño.
+1. **Progreso → Metas → Diarias** (también desde *Perfil → Configuración*): proteína, carbohidratos y grasa. Las calorías son P×4 + C×4 + G×9 (o un valor fijo). Ahí mismo: meta de agua y horas de sueño.
 2. **Comida → + Comida**: busca (“tortilla”, “pollo”…), toca el alimento, elige gramos o la porción y **Agregar**. Sigue agregando a la misma comida; **Listo** al terminar.
 3. **Recientes** recuerda la última cantidad: + Comida → alimento → Agregar (3 toques). Marca ☆ para Favoritos.
 4. **Escanear** (en Hoy y en Comida): apunta la cámara a la etiqueta. Si el producto no está en tus alimentos se busca en Open Food Facts y se guarda como tuyo; si no existe, lo capturas una vez (por 100 g o por porción). Sin cámara puedes escribir el código.
 5. **Mis alimentos y recetas**: crea recetas con ingredientes crudos, porciones y (opcional) el peso cocido.
-6. **Repetir comida** copia una comida de otro día. Toca una comida para cambiar hora, moverla al día anterior o borrarla; toca un alimento para cambiar gramos o quitarlo.
+6. **Otro día**: desliza la pantalla de lado o usa las flechas. **Repetir comida** copia una comida de otro día. Toca una comida para cambiar hora, moverla al día anterior o borrarla; toca un alimento para cambiar gramos o quitarlo.
 7. **Ajuste adaptativo**: con 14 días de registros (comida ≥5 días/semana, peso ≥4 días/semana) y una meta de peso activa, Hoy te propone una vez por semana subir o bajar calorías (máximo ±150, nunca bajo 1,500). Tú decides.
 
 ## Uso: agua, sueño, peso y metas
-- **Agua** (Hoy): un toque por vaso; *Deshacer* durante 5 s. La meta es ml por kg de tu último peso + extra los días con entrenamiento (o una meta fija). Historial y racha en *Historial*.
-- **Sueño** (Hoy): *Dormir* y al levantarte *Desperté* (aunque la app se haya cerrado). La noche cuenta para el día en que despiertas. En *Historial* agregas o corriges noches y siestas, y ves deuda de 14 días y regularidad. Los días sin registro no cuentan como 0.
-- **Peso** (Hoy o Progreso): opcionalmente % de grasa de tu báscula. Se usa la tendencia, no el pesaje suelto.
-- **Metas** (Progreso → Metas): elige tipo, inicio, objetivo y fechas; la app calcula hitos semanales y avisa si el ritmo es arriesgado. *+ Fase siguiente* encadena otra meta que empieza cuando termina la actual. Las habilidades usan plantillas editables por niveles. Cada semana Hoy te muestra la revisión de las metas atrasadas o adelantadas con opciones (mover fecha, replanear, ±100 kcal) o *Ninguna*.
+- **Agua** (Hoy): un toque por vaso; *Deshacer* durante 5 s. La meta es ml por kg de tu último peso + extra los días con entrenamiento (o una meta fija). Toca *Agua* para ver la racha y 14 barras: desliza el dedo sobre ellas para ver cada día; la tabla está en *Ver tabla*.
+- **Sueño** (Hoy): *Dormir* y al levantarte *Desperté* (aunque la app se haya cerrado). La noche cuenta para el día en que despiertas. Toca *Sueño* para agregar o corregir noches y siestas, y ver tu deuda de 14 días, tu regularidad y las barras. Los días sin registro no cuentan como 0.
+- **Peso** (Hoy, o *Progreso → Tu cuerpo* con su gráfica): opcionalmente % de grasa de tu báscula. Se usa la tendencia, no el pesaje suelto.
+- **Metas** (*Progreso → Metas → A futuro*): cada una enseña su camino, con lo planeado, lo tuyo y el punto de hoy. Para crear una elige tipo, inicio, objetivo y fechas; la app calcula hitos semanales y avisa si el ritmo es arriesgado. *+ Fase siguiente* encadena otra meta que empieza cuando termina la actual. Las habilidades usan plantillas editables por niveles. Cada semana Hoy te muestra la revisión de las metas atrasadas o adelantadas con opciones (mover fecha, replanear, ±100 kcal) o *Ninguna*.
 
 - **Peso, grasa y músculo**: escríbelos en *Perfil → Configuración (botón de arriba a la derecha) → Tu cuerpo* o en *Progreso → Registrar*. Llena solo lo que tengas.
 - **Subir estudio** (*Perfil → Configuración*): un PDF, un Word (.docx) o una foto. La app busca peso, % de grasa, músculo, grasa visceral y la fecha, te enseña la frase de donde salió cada valor y tú corriges antes de guardar. Se guarda **con la fecha del estudio** y sale como rombo en las gráficas de *Progreso*. El archivo se lee en el teléfono: no se envía ni se guarda. La primera vez necesita internet para bajar el lector (unos 8 MB); después funciona sin conexión. En fotos puede confundir un número: compáralos.
 - *Hoy → Sugerencias* junta el ajuste de calorías, la revisión de metas y el recordatorio de respaldo.
 
 ## Uso: calendario, perfil y amigos
-- **Calendario** (Entreno): cada día entrenado lleva el gris y las siglas de su rutina. Toca un día para ver lo que hiciste. Se distinguen seis grises; de la séptima rutina en adelante el día va con borde punteado y sus siglas.
+- **Calendario** (Entreno): cada día entrenado lleva el gris y las siglas de su rutina. Toca un día para ver lo que hiciste y desliza de lado para cambiar de mes. Se distinguen seis grises; de la séptima rutina en adelante el día va con borde punteado y sus siglas.
 - **Tu perfil** (Perfil): foto, nombre de usuario único, una frase, lo que publicas, calendario y récords. Se crea la primera vez que entras. Tus ajustes están en el botón de arriba a la derecha.
 - **Nombre de usuario**: en *Editar perfil*. Dice al momento si está libre y pregunta antes de cambiarlo. Se cambia **una vez cada 15 días** (el primer cambio, cuando quieras); durante ese tiempo tu nombre anterior queda apartado para que nadie se haga pasar por ti, y a tus amigos les sale en *Novedades*.
 - **Publicar**: al terminar un entrenamiento (o desde el historial) toca *Publicar*; el texto y la foto son opcionales. Tus notas no se publican. La foto se reduce en el teléfono y pierde su ubicación antes de subir.
@@ -69,7 +70,7 @@ Limitaciones honestas: con la pantalla bloqueada iOS suspende la app, así que e
 - **Foto de perfil**: al elegirla la mueves y la acercas para recortarla. Toca la tuya o la de un amigo para verla en grande.
 - **Mis récords** (arriba en tu perfil): los 3 que elijas, con lo que subieron en 30 días.
 - **Racha**: cada día que entrenas suma y la llama enciende a los 3 días; crece a los 7, 30 y 100. Los descansos de tus rutinas no la rompen: se rompe si te saltas un día que tocaba, salvo que lo cambies por el de antes o el de después. Sin días asignados puedes descansar hasta 2 seguidos. Abajo están la cuadrícula de 4 meses y el resumen del mes.
-- **Músculos de la semana** (Progreso): cuerpo de frente y de espalda, más verde con más series (1 a 5, 6 a 9, 10 o más). El músculo que ayuda cuenta media serie. Tócalo para ver qué ejercicios lo trabajaron o ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
+- **Músculos de la semana** (Progreso): cuerpo de frente y de espalda, más verde con más series (1 a 5, 6 a 9, 10 o más). El músculo que ayuda cuenta media serie. Tócalo para ver qué ejercicios lo trabajaron; desliza de lado para ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
 - **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario, tu racha, tus récords y cuánto entrenaste cada día (series, volumen y minutos). **Nunca** tu peso, comidas, sueño, estudios, músculos ni notas.
 - **Comparar**: tabla por ejercicio y duelo uno a uno. *Fuerza total* usa kilos (1RM estimado o mejor peso). *Fuerza relativa* usa puntos DOTS (peso corporal y sexo) y solo aparece quien la activa: con los puntos y los kilos alguien podría calcular su peso aproximado. Solo se comparan los ejercicios de la biblioteca que tengan peso.
 - **Novedades** (la campana de tu perfil): quién te dio 💪, comentó, te respondió donde comentaste o aceptó tu solicitud, y en qué entrenamiento; también quién cambió de nombre de usuario. Tócala y llegas directo: la publicación se abre con ese comentario, o con quiénes te dieron 💪, resaltado. Con verlas basta: el número se quita solo.
@@ -231,8 +232,16 @@ node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el telé
 node pruebas/e2e/arranque.mjs                 # abre rápido con mala señal; dos teléfonos y permisos retirados
 node pruebas/e2e/seguridad.mjs                # intentos de ataque: enlaces, datos de amigos y respaldos preparados
 node pruebas/e2e/actualizacion.mjs
-node pruebas/e2e/carga.mjs                    # pantalla de carga: negra al abrir, del color del tema adentro, y corta
+node pruebas/e2e/carga.mjs                    # pantalla de carga: negra al abrir, con la repetición completa, y del color del tema adentro
 node pruebas/e2e/burbuja.mjs                  # burbuja del entrenamiento
+node pruebas/e2e/navegar.mjs                  # cambio de pantalla, regresar donde ibas y tocar durante la animación
+node pruebas/e2e/ventanas.mjs                 # ventanas que suben, se jalan y se van; señal al tocar
+node pruebas/e2e/lados.mjs docs/capturas      # deslizar días, semanas y meses; Metas, Ejercicios y pantallas vacías
+node pruebas/e2e/historia.mjs docs/capturas   # tarjeta a pantalla, editor que se arrastra, Progreso y camino de la meta
+node pruebas/e2e/terminar.mjs docs/capturas   # empezar y terminar un entrenamiento; barras de Agua y Sueño
+node pruebas/e2e/serie.mjs                    # la serie responde en el mismo toque, también en un teléfono lento
+node pruebas/e2e/detalles.mjs                 # números que ruedan, «En línea», unidades y respaldo
+node pruebas/e2e/pesita.mjs                   # la pesita no tapa botones en 26 pantallas
 ```
 - `npm run servir` levanta la app con la misma política de seguridad que en producción; con `node tools/servir.mjs 3000 --como-pages` responde como GitHub Pages (comprimido y con caché), para medir velocidad.
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`. También genera `js/vendor/avisos.js` (Cloud Messaging), que se carga solo al activar los avisos.
@@ -261,8 +270,8 @@ Lo que no se puede probar en un navegador de computadora:
 7. **PDF**: abre un reporte → Exportar PDF → en la vista previa, pellizca hacia afuera → Compartir → Guardar en Archivos.
 8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento).
 9. **Código a mano**: Escanear → Escribir el código. La cámara se oculta y el campo queda arriba, con el teclado debajo.
-10. **Estudio**: Perfil → Configuración → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
-11. **Carga**: cierra la app por completo y ábrela: sobre negro, también en tema claro, la barra sube una vez y aparece la app en alrededor de un segundo. Con mala señal o la primera vez en un teléfono, el último tramo sube lento hasta que termina. Ya adentro, en tema claro las cargas van sobre blanco: se nota al leer una rutina o con mala señal.
+10. **Estudio**: Perfil → Configuración → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en *Progreso → Tu cuerpo* en la fecha del estudio. Repite en modo avión.
+11. **Carga**: cierra la app por completo y ábrela: sobre negro, también en tema claro, se ve la repetición completa (baja en gris, toca el pecho y sube pintándose) en unos 3 segundos. Toca la pantalla: se apura. A media rutina va más rápida. Con mala señal o la primera vez en un teléfono, el último tramo sube lento hasta que termina. Ya adentro, en tema claro las cargas van sobre blanco: se nota al leer una rutina o al entrar a la cuenta.
 12. **Vidrio**: desliza Hoy: el contenido se ve pasar detrás de la barra de abajo. Con *Reducir transparencia* activado en iOS la barra es sólida.
 13. **Preguntas**: en un entrenamiento toca Descartar: sale una tarjeta de la app, no la alerta del sistema. Cancelar o tocar fuera no borra nada.
 14. **Amigos**: con dos teléfonos, uno abre *Perfil → Mi QR* y el otro *Mi QR → Escanear el de un amigo*. Debe sonar el pitido y llegar la solicitud. Acéptala y publiquen un entrenamiento con foto de la cámara y otro con una de la galería.
@@ -272,7 +281,7 @@ Lo que no se puede probar en un navegador de computadora:
 
 18. **Subir rutina**: *Entreno → Subir* con un PDF y con una foto de tu rutina. Revisa los ejercicios marcados, guarda y empieza el entrenamiento: deben verse las series, las repeticiones y el descanso que indica.
 19. **Pestañita del asistente**: deslízalo a la derecha y vuelve a sacarlo jalando desde el borde. No debe cambiar de pantalla, que es lo que hace iOS al deslizar desde ahí. Pruébalo también entrenando, con el descanso corriendo.
-20. **Mala señal**: con la app ya usada una vez, ábrela con una sola raya de señal o en el gimnasio: debe abrir en uno o dos segundos con tus datos.
+20. **Mala señal**: con la app ya usada una vez, ábrela con una sola raya de señal o en el gimnasio: al terminar la repetición de la carga (unos 3 segundos) ya deben estar tus datos.
 21. **Versión**: *Perfil → Configuración*, hasta abajo, dice la versión instalada.
 22. **Avisos de amigos**: actívalos en *Configuración → Avisos*, bloquea el teléfono y pide a un amigo que comente una publicación tuya. Al tocar el aviso debe abrirse esa publicación con el comentario resaltado, con la app cerrada y también abierta.
 23. **Ejercicios**: toca un ejercicio y pasa el dedo de lado a lado sobre la figura: el movimiento va con tu dedo. Revisa uno de tus rutinas en modo avión.
@@ -281,6 +290,12 @@ Lo que no se puede probar en un navegador de computadora:
 26. **Burbuja**: empieza una rutina, marca una serie y ve a *Hoy*. Arrástrala, ábrela, registra una serie en modo avión y desliza el botón de arriba. No debe cambiar de pantalla al jalarla desde la orilla.
 27. **Aviso al salir**: abre la burbuja y acepta el aviso. Sal de la app a media rutina: debe aparecer uno para volver, y quitarse al regresar. Repite con el teléfono bloqueado y en modo avión.
 28. **Nombre de usuario**: *Editar perfil*, cámbialo y pide a un amigo que revise sus *Novedades*.
+29. **Cambiar de pantalla**: entra a *Agua* desde Hoy y regresa deslizando desde la orilla izquierda. Debe verse una sola animación, la del iPhone, y quedar donde ibas. Repite con la flecha ‹.
+30. **Deslizar de lado**: en *Comida* cambia de día con el dedo, desde el centro de la pantalla: el día siguiente llega pegado. Suelta a medias: regresa. Prueba también *Músculos* y el calendario.
+31. **Ventanas**: abre *Registrar* en Hoy y jálala hacia abajo desde cualquier parte. Con el teclado abierto debe quedar justo encima de él.
+32. **Series**: marca una. La palomita, el renglón verde y el descanso deben salir en el mismo instante.
+33. **Ordenar**: en el editor de una rutina deja el dedo sobre un ejercicio y arrástralo. No debe salir el menú de copiar ni moverse la pantalla.
+34. **Reducir movimiento**: actívalo en *Ajustes → Accesibilidad → Movimiento*: los cambios de pantalla quedan en un fundido corto.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

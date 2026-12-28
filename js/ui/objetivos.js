@@ -1,4 +1,4 @@
-// Objetivos diarios: metas de macros, agua y sueño. Los valores son de cada persona: aquí no hay ninguno precargado
+// Metas diarias: macros, agua y sueño. Es la primera parte de Metas (js/ui/metas-ui.js). Los valores son de cada persona: aquí no hay ninguno precargado
 // salvo los genéricos de agua (ml/kg) y sueño (8 h), que se pueden cambiar.
 import { esc, conCarga, toast } from '../util.js';
 import { actualizarPerfil } from '../datos.js';
@@ -8,14 +8,14 @@ import { necesidadSueno } from '../sueno.js';
 
 const num = (form, id) => { const v = form.querySelector('#' + id).value; return v === '' ? null : Number(v); };
 
-export function pantallaObjetivos(main, ctx) {
+export function metasDiarias(main, ctx) {
   const m = ctx.perfil.metasMacro || {};
   const a = ajustesAgua(ctx.perfil);
   const necesidad = necesidadSueno(ctx.perfil);
-  main.innerHTML = `
+  main.insertAdjacentHTML('beforeend', `
   <form id="form" class="pila">
     <section class="tarjeta vidrio">
-      <h2>Macros diarios</h2>
+      <h2>Macros</h2>
       <div class="fila"><div class="campo" style="flex:1"><label for="p">Proteína (g)</label><input id="p" type="number" inputmode="decimal" min="0" max="600" value="${m.p ?? ''}"></div>
         <div class="campo" style="flex:1"><label for="c">Carbohidratos (g)</label><input id="c" type="number" inputmode="decimal" min="0" max="1500" value="${m.c ?? ''}"></div>
         <div class="campo" style="flex:1"><label for="g">Grasa (g)</label><input id="g" type="number" inputmode="decimal" min="0" max="400" value="${m.g ?? ''}"></div></div>
@@ -48,8 +48,8 @@ export function pantallaObjetivos(main, ctx) {
       <div class="campo"><label for="necesidad">Necesidad de sueño (horas)</label>
         <input id="necesidad" type="number" inputmode="decimal" min="4" max="12" step="0.25" value="${necesidad / 60}"></div>
     </section>
-    <button class="boton primario bloque" type="submit">Guardar objetivos</button>
-  </form>`;
+    <button class="boton primario bloque" type="submit">Guardar metas</button>
+  </form>`);
   const form = main.querySelector('#form');
   const seg = (id, alCambiar) => form.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener('click', () => {
     form.querySelectorAll(`#${id} button`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -97,7 +97,7 @@ export function pantallaObjetivos(main, ctx) {
       cambios.sueno = { necesidadMin: Math.round(h * 60) };
       actualizarPerfil(ctx.usuario.uid, cambios);
       Object.assign(ctx.perfil, cambios);
-      toast('Objetivos guardados');
+      toast('Metas guardadas');
     });
   });
 }

@@ -40,7 +40,7 @@ export function pantallaConfiguracion(main, ctx) {
     </form>
     <p class="grupo">Entreno y comida</p>
     <nav class="tarjeta vidrio menu">
-      <a href="#/objetivos">Metas de macros, agua y sueño <span>›</span></a>
+      <a href="#/metas/diarias">Metas <span>macros, agua, sueño ›</span></a>
       <a href="#/ajustes">Entrenamiento <span>descansos, progresión ›</span></a>
       <a href="#/unidades">Unidades <span>${resumenUnidades(p)} ›</span></a>
     </nav>
@@ -79,16 +79,17 @@ export function pantallaConfiguracion(main, ctx) {
 }
 
 export function pantallaUnidades(main, ctx) {
-  main.innerHTML = `<form class="tarjeta vidrio" id="form" novalidate><h2>Unidad por tipo de equipo</h2>${htmlUnidades(ctx.perfil)}
-    <button class="boton primario bloque" type="submit">Guardar cambios</button></form>`;
-  const form = main.querySelector('#form');
+  main.innerHTML = `<section class="tarjeta vidrio" id="form"><div class="fila entre"><h2 style="margin:0">Unidad por tipo de equipo</h2><span class="guardado" id="guardado" role="status"></span></div>${htmlUnidades(ctx.perfil)}</section>`;
+  const form = main.querySelector('#form'), dicho = main.querySelector('#guardado');
+  let reloj = 0;
   activarPerfil(form);
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
+  form.addEventListener('click', () => {
     const unidades = leerUnidades(form);
-    actualizarPerfil(ctx.usuario.uid, { unidades });
+    if (JSON.stringify(unidades) === JSON.stringify(ctx.perfil.unidades)) return;
     ctx.perfil.unidades = unidades;
-    toast('Guardado');
+    actualizarPerfil(ctx.usuario.uid, { unidades });
+    dicho.textContent = 'Guardado ✓';
+    clearTimeout(reloj); reloj = setTimeout(() => { dicho.textContent = ''; }, 1800);
   });
 }
 

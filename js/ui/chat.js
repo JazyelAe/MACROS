@@ -30,14 +30,14 @@ let corrige = null, pensando = false, cambio = false, consultado = false;
 
 /* ---------- Botón ---------- */
 // Vive en el borde derecho, también al entrenar. Deslizarlo a la derecha lo esconde y deja una pestañita delgada; jalarla a la izquierda
-// (o tocarla) lo saca. Cómo quedó se recuerda en este teléfono. Al bajar por la pantalla se recoge solo a la pestañita y al subir vuelve.
-// Entrenando empieza recogido y solo sale si se jala: de ese lado están las palomitas de cada serie.
+// (o tocarla) lo saca. Cómo quedó se recuerda en este teléfono. Al bajar por la pantalla se recoge solo a la pestañita y al subir vuelve; y si donde
+// va hay un botón o un campo, se queda recogido para no taparlo. Entrenando empieza recogido y solo sale si se jala: de ese lado están las palomitas.
 const LADO = 'macros-asistente-lado', PISTA = 'macros-asistente-pista';
-let lado = null, asa = null, escondido = false, bajando = false, discreto = false, ultimoY = 0, visible = false;
-const recogido = () => escondido || bajando;
+let lado = null, asa = null, escondido = false, bajando = false, estorba = false, discreto = false, ultimoY = 0, visible = false, quieta = 0;
+const recogido = () => escondido || bajando || estorba;
 export const botonEscondido = () => localStorage.getItem(LADO) === '1';
 export function esconderBoton(si) {
-  escondido = si; bajando = false;
+  escondido = si; bajando = estorba = false;
   try { if (si) localStorage.setItem(LADO, '1'); else localStorage.removeItem(LADO); localStorage.setItem(PISTA, '1'); } catch { /* sin espacio: dura mientras la app esté abierta */ }
   aplicarLado();
 }
@@ -46,6 +46,30 @@ function aplicarLado() {
   lado.classList.toggle('a-un-lado', recogido());
   boton.inert = recogido(); asa.inert = !recogido();
   document.body.classList.toggle('con-asistente', visible && !escondido);
+}
+/** ¿Hay algo que se toca donde va el botón? Los renglones a todo lo ancho no cuentan: se tocan por el resto. */
+function tapaAlgo() {
+  const l = lado.getBoundingClientRect(), x = l.right + boton.offsetLeft - lado.offsetWidth, y = l.top, n = boton.offsetWidth;
+  for (const [i, j] of [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5], [0.5, 0.1], [0.5, 0.9], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) {
+    const e = document.elementsFromPoint(x + n * i, y + n * j).find((k) => !lado.contains(k))?.closest('#app :is(button, a, input, select, textarea, summary, label, .historia-numeros b)');
+    if (!e) continue;
+    const r = e.getBoundingClientRect(), cubre = (Math.min(r.right, x + n) - Math.max(r.left, x)) * (Math.min(r.bottom, y + n) - Math.max(r.top, y)) / (r.width * r.height);
+    if (cubre > (e.matches('.boton, input, select, textarea, .historia-numeros b') ? 0.04 : 0.22)) return true;
+  }
+  return false;
+}
+/** Con la pantalla quieta se decide si cabe. Mientras tanto se queda como estaba: salir y volver a esconderse distrae. */
+function acomodar(ms = 180) {
+  clearTimeout(quieta);
+  quieta = setTimeout(() => {
+    if (!lado || !visible || escondido || discreto) return;
+    if (document.querySelector('dialog[open]')) { acomodar(600); return; }   // al cerrarla puede haber cambiado lo de abajo
+    if (document.documentElement.dataset.paso || lado.classList.contains('jalando')) { acomodar(); return; }
+    const antes = recogido();
+    estorba = tapaAlgo();
+    if (antes !== recogido()) aplicarLado();
+    if (estorba && !antes && !localStorage.getItem(PISTA)) { try { localStorage.setItem(PISTA, '1'); } catch { /* sin espacio: se dirá otra vez */ } toast('La pesa se hizo a un lado para no tapar. Tócala en la orilla para sacarla.', 'info', 4500); }
+  }, ms);
 }
 /** Sigue al dedo y decide al soltar. Un movimiento corto pero rápido también cuenta. */
 function deslizar(el) {
@@ -93,11 +117,15 @@ export function montarAsistente(contexto, refrescar) {
     aplicarLado();
     addEventListener('scroll', () => {
       const y = Math.max(0, scrollY), fin = y + innerHeight >= document.documentElement.scrollHeight - 4;
+      acomodar();
       if (Math.abs(y - ultimoY) < 8 && !fin) return;
       const baja = y > ultimoY && y > 40 && !fin;   // al bajar estorba; al subir o llegar al final, vuelve
       ultimoY = y;
-      if (baja !== bajando && (baja || !discreto)) { bajando = baja; aplicarLado(); }
+      if (baja !== bajando && (baja || !discreto)) { bajando = baja; if (!baja) estorba = tapaAlgo(); aplicarLado(); }
     }, { passive: true });
+    addEventListener('resize', () => acomodar());
+    addEventListener('macros-descanso', () => acomodar(300));   // con la barra de descanso, la pesita va más arriba
+    new MutationObserver(() => acomodar(300)).observe(document.getElementById('app'), { childList: true, subtree: true });   // cambió lo que hay debajo
   }
   contar();
 }
@@ -107,6 +135,7 @@ export function mostrarBoton(si, { alLado = false } = {}) {
   visible = si; discreto = alLado;
   lado.hidden = !si; ultimoY = scrollY; bajando = alLado;
   aplicarLado();
+  acomodar(60);
 }
 export function cerrarSesionAsistente() { mostrarBoton(false); numeroIcono('semana', 0); mensajes = []; ctx = null; ventana?.close(); ventana?.remove(); ventana = null; }
 
@@ -168,7 +197,7 @@ async function cerrar() {
   d.close(); d.remove();
   ventana = null; corrige = null;
   if (cambio) alGuardar();
-  if (!localStorage.getItem(PISTA) && !escondido && !activa.sesion) { localStorage.setItem(PISTA, '1'); toast('Si te estorba la pesa, deslízala a la derecha.', 'info', 4500); }
+  acomodar();
 }
 addEventListener('hashchange', () => { if (ventana) { cambio = false; cerrar(); } });   // un enlace de adentro llevó a otra pantalla
 

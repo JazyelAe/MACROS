@@ -1,10 +1,11 @@
 // Avisos de amigos con dos teléfonos: la campana, la lista y que cada aviso lleve a la interacción, también al tocarlo desde el teléfono.
 // Datos de ejemplo. Requisitos: emuladores y `npm run servir`. Uso: node pruebas/e2e/novedades.mjs <carpeta-capturas>
-import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, capturar, escribirFS, leerFS, val, fechaPagina, BASE } from './comun.mjs';
+import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, capturar, escribirFS, leerFS, val, fechaPagina, BASE, deprisa } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
 const errores = [], navegador = await chromium.launch();
 async function telefono() {
   const c = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark', permissions: ['notifications'] }), p = await c.newPage(), pedidos = [];
+  await deprisa(c);
   await c.addInitScript(() => { window.icono = -1; navigator.setAppBadge = async (n) => { window.icono = n; }; navigator.clearAppBadge = async () => { window.icono = 0; }; });
   p.setDefaultTimeout(10000);
   p.on('pageerror', (e) => errores.push(e.message));
@@ -170,7 +171,7 @@ try {
   const alta = A.pedidos.filter((x) => x.accion === 'activarAvisos');
   ok('Activarlos registra este teléfono solo para lo de amigos', alta.length === 1 && alta[0].tipos.join() === 'amigos' && alta[0].token.startsWith('telefono'), JSON.stringify(alta.map(({ idToken, ...x }) => x)));
   await ir(a, 'configuracion');
-  ok('Configuración dice cuáles están activos', (await a.locator('a[href="#/avisos"]').innerText()).includes('amigos'));
+  ok('Configuración dice cuáles están activos', (await a.locator('main a[href="#/avisos"]').innerText()).includes('amigos'));
   await a.locator('a[href="#/avisos"]').click();
   await a.locator('[data-tipo=semana]:not(:checked)').waitFor();
   ok('Cada tipo tiene su interruptor', await a.locator('[data-tipo=amigos]').isChecked());

@@ -1,7 +1,7 @@
 // Verificación de la fase 6 (reportes y respaldo) en Chromium tamaño iPhone, contra los emuladores.
 // Requisitos: emuladores (auth + firestore) y `npm run servir`. Uso: node pruebas/e2e/fase6.mjs <carpeta-capturas>
 import { readFileSync } from 'node:fs';
-import { capturar, ok, leerFS, val, escribirFS, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar, FS } from './comun.mjs';
+import { capturar, ok, leerFS, val, escribirFS, limpiarEmuladores, abrirNavegador, cuentaLista, fechaPagina, terminar, FS, sincronizado, deprisa } from './comun.mjs';
 
 const capturas = process.argv[2] || '.';
 await limpiarEmuladores();
@@ -62,7 +62,7 @@ try {
   await p.fill('#buscar', 'arroz blanco');
   await p.locator('#resultados .resultado', { hasText: 'Arroz blanco cocido' }).first().click();
   await p.locator('dialog[open]').getByRole('button', { name: 'Agregar' }).click();
-  await p.getByText('En línea').waitFor({ timeout: 20000 });
+  await sincronizado(p, 20000);
   await p.waitForTimeout(1000);
   ok('El periodo editado queda marcado como pendiente', ((await (await leerFS(`users/${uid}`)).fields?.reportes?.mapValue?.fields?.sucios?.arrayValue?.values) || []).some((v) => v.stringValue === semanaEditada));
   await reabrir(p);
@@ -132,6 +132,7 @@ try {
 
   // --- Restaurar en otra cuenta (otro iPhone, cuenta nueva) ---
   const ctx2 = await navegador.newContext({ ...(await import('./comun.mjs')).devices['iPhone 14'], deviceScaleFactor: 1 });
+  await deprisa(ctx2);
   const p2 = await ctx2.newPage();
   p2.on('pageerror', (e) => errores.push('[cuenta 2] ' + e.message));
   const uid2 = await cuentaLista(p2, 'restaura@ejemplo.com');
@@ -143,7 +144,7 @@ try {
   await capturar(p2, capturas, '64-restaurar-vista');
   await p2.locator('#restaurar').click();
   await p2.getByText('documentos restaurados').waitFor({ timeout: 20000 });
-  await p2.getByText('En línea').waitFor({ timeout: 30000 });
+  await sincronizado(p2, 30000);
   const dias2 = await lista(`users/${uid2}/dias`);
   const reps4 = await lista(`users/${uid2}/reportes`);
   ok('Cuenta nueva: se restauran días y reportes', dias2.length === nDias && reps4.length === nEsperados, `${dias2.length} días, ${reps4.length} reportes`);

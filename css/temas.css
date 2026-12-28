@@ -4,10 +4,12 @@
    Todo es blanco, negro y gris. El verde dice "hecho" o "trabajado" (series, racha, músculos); ámbar y rojo, solo avisos y errores.
    js/apariencia.js pone data-modo y el tamaño de letra (font-size de <html>; todo va en rem). */
 :root {
+  --entra: cubic-bezier(0.2, 0.9, 0.3, 1); --sale: cubic-bezier(0.4, 0, 1, 1); --suave: cubic-bezier(0.2, 0, 0, 1); --rebote: cubic-bezier(0.3, 1.25, 0.5, 1);   /* las mismas de js/transicion.js */
   --fondo: #000;
   --barra: #000;
   --tira: #000;
   --superficie: #111;
+  --toca: rgba(255, 255, 255, 0.1);   /* un renglón mientras se toca */
   --superficie-2: #1f1f1f;       /* botones y controles sobre una tarjeta */
   --hundido: #000;               /* campos donde se escribe */
   --elegido: #1c1c1c;            /* fila o tarjeta seleccionada */
@@ -87,6 +89,7 @@ html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido 
   --fondo: #fff;
   --tira: #fff;
   --superficie: #f2f2f2;
+  --toca: rgba(0, 0, 0, 0.08);
   --superficie-2: #e3e3e3;
   --hundido: #fff;
   --elegido: #e6e6e6;

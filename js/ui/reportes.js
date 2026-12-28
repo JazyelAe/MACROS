@@ -3,15 +3,21 @@ import { esc, plural } from '../util.js';
 import { listarReportes, leerReporte } from '../datos-progreso.js';
 import { indicadores, comparar, periodoAnterior, nombrePeriodo } from '../reportes.js';
 import { formatoHM } from '../sueno.js';
-import { rangoTexto } from '../fechas.js';
+import { rangoTexto, rangoSemana, idSemana, sumarDias, fechaLocal, fechaLarga } from '../fechas.js';
 import { graficaBarras } from './grafica.js';
 import { reporteMusculos } from './musculos.js';
+import { htmlVacio } from './vacio.js';
 
 const GRUPOS = { cuadriceps: 'Cuádriceps', isquios: 'Isquios', gluteo: 'Glúteo', pantorrilla: 'Pantorrilla', pecho: 'Pecho', espalda: 'Espalda', hombro: 'Hombro',
   trapecio: 'Trapecio', biceps: 'Bíceps', triceps: 'Tríceps', abdomen: 'Abdomen', antebrazo: 'Antebrazo', otro: 'Otro' };
 const n0 = (x) => (x === null || x === undefined ? 'Sin registro' : Math.round(x).toLocaleString('es-MX'));
 const n1 = (x) => (x === null || x === undefined ? 'Sin registro' : (Math.round(x * 10) / 10).toLocaleString('es-MX'));
 const TIPOS = { S: 'Semanas', M: 'Meses', A: 'Años' };
+/** Qué día sale el primero: al cerrar la semana, el mes o el año en curso. */
+function primero(t, hoy = fechaLocal()) {
+  const [a, m] = hoy.split('-').map(Number), dia = t === 'S' ? sumarDias(rangoSemana(idSemana(hoy)).fin, 1) : t === 'M' && m < 12 ? `${a}-${String(m + 1).padStart(2, '0')}-01` : `${a + 1}-01-01`;
+  return `Tu primer reporte ${{ S: 'de la semana', M: 'del mes', A: 'del año' }[t]} sale el ${fechaLarga(dia).replace(',', '').toLowerCase()}${t === 'A' ? ` de ${a + 1}` : ''}, con lo que registres hasta entonces.`;
+}
 
 export async function pantallaReportes(main, ctx) {
   if (ctx.params[0]) return detalle(main, ctx, ctx.params[0]);
@@ -23,10 +29,10 @@ export async function pantallaReportes(main, ctx) {
     main.innerHTML = `
       <div class="segmentado" role="group" aria-label="Tipo de reporte" style="margin-bottom:14px">
         ${Object.entries(TIPOS).map(([k, v]) => `<button data-t="${k}" aria-pressed="${k === t}">${v}</button>`).join('')}</div>
-      <section class="tarjeta vidrio"><ul class="lista">
+      ${lista.length ? '' : htmlVacio(primero(t), '<a class="boton primario" href="#/hoy">Registrar mi día</a>')}
+      <section class="tarjeta vidrio" ${lista.length ? '' : 'hidden'}><ul class="lista">
         ${lista.slice(0, mostrados).map((r) => { const i = indicadores(r.datos); return `<li><a class="elegir" href="#/reportes/${esc(r.periodo)}">
-          <span>${esc(nombrePeriodo(r.periodo))}</span><span class="suave chico">${plural(i.sesiones, 'entreno', 'entrenos')} · ${i.kcal !== null ? `${n0(i.kcal)} kcal/día` : 'sin comida registrada'}</span></a></li>`; }).join('')
-          || `<li class="suave">Aún no hay reportes. Se generan solos al abrir la app cuando termina cada ${t === 'S' ? 'semana (lunes a domingo)' : t === 'M' ? 'mes' : 'año'}.</li>`}
+          <span>${esc(nombrePeriodo(r.periodo))}</span><span class="suave chico">${plural(i.sesiones, 'entreno', 'entrenos')} · ${i.kcal !== null ? `${n0(i.kcal)} kcal/día` : 'sin comida registrada'}</span></a></li>`; }).join('')}
       </ul>${lista.length > mostrados ? '<button class="boton bloque" id="mas" style="margin-top:10px">Ver más</button>' : ''}</section>`;
     main.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { sessionStorage.setItem('macros-tipo-reporte', b.dataset.t); mostrados = 20; pintar(b.dataset.t); }));
     main.querySelector('#mas')?.addEventListener('click', () => { mostrados += 20; pintar(t); });

@@ -80,7 +80,7 @@ try {
     await p.waitForTimeout(200);
     await revisar('sesión');
     for (const modo of ['oscuro', 'claro']) {   // verde solo en la serie hecha; las letras, sin color
-      const v = await p.evaluate((tema) => { window.macrosApariencia.cambiar({ tema }); const g = (q, x) => getComputedStyle(document.querySelector(q))[x]; return { hecha: g('.serie.hecha', 'backgroundColor'), otra: g('.serie:not(.hecha):not(.actual)', 'backgroundColor'), letra: g('.marca-serie', 'color') }; }, modo);
+      const v = await p.evaluate((tema) => { window.macrosApariencia.cambiar({ tema }); const g = (q, x) => getComputedStyle(document.querySelector(q))[x]; return { hecha: g('.serie.hecha', 'backgroundImage'), otra: g('.serie:not(.hecha):not(.actual)', 'backgroundColor'), letra: g('.marca-serie', 'color') }; }, modo);
       const [r1, g1, b1] = v.hecha.match(/\d+/g).map(Number);
       ok(`Tamaño ${t}, ${modo}: fila hecha en verde y número sin color`, g1 > r1 && g1 > b1 && v.otra === 'rgba(0, 0, 0, 0)' && v.letra === (modo === 'claro' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)'), JSON.stringify(v));
     }

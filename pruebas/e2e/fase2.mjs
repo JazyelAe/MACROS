@@ -1,6 +1,6 @@
 // Verificación de la fase 2 (entrenamiento) en Chromium tamaño iPhone, contra los emuladores.
 // Requisitos: emuladores (auth + firestore) y `npm run servir`. Uso: node pruebas/e2e/fase2.mjs <carpeta-capturas>
-import { elegir } from './comun.mjs';
+import { elegir, sincronizado, deprisa } from './comun.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -19,6 +19,7 @@ await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-macros/databases/(d
 
 const navegador = await chromium.launch();
 const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
+await deprisa(contexto);
 let p = await contexto.newPage();
 const errores = [];
 const vigilar = (pg) => { pg.on('pageerror', (e) => errores.push(e.message)); pg.on('dialog', (d) => { errores.push('Alerta del sistema: ' + d.message()); d.dismiss(); }); };
@@ -64,9 +65,9 @@ try {
   await agregar('Curl martillo');
   await agregar('Extensión de tríceps con cuerda');
   for (const i of [2, 3]) {
+    await p.locator(`#items li[data-i="${i}"] .fila-rutina`).click();
     await p.locator(`#items li[data-i="${i}"] [data-plantilla=libre]`).click();
-    await p.locator(`#items li[data-i="${i}"] [data-series]`).fill('1');
-    await p.locator(`#items li[data-i="${i}"] [data-series]`).dispatchEvent('change');
+    for (let k = 0; k < 2; k++) await p.locator(`#items li[data-i="${i}"] [data-serie="-1"]`).click();   // de 3 a 1
     await p.locator(`#items li[data-i="${i}"] [data-superserie]`).selectOption('A');
   }
   await foto('10-rutina');
@@ -130,7 +131,7 @@ try {
   ok('Indicador muestra pendientes sin conexión', /pendiente/.test(estado), estado);
   await contexto.setOffline(false);
   await p.evaluate(() => dispatchEvent(new Event('online')));
-  await p.getByText('En línea').waitFor({ timeout: 20000 });
+  await sincronizado(p, 20000);
   ok('Al reconectar se sincroniza ("En línea")', true);
 
   // Back-off: capturar reps y marcar
@@ -164,8 +165,8 @@ try {
   // --- Terminar ---
   await p.getByRole('button', { name: 'Terminar', exact: true }).click();
   await p.locator('dialog.confirma [data-si]').click();
-  await p.getByText('¡Entrenamiento guardado!').waitFor({ timeout: 15000 });
-  await p.getByText('En línea').waitFor({ timeout: 20000 });
+  await p.locator('.fin').waitFor({ timeout: 15000 });
+  await sincronizado(p, 20000);
   await foto('14-resumen');
   ok('Al terminar se libera la actividad en curso', await p.evaluate(() => localStorage.getItem('macros-actividad-en-curso') === null));
   const ents = await (await fetch(`${FS}/users/${uid}/entrenos`, { headers: { Authorization: 'Bearer owner' } })).json();

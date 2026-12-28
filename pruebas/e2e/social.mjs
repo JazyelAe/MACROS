@@ -4,7 +4,7 @@ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, aceptar, capturar, escribirFS, leerFS, val, fechaPagina } from './comun.mjs';
+import { ok, chromium, devices, limpiarEmuladores, cuentaLista, terminar, aceptar, capturar, escribirFS, leerFS, val, fechaPagina, deprisa } from './comun.mjs';
 const Z = createRequire(import.meta.url)('@zxing/library');
 const carpeta = process.argv[2] || '.';
 const FOTO = 'iconos/icon-512.png';
@@ -27,6 +27,7 @@ const errores = [];
 async function telefono(args = []) {
   const nav = await chromium.launch({ args });
   const c = await nav.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark', permissions: args.length ? ['camera'] : [] });
+  await deprisa(c);
   const p = await c.newPage();
   p.setDefaultTimeout(12000);
   p.on('pageerror', (e) => errores.push(e.message));
@@ -60,8 +61,8 @@ try {
   await a.click('a[data-ruta=entreno]');
   await a.locator(`[data-fecha="${hoy}"]`).filter({ hasText: 'Ja' }).waitFor().catch(() => {});   // primero pinta lo guardado en el teléfono; lo sembrado llega del servidor
   ok('Calendario: el día de hoy lleva las siglas y su rutina', (await a.locator(`[data-fecha="${hoy}"]`).innerText()).includes('Ja') && (await a.locator('.leyenda').innerText()).includes('Jalón'));
-  ok('Calendario: no se puede ir a meses futuros', await a.locator('#calendario [data-paso="1"]').isDisabled());
-  await a.locator('#calendario [data-paso="-1"]').click();
+  ok('Calendario: no se puede ir a meses futuros', await a.locator('#calendario [data-mes="1"]').isDisabled());
+  await a.locator('#calendario [data-mes="-1"]').click();
   await a.locator(`[data-fecha="${previo}-10"]`).waitFor();
   await a.waitForTimeout(600); await a.locator('.cal > button').first().waitFor();   // puede estar refrescándose
   const fondos = await a.locator('.cal > button').evaluateAll((l) => l.map((x) => getComputedStyle(x).backgroundColor));
@@ -81,7 +82,7 @@ try {
   const dos = await a.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 800 }), g = c.getContext('2d'); g.fillStyle = '#d00'; g.fillRect(0, 0, 600, 800); g.fillStyle = '#00d'; g.fillRect(600, 0, 600, 800); return c.toDataURL('image/png').split(',')[1]; });
   const ponerFoto = () => a.setInputFiles('#archivo-foto', { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(dos, 'base64') });
   const color = () => a.evaluate(async () => { const i = document.querySelector('#vista-foto img'); await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }), g = c.getContext('2d'); g.drawImage(i, 0, 0); const p = (x) => { const [r, , b] = g.getImageData(Math.round(x * (c.width - 1)), c.height >> 1, 1, 1).data; return r > b ? 'rojo' : 'azul'; }; return [p(0.05), p(0.95), c.width].join(' '); });
-  const abierto = async () => { await a.locator('.recorte canvas').waitFor(); await a.waitForTimeout(150); return a.locator('.recorte').boundingBox(); };
+  const abierto = async () => { await a.locator('dialog .recorte canvas').waitFor(); await a.waitForTimeout(150); return a.locator('dialog .recorte').boundingBox(); };
   await ponerFoto();
   let q = await abierto();
   await a.locator('dialog [data-cerrar]').click();
@@ -178,6 +179,7 @@ try {
   await a.locator('.tira-amigos').getByText('beto').waitFor();
 
   /* ---------- Beto: feed, 💪 y comentario ---------- */
+  await b.evaluate(() => dispatchEvent(new CustomEvent('macros-novedades')));   // es lo que hace el aviso de que te aceptaron
   await ir(b, 'amigos');
   await b.locator('.foto-pub img').waitFor();
   ok('Feed: Beto ve la publicación con su foto y el texto sin interpretar', (await b.locator('.publicacion').innerText()).includes('Buen día <b>de espalda</b>'));
@@ -222,12 +224,18 @@ try {
   ok('Dejar de participar quita los puntos', val((await leerFS(`social/${beto}`)).fields.records)['b-press-banca'].pts === undefined);
 
   /* ---------- Perfil del amigo ---------- */
-  await ir(b, `persona/${ana}`);
+  await ir(b, 'amigos'); await b.locator('main .tira-amigos a').first().waitFor(); await b.waitForTimeout(700); await b.evaluate(() => scrollTo(0, 0));
+  await b.evaluate(() => { self.pasos = new Set(); const f = () => { if (document.documentElement.dataset.paso) self.pasos.add(document.documentElement.dataset.paso); requestAnimationFrame(f); }; f(); });
+  await b.locator('main .tira-amigos a').first().click(); await b.locator('main #pestanas-perfil').waitFor(); await b.waitForTimeout(600);
+  ok('La foto del amigo viaja de la lista a su perfil', await b.evaluate(() => [...self.pasos].join()) === 'viaja' && await b.evaluate(() => location.hash) === `#/persona/${ana}`, await b.evaluate(() => [...self.pasos].join()));
   await b.getByRole('button', { name: 'Calendario', exact: true }).click();
   await b.locator(`[data-fecha="${hoy}"]`).waitFor();
   await b.getByRole('button', { name: 'Récords', exact: true }).click();
   await b.locator('#contenido').getByText('Sentadilla con barra').waitFor();
   await capturar(b, carpeta, '98-amigo');
+  await b.locator('#contenido [data-ficha]').first().click(); await b.locator('dialog .ficha').waitFor();
+  ok('Un récord abre la ficha del ejercicio; en la de un amigo, sin datos tuyos ni suyos', !/Mejor peso|1RM/.test(await b.locator('dialog .ficha').innerText()), (await b.locator('dialog h2').innerText()));
+  await b.locator('dialog [data-cerrar]').click(); await b.locator('.saliendo').waitFor({ state: 'detached' });
   await b.getByRole('button', { name: /Ver la foto de Ana/ }).click();
   const grande = await b.locator('.ver-foto img').boundingBox();
   await b.waitForTimeout(200);
@@ -291,7 +299,7 @@ try {
   ok('Cancelar no cambia nada', val((await leerFS(`social/${ana}`)).fields.username) === 'ana.fit' && (await leerFS('usernames/ana.nueva')).error?.code === 404);
   await a.getByRole('button', { name: 'Guardar cambios' }).click();
   await aceptar(a);
-  await a.getByText('@ana.nueva').first().waitFor();
+  await a.locator('.cab-perfil', { hasText: '@ana.nueva' }).waitFor();
   const viejo = (await leerFS('usernames/ana.fit')).fields;
   ok('El anterior queda apartado y el nuevo es suyo', val(viejo?.uid) === ana && Boolean(val(viejo.dejado)) && val((await leerFS('usernames/ana.nueva')).fields.uid) === ana);
   await a.getByRole('link', { name: 'Editar perfil' }).click();

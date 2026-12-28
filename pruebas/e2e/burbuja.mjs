@@ -11,6 +11,7 @@ const burbuja = p.locator('#burbuja'), ventana = p.locator('dialog.ia');
 const enSerie = (t) => p.waitForFunction((x) => (document.querySelector('.r-quien')?.innerText || '').includes(x), t, { timeout: 6000 }).catch(async () => { throw new Error(`No llegó a «${t}»: ${(await ventana.locator('.r-panel').innerText().catch(() => 'sin panel')).replace(/\n/g, ' | ')} · ${await p.locator('#toast').innerText().catch(() => '')} · ${errores.join(' ')}`); });
 
 /* ---------- Sin entrenamiento ---------- */
+await p.locator('#asistente').waitFor();
 ok('Sin entrenamiento está la pesita de siempre y no la burbuja', await p.locator('#asistente').isVisible() && await burbuja.count() === 0);
 await p.click('#asistente');
 ok('Y abre Chat y Mi semana', await ventana.locator('.ia-seg').isVisible() && await ventana.locator('.desliza').count() === 0);
@@ -152,7 +153,7 @@ await burbuja.click(); await ventana.locator('[data-op=todo]').click();
 await p.locator('#terminar').waitFor(); await ventana.waitFor({ state: 'detached' });
 ok('«Ir a terminar» abre la pantalla completa y ahí no hay burbuja', await burbuja.isHidden() && await ventana.count() === 0);
 await p.click('#terminar');
-await p.waitForFunction(() => location.hash.startsWith('#/historial/'));
+await p.waitForFunction(() => location.hash.startsWith('#/terminado/'));
 await ir('#/hoy');
 ok('Al terminar desaparece y vuelve la pesita', await burbuja.isHidden() && await p.locator('#asistente').isVisible());
 await p.waitForTimeout(800);

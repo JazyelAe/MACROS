@@ -68,7 +68,7 @@ try {
   ok('Solo queda una pestañita delgada en el borde derecho', ceja.x === 380 && ceja.width === 10 && ceja.height < 50 && await asa.isVisible());
   ok('Escondido no se puede tocar por error', await boton.evaluate((x) => x.inert));
   await capturar(p, carpeta, '90-pestanita');
-  await p.reload(); await p.locator('#tarjeta-agua button').first().waitFor(); await asa.waitFor();
+  await p.reload(); await p.locator('#tarjeta-agua button').first().waitFor(); await asa.waitFor(); await p.locator('#carga-app').waitFor({ state: 'detached' });
   ok('Sigue escondido al volver a abrir', await recogido());
   await jalar(387, 330);
   ok('Jalar la pestañita de derecha a izquierda lo saca', await afuera(), String(await enX()));

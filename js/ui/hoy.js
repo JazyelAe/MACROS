@@ -34,7 +34,7 @@ export async function pantallaHoy(main, ctx) {
     <p class="saludo"><b>Hola, ${esc(ctx.perfil?.nombre || '')}</b><span class="suave">${esc(fechaLarga(hoy))}</span></p>
     ${tarjetaSesionActiva()}
     ${!activa.sesion ? (deHoy.length ? deHoy.map((r) => `
-      <section class="tarjeta vidrio">
+      <section class="tarjeta vidrio" data-crece>
         <div class="fila entre" style="margin-bottom:12px"><h2 class="rutina-nombre" style="margin:0">${esc(r.nombre)}</h2><span class="suave chico">Hoy, ${plural(r.ejercicios.length, 'ejercicio', 'ejercicios')}</span></div>
         <button class="boton primario bloque" data-empezar="${esc(r.id)}">Empezar entrenamiento</button>
       </section>`).join('') : Object.keys(dia.entreno || {}).length ? `<section class="tarjeta vidrio"><h2>Entrenamiento</h2><p class="ok-texto" style="margin:0">✓ Hoy ya entrenaste.</p></section>`
