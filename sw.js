@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v23';
+const VERSION = 'v24';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian. Las miniaturas se bajan todas
@@ -33,7 +33,7 @@ const APP_SHELL = [
   'js/ui/grafica.js', 'js/ui/escaner.js', 'js/ui/objetivos.js', 'js/ui/comida.js', 'js/ui/agua-sueno.js',
   'js/ui/progreso.js', 'js/ui/metas-ui.js', 'js/ui/reportes.js', 'js/ui/respaldo.js',
   'datos/ejercicios.json', 'datos/alimentos.json', 'datos/habilidades.json',
-  'img/carga/sube.bin', 'img/carga/cuesta.bin',
+  'img/carga/sube.bin', 'img/carga/cuesta.bin', 'img/carga/sube-claro.bin', 'img/carga/cuesta-claro.bin',
   'iconos/icon-192.png', 'iconos/icon-512.png', 'iconos/apple-touch-icon.png'
 ];
 

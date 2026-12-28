@@ -1,5 +1,6 @@
-// Pantalla de carga: press de banca de frente, siempre sobre negro (con cualquier tema). Los cuadros vienen ya dibujados en img/carga (se hacen con
-// tools/carga) para que arranque al instante en cualquier aparato; aquí se decide cuál toca en cada momento.
+// Pantalla de carga: press de banca de frente. Al abrir la app, siempre sobre negro; dentro de ella, sobre blanco si el tema es claro. Los cuadros
+// vienen ya dibujados en img/carga, para los dos fondos (se hacen con tools/carga), y arrancan al instante en cualquier aparato; aquí se decide cuál
+// toca en cada momento.
 //   <press-carga una>   un solo levantamiento: sube rápido y, si lo que se espera no acaba, el último esfuerzo se hace lento hasta terminar().
 //   <press-carga>       repeticiones, para esperas cortas de las que no se sabe cuánto falta. Empieza a los 300 ms: lo que carga antes no parpadea.
 // Se mueve aunque el aparato tenga apagadas las animaciones (es lo que dice que la app está trabajando), pero sin sacudida ni polvo.
@@ -7,6 +8,8 @@ const ANCHO = 900, ALTO = 675, TAU = Math.PI * 2, GUARDADOS = 20;
 const CORTE = 0.5;     // si al llegar aquí lo que se espera no ha terminado, empieza el último esfuerzo
 const TOPE = 0.9445;   // hasta aquí llega el último esfuerzo; de aquí a los brazos extendidos, solo cuando termina
 const quieto = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** La clase de lo que se pinta dentro de la app en tema claro. La pantalla de apertura viene en index.html y no la lleva. */
+const clase = () => (document.documentElement.dataset.modo === 'claro' ? ' en-claro' : '');
 const entre = (x, a, b) => Math.max(a, Math.min(b, x)), suave = (x) => { x = entre(x, 0, 1); return x * x * (3 - 2 * x); };
 /** Ondas de distinta frecuencia: juntas nunca se repiten igual. */
 const onda = (t, l) => l.reduce((s, [f, a, p]) => s + a * Math.sin(TAU * f * t + p), 0);
@@ -113,9 +116,10 @@ export class Levantamiento {
 /* ---------- El dibujo ---------- */
 class PressCarga extends (globalThis.HTMLElement || Object) {
   connectedCallback() {
-    const una = this.hasAttribute('una'), cv = document.createElement('canvas');
+    const una = this.hasAttribute('una'), cv = document.createElement('canvas'), clara = Boolean(clase()) && !this.closest('.carga-app:not(.en-claro)');
+    this.classList.toggle('en-claro', clara);
     cv.width = ANCHO; cv.height = ALTO; cv.setAttribute('aria-hidden', 'true');
-    Object.assign(this, { cv, g: cv.getContext('2d', { alpha: false }), una, subida: null, esfuerzo: null, pidio: false, lev: null, antes: 0, caida: [], motas: null, halo: null });
+    Object.assign(this, { cv, g: cv.getContext('2d', { alpha: false }), una, clara, subida: null, esfuerzo: null, pidio: false, lev: null, antes: 0, caida: [], motas: null, halo: null });
     const empezar = () => { if (!una && caja()) this.espera = setTimeout(empezar, 280); else this.#preparar(); };   // detrás de la pantalla completa no hace falta otra
     this.espera = setTimeout(empezar, una ? 0 : 280);
   }
@@ -128,13 +132,13 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
   }
   async #preparar() {
     try {
-      const l = await bajar('sube');
+      const l = await bajar(this.clara ? 'sube-claro' : 'sube');
       await Promise.all(l.slice(0, 6).map(pedir));
       if (!this.isConnected) return;
       this.subida = l;
       this.lev = new Levantamiento(l.map((c) => c.k), { una: this.una, ritmo: this.una ? Number(this.getAttribute('una')) || 1 : 0.62 });
       if (this.listo) this.lev.acabar();
-      if (!quieto) this.motas = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), z: 0.35 + Math.random() * 0.65, f: Math.random() * 6.3, v: 0.008 + Math.random() * 0.014 }));
+      if (!quieto && !this.clara) this.motas = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), z: 0.35 + Math.random() * 0.65, f: Math.random() * 6.3, v: 0.008 + Math.random() * 0.014 }));
       this.cuadro = requestAnimationFrame(this.#paso);
     } catch (e) {   // sin los cuadros se queda la imagen fija, y nadie espera a que termine
       console.warn(e);
@@ -149,7 +153,7 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
     const dt = this.antes ? Math.min(0.1, Math.max(0, ahora - this.antes) / 1000) : 1 / 60, faltaba = lev.fase !== 'arriba';
     this.antes = ahora;
     lev.avanza(dt);
-    if (this.una && !this.pidio && !lev.listo && lev.k > 0.2) { this.pidio = true; bajar('cuesta').then((l) => { this.esfuerzo = l; l.slice(0, 4).forEach(pedir); }).catch(() => {}); }   // solo si va a hacer falta
+    if (this.una && !this.pidio && !lev.listo && lev.k > 0.2) { this.pidio = true; bajar(this.clara ? 'cuesta-claro' : 'cuesta').then((l) => { this.esfuerzo = l; l.slice(0, 4).forEach(pedir); }).catch(() => {}); }   // solo si va a hacer falta
     if (this.una && this.motas && faltaba && lev.fase === 'arriba') for (let i = 0; i < 26; i++) this.#suelta(0.245, 0.1, -0.03 + Math.random() * 0.05, 1.1);   // al bloquear los codos se sacude el magnesio de las manos
     this.#pintar(dt);
     if (this.una && lev.fase === 'arriba' && lev.fin > 0.03) this.acaba?.();
@@ -177,7 +181,7 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
     const { g, lev, cv } = this, [a, b, mezcla] = this.#cuales();
     if (!a.im) return;   // todavía no está abierto: se queda el anterior
     const e = lev.fase === 'cuesta' ? Math.min(1, lev.pena / 1.4) : 0, s = quieto ? 0 : e, dx = Math.round(s * 1.1 * onda(lev.t, [[7.7, 1, 0]])), dy = Math.round(s * 0.9 * onda(lev.t, [[9.1, 1, 2]]));
-    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, ANCHO, ALTO);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = this.clara ? '#fff' : '#000'; g.fillRect(0, 0, ANCHO, ALTO);
     g.drawImage(a.im, a.x + dx, a.y + dy);
     if (mezcla > 0.03 && b.im && b !== a) { g.globalAlpha = mezcla; g.drawImage(b.im, b.x + dx, b.y + dy); }
     if (e) this.#brillo(e);
@@ -185,7 +189,7 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
     g.globalAlpha = 1;
     if (!cv.isConnected) this.replaceChildren(cv);   // hasta aquí se veía la imagen fija
   }
-  /** Las fibras laten mientras más cuesta. */
+  /** Las fibras laten mientras más cuesta. Suma luz: sobre blanco solo se nota en la figura. */
   #brillo(e) {
     const { g, lev } = this;
     if (!this.halo) { this.halo = g.createRadialGradient(0, 0, 10, 0, 0, 250); this.halo.addColorStop(0, 'rgba(70,255,170,1)'); this.halo.addColorStop(1, 'rgba(70,255,170,0)'); }
@@ -223,8 +227,8 @@ class PressCarga extends (globalThis.HTMLElement || Object) {
 }
 globalThis.customElements?.define('press-carga', PressCarga);
 
-/** La carga dentro de una pantalla: repeticiones en un cuadro negro. La pantalla la reemplaza al pintarse. */
-export const htmlCarga = (texto = '') => `<section class="cargando" role="status"><press-carga></press-carga><p>${texto}</p></section>`;
+/** La carga dentro de una pantalla: repeticiones sobre el color del tema. La pantalla la reemplaza al pintarse. */
+export const htmlCarga = (texto = '') => `<section class="cargando${clase()}" role="status"><press-carga></press-carga><p>${texto}</p></section>`;
 
 /* ---------- La pantalla completa: al abrir la app y al entrar a la cuenta ---------- */
 const caja = () => document.getElementById('carga-app');
@@ -235,7 +239,7 @@ export function abrirCarga(texto = 'Preparando tu día') {
   if (!c || c.cierra) {
     c?.remove();
     c = document.createElement('div');
-    c.className = 'carga-app'; c.id = 'carga-app'; c.setAttribute('role', 'status');
+    c.className = `carga-app${clase()}`; c.id = 'carga-app'; c.setAttribute('role', 'status');
     c.innerHTML = '<press-carga una></press-carga><p></p>';
     document.body.prepend(c);
   }

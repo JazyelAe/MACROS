@@ -1,5 +1,5 @@
-// Prueba e2e de la pantalla de carga: negra con cualquier tema, siempre visible al abrir de cero y por menos de un segundo; si algo tarda, el
-// último esfuerzo se hace lento. Uso: node pruebas/e2e/carga.mjs [carpeta-capturas]
+// Prueba e2e de la pantalla de carga: al abrir la app siempre es negra y se ve por menos de un segundo; dentro de la app va en blanco con el tema
+// claro. Si algo tarda, el último esfuerzo se hace lento. Uso: node pruebas/e2e/carga.mjs [carpeta-capturas]
 import { BASE, ok, limpiarEmuladores, abrirNavegador, cuentaLista, terminar } from './comun.mjs';
 
 const CAPTURAS = process.argv[2];
@@ -44,25 +44,42 @@ await p.reload();
 await p.locator('#carga-app canvas').waitFor();
 const claro = await p.evaluate(() => ({ modo: document.documentElement.dataset.modo, fondo: getComputedStyle(document.getElementById('carga-app')).backgroundColor, letra: getComputedStyle(document.querySelector('#carga-app p')).color, tapa: (() => { const r = document.getElementById('carga-app').getBoundingClientRect(); return r.top <= 0 && r.left <= 0 && r.right >= innerWidth && r.bottom >= innerHeight; })() }));
 if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/carga-claro.png` });
-ok('En tema claro también es negra y tapa toda la pantalla', claro.modo === 'claro' && claro.fondo === 'rgb(0, 0, 0)' && claro.letra === 'rgb(255, 255, 255)' && claro.tapa, JSON.stringify(claro));
+ok('Al abrir la app en tema claro es negra y tapa toda la pantalla', claro.modo === 'claro' && claro.fondo === 'rgb(0, 0, 0)' && claro.letra === 'rgb(255, 255, 255)' && claro.tapa, JSON.stringify(claro));
 await p.locator('#carga-app').waitFor({ state: 'detached' });
 
-/* ---------- Dentro de una pantalla ---------- */
-const dentro = await p.evaluate(async () => {
-  const { htmlCarga } = await import('./js/ui/carga.js'), d = document.createElement('div');
-  d.innerHTML = htmlCarga('Cargando'); document.querySelector('main').prepend(d);
-  await new Promise((r) => setTimeout(r, 900));
-  const c = d.querySelector('canvas'), uno = c?.toDataURL().length, f = getComputedStyle(d.firstChild).backgroundColor;
-  await new Promise((r) => setTimeout(r, 300));
-  const dos = c?.toDataURL().length;
-  return { hay: Boolean(c), f, mueve: uno !== dos };
-});
-if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/carga-dentro-claro.png` });
-await p.evaluate(() => document.querySelector('main > div > .cargando')?.parentElement.remove());
-ok('La carga dentro de una pantalla también va en negro y se mueve', dentro.hay && dentro.f === 'rgb(0, 0, 0)' && dentro.mueve, JSON.stringify(dentro));
+/* ---------- Dentro de la app: del color del tema ---------- */
+await p.waitForTimeout(1500);   // ya pasó el límite de la apertura anterior, que la descubriría
+const dentro = (que) => p.evaluate(async (que) => {
+  const { htmlCarga, abrirCarga } = await import('./js/ui/carga.js'), espera = (ms) => new Promise((r) => setTimeout(r, ms)), d = document.createElement('div');
+  if (que === 'completa') abrirCarga('Preparando tu día'); else { d.id = 'prueba-carga'; d.innerHTML = que === 'pantalla' ? htmlCarga('Cargando') : '<div class="leyendo" role="status"><press-carga una="0.8"></press-carga><b>Leyendo</b></div>'; document.querySelector('main').prepend(d); }
+  const caja = () => (que === 'completa' ? document.getElementById('carga-app') : d.firstElementChild), lienzo = () => caja().querySelector('canvas');
+  for (let i = 0; i < 100 && !lienzo(); i++) await espera(30);
+  await espera(500);
+  const cv = lienzo(), g = cv?.getContext('2d'), punto = (x, y) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)].join(), uno = cv?.toDataURL().length;
+  await espera(300);
+  const fondo = (e) => { for (let x = e; x; x = x.parentElement) { const f = getComputedStyle(x).backgroundColor; if (f !== 'rgba(0, 0, 0, 0)') return f; } return null; };
+  return { esquinas: cv && [punto(3, 3), punto(896, 3), punto(3, 671), punto(896, 671)].join(' '), fondo: fondo(caja()), atras: fondo(caja().querySelector('press-carga')), letra: getComputedStyle(caja().lastElementChild).color, mueve: cv?.toDataURL().length !== uno };
+}, que);
+const quita = () => p.evaluate(async () => { document.getElementById('prueba-carga')?.remove(); if (document.getElementById('carga-app')) await (await import('./js/ui/carga.js')).cerrarCarga(); });
+for (const [tema, f, l] of [['claro', '255', '0'], ['oscuro', '0', '255']]) {
+  await p.evaluate((x) => macrosApariencia.cambiar({ tema: x }), tema);
+  const tres = (x) => [x, x, x].join(), rgb = (x) => `rgb(${x}, ${x}, ${x})`;
+  for (const [que, nombre] of [['pantalla', 'Al cargar una pantalla'], ['leyendo', 'Al leer un archivo'], ['completa', 'Al entrar a la cuenta']]) {
+    const r = await dentro(que);
+    if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/carga-${que}-${tema}.png` });
+    await quita();
+    await p.waitForTimeout(250);
+    ok(`${nombre}, en tema ${tema} va en ${tema === 'claro' ? 'blanco' : 'negro'}`, r.esquinas === Array(4).fill(tres(f)).join(' ') && r.atras === rgb(f) && (que === 'leyendo' || r.fondo === rgb(f)) && r.letra === rgb(l) && r.mueve, JSON.stringify(r));
+  }
+}
+await p.evaluate(() => macrosApariencia.cambiar({ tema: 'claro' }));
+await p.reload(); await p.locator('#carga-app canvas').waitFor();
+ok('Después de verla en blanco, al abrir de nuevo sigue siendo negra', await p.evaluate(() => { const c = document.querySelector('#carga-app canvas'); return [...c.getContext('2d').getImageData(3, 3, 1, 1).data.slice(0, 3)].join() === '0,0,0' && getComputedStyle(document.documentElement).backgroundColor === 'rgb(0, 0, 0)'; }));
+await p.locator('#carga-app').waitFor({ state: 'detached' });
+await p.evaluate(() => macrosApariencia.cambiar({ tema: 'oscuro' }));
 
 /* ---------- Si tarda: el último esfuerzo es el lento ---------- */
-await p.waitForTimeout(1500);   // ya pasó el límite de la apertura anterior, que la descubriría
+await p.waitForTimeout(2600);   // ya pasó el límite de la apertura anterior, que la descubriría
 const lenta = await p.evaluate(async () => {
   const { abrirCarga, cerrarCarga } = await import('./js/ui/carga.js');
   abrirCarga('Prueba');

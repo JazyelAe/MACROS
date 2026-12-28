@@ -231,12 +231,12 @@ node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el telé
 node pruebas/e2e/arranque.mjs                 # abre rápido con mala señal; dos teléfonos y permisos retirados
 node pruebas/e2e/seguridad.mjs                # intentos de ataque: enlaces, datos de amigos y respaldos preparados
 node pruebas/e2e/actualizacion.mjs
-node pruebas/e2e/carga.mjs                    # pantalla de carga: siempre visible, negra y corta
+node pruebas/e2e/carga.mjs                    # pantalla de carga: negra al abrir, del color del tema adentro, y corta
 node pruebas/e2e/burbuja.mjs                  # burbuja del entrenamiento
 ```
 - `npm run servir` levanta la app con la misma política de seguridad que en producción; con `node tools/servir.mjs 3000 --como-pages` responde como GitHub Pages (comprimido y con caché), para medir velocidad.
 - `js/vendor/firebase.js` es el SDK de Firebase empaquetado (sin CDN, funciona sin conexión). Para actualizarlo: `npm run vendor`. También genera `js/vendor/avisos.js` (Cloud Messaging), que se carga solo al activar los avisos.
-- La pantalla de carga son cuadros ya dibujados (`img/carga`, 1 MB). Se rehacen con `node tools/carga/figura.mjs <carpeta>` y `node tools/carga/cuadros.mjs <carpeta>` en una computadora con tarjeta gráfica.
+- La pantalla de carga son cuadros ya dibujados, sobre negro y sobre blanco (`img/carga`, 2.2 MB). Se rehacen con `node tools/carga/figura.mjs <carpeta>` y `node tools/carga/cuadros.mjs <carpeta>` en una computadora con tarjeta gráfica.
 - Los íconos se generan con `npm run iconos` desde el dibujo de `js/ui/pesa.js`.
 - `js/vendor/zxing.js` es el lector de códigos de barras y QR (y el generador de QR) ZXing (Apache-2.0), se carga solo al usarlo: `npm run vendor:zxing`.
 - `js/vendor/lector/` son copias sin cambios de PDF.js y Tesseract.js con español (Apache-2.0, licencias en la carpeta); se descargan solo al subir el primer estudio: `npm run vendor:lector`.
@@ -262,7 +262,7 @@ Lo que no se puede probar en un navegador de computadora:
 8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento).
 9. **Código a mano**: Escanear → Escribir el código. La cámara se oculta y el campo queda arriba, con el teclado debajo.
 10. **Estudio**: Perfil → Configuración → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en Progreso en la fecha del estudio. Repite en modo avión.
-11. **Carga**: cierra la app por completo y ábrela: sobre negro, también en tema claro, la barra sube una vez y aparece la app en alrededor de un segundo. Con mala señal o la primera vez en un teléfono, el último tramo sube lento hasta que termina.
+11. **Carga**: cierra la app por completo y ábrela: sobre negro, también en tema claro, la barra sube una vez y aparece la app en alrededor de un segundo. Con mala señal o la primera vez en un teléfono, el último tramo sube lento hasta que termina. Ya adentro, en tema claro las cargas van sobre blanco: se nota al leer una rutina o con mala señal.
 12. **Vidrio**: desliza Hoy: el contenido se ve pasar detrás de la barra de abajo. Con *Reducir transparencia* activado en iOS la barra es sólida.
 13. **Preguntas**: en un entrenamiento toca Descartar: sale una tarjeta de la app, no la alerta del sistema. Cancelar o tocar fuera no borra nada.
 14. **Amigos**: con dos teléfonos, uno abre *Perfil → Mi QR* y el otro *Mi QR → Escanear el de un amigo*. Debe sonar el pitido y llegar la solicitud. Acéptala y publiquen un entrenamiento con foto de la cámara y otro con una de la galería.

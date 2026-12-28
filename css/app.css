@@ -184,7 +184,7 @@ input[type="date"], input[type="time"] { min-width: 0; max-width: 100%; -webkit-
 }
 .toast.error { background: var(--error-fondo); border-color: var(--error-borde); }
 
-/* ---------- Carga: siempre sobre negro, con cualquier tema ---------- */
+/* ---------- Carga: al abrir la app, siempre sobre negro; dentro de ella (.en-claro), sobre blanco si el tema es claro ---------- */
 press-carga { display: block; position: relative; aspect-ratio: 4 / 3; background: #000; overflow: hidden; }
 press-carga > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Al abrir la app: tapa todo, también la barra de la hora */
@@ -194,8 +194,8 @@ press-carga > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .carga-app p { margin: 0; }
 .carga-app .boton { color: #fff; background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.2); }
 .carga-app.fuera { opacity: 0; pointer-events: none; transition: opacity 0.16s; }
-html:has(#carga-app) { background: #000; }
-/* Dentro de una pantalla: un cuadro negro, que en oscuro se confunde con el fondo */
+html:has(#carga-app:not(.en-claro)) { background: #000; }
+/* Dentro de una pantalla: del color del fondo */
 .cargando { display: flex; flex-direction: column; align-items: center; margin-top: 9vh; padding: 8px 0 26px; border-radius: 26px; background: #000; color: #fff; font-weight: 600; overflow: hidden;
   animation: asomar 0.2s 0.3s both; }
 .cargando press-carga { width: min(100%, 400px); }
@@ -203,6 +203,7 @@ html:has(#carga-app) { background: #000; }
 @keyframes asomar { from { opacity: 0; } }
 .leyendo press-carga { width: min(300px, 78vw); margin-bottom: 10px; border-radius: 20px; }
 .leyendo { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 18px; text-align: center; overflow-wrap: anywhere; }
+.en-claro:is(press-carga, .carga-app, .cargando) { background: #fff; color: #000; }
 .noscript { padding: 24px; }
 
 @media print {

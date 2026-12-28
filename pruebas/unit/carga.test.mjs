@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Levantamiento, abrirPaquete, lugar } from '../../js/ui/carga.js';
 
 const paquete = (n) => { const b = readFileSync(new URL(`../../img/carga/${n}.bin`, import.meta.url)); return abrirPaquete(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-const sube = paquete('sube'), cuesta = paquete('cuesta'), alturas = sube.map((c) => c.k);
+const sube = paquete('sube'), cuesta = paquete('cuesta'), claros = { sube: paquete('sube-claro'), cuesta: paquete('cuesta-claro') }, alturas = sube.map((c) => c.k);
 /** Mueve un levantamiento y avisa a los `espera` segundos. → { t, visto } al llegar arriba. */
 function correr(espera, hz = 60, tope = 40) {
   const l = new Levantamiento(alturas, { una: true }), visto = [];
@@ -15,13 +15,17 @@ function correr(espera, hz = 60, tope = 40) {
 }
 
 test('los cuadros llegan completos y van de la barra en el pecho a los brazos extendidos', async () => {
-  for (const l of [sube, cuesta]) {
+  for (const l of [sube, cuesta, claros.sube, claros.cuesta]) {
     for (let i = 1; i < l.length; i++) assert.ok(l[i].k > l[i - 1].k, `cuadro ${i}`);
     for (const c of l) { const b = Buffer.from(await c.blob.arrayBuffer()); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP'); assert.equal(b.readUInt32LE(4) + 8, b.length); assert.ok(c.x >= 0 && c.y >= 0 && c.x < 900 && c.y < 675); }
   }
   assert.ok(sube[0].k < 0.01 && sube.at(-1).k === 1 && sube.length >= 30);
   assert.ok(cuesta[0].k < 0.56 && cuesta.at(-1).k > 0.94);
   for (let i = 1; i < cuesta.length; i++) assert.ok(cuesta[i].k - cuesta[i - 1].k < 0.012, 'el último esfuerzo necesita pasos finos para no brincar');
+});
+test('la figura para fondo blanco se mueve igual que la de fondo negro', () => {
+  assert.deepEqual(claros.sube.map((c) => c.k), alturas);
+  assert.deepEqual(claros.cuesta.map((c) => c.k), cuesta.map((c) => c.k));
 });
 test('con todo listo sube completa en poco más de medio segundo, también a 120 cuadros por segundo o con la app ocupada', () => {
   for (const hz of [120, 60, 30, 12]) { const { t } = correr(0, hz); assert.ok(t > 0.5 && t < 0.75, `${hz} Hz: ${t}`); }
@@ -50,5 +54,5 @@ test('la página trae la carga puesta, con su primer cuadro, y el service worker
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../../sw.js', import.meta.url), 'utf8');
   assert.match(html, /<body>\s*<!--[^>]*-->\s*<div class="carga-app" id="carga-app" role="status"><press-carga una><img src="data:image\/webp;base64,/);
   assert.match(html, /rel="preload" href="img\/carga\/sube\.bin" as="fetch" crossorigin/);
-  for (const n of ['sube', 'cuesta']) assert.ok(sw.includes(`'img/carga/${n}.bin'`));
+  for (const n of ['sube', 'cuesta', 'sube-claro', 'cuesta-claro']) assert.ok(sw.includes(`'img/carga/${n}.bin'`), n);
 });

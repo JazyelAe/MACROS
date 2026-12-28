@@ -71,7 +71,7 @@ revisa que la sesión sea de este proyecto antes de consultar a Google y no mues
 
 ## Ajustes que dependen de ti
 
-Son opcionales y están en orden de utilidad.
+Son opcionales y están en orden de utilidad. Los tres primeros quedaron hechos el 27/12/2026; se dejan escritos por si se arma otra copia.
 
 1. **Quita `localhost`** en Firebase → Authentication → Configuración → Dominios autorizados. Solo sirve para desarrollar.
 2. **Pide contraseñas de 8 caracteres** en Firebase → Authentication → Configuración → *Política de contraseñas*, en modo *exigir* y sin
@@ -87,7 +87,7 @@ Son opcionales y están en orden de utilidad.
 
 ```powershell
 npm test                          # incluye datos ajenos, respaldos y el servidor
-npm run test:reglas               # 28 pruebas de acceso
+npm run test:reglas               # 31 pruebas de acceso
 node pruebas/e2e/seguridad.mjs    # intentos de ataque en la app (con los emuladores corriendo)
 npm audit
 ```

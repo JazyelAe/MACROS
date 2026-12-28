@@ -58,7 +58,7 @@ try {
     [[`${previo}-03`, 'Empuje'], [`${previo}-05`, 'Jalón'], [`${previo}-10`, 'Pierna A'], [`${previo}-12`, 'Empuje'], [hoy, 'Jalón']]);
   await a.reload();
   await a.click('a[data-ruta=entreno]');
-  await a.locator(`[data-fecha="${hoy}"]`).waitFor();
+  await a.locator(`[data-fecha="${hoy}"]`).filter({ hasText: 'Ja' }).waitFor().catch(() => {});   // primero pinta lo guardado en el teléfono; lo sembrado llega del servidor
   ok('Calendario: el día de hoy lleva las siglas y su rutina', (await a.locator(`[data-fecha="${hoy}"]`).innerText()).includes('Ja') && (await a.locator('.leyenda').innerText()).includes('Jalón'));
   ok('Calendario: no se puede ir a meses futuros', await a.locator('#calendario [data-paso="1"]').isDisabled());
   await a.locator('#calendario [data-paso="-1"]').click();
