@@ -940,12 +940,15 @@ body:has(#descanso:not([hidden])) .lado-ia { bottom: calc(var(--pie) + 160px); }
 .flotante-ia:active { transform: scale(0.94); }
 .a-un-lado .flotante-ia { transform: translateX(calc(72px + var(--x))); visibility: hidden; transition: transform 0.3s cubic-bezier(0.25, 0.9, 0.35, 1), visibility 0s 0.3s; }
 .jalando .flotante-ia { transition: none; visibility: visible; }
-/* La pestañita es la orilla redonda del mismo botón, para que no parezca barra de desplazamiento: se ven 10 px y se agarra en 26 */
+/* Escondida deja una barrita: se ven 5 px y se agarra en 26 */
 .asa-ia { position: absolute; right: 0; top: -14px; width: 26px; height: 88px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; }
-.asa-ia i { position: absolute; right: 0; top: 50%; width: 10px; height: 46px; margin-top: -23px; overflow: hidden; }
-.asa-ia i::before { content: ''; position: absolute; left: 0; top: -7px; width: 60px; height: 60px; border-radius: 50%; background: var(--superficie-2); box-shadow: inset 0 0 0 1.5px var(--asa); }
+.asa-ia i { position: absolute; right: 0; top: 50%; width: 5px; height: 46px; margin-top: -23px; border-radius: 5px 0 0 5px; background: var(--asa); }
+.asa-ia i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; box-shadow: var(--asa-brillo); transition: opacity 0.3s; }
 .a-un-lado .asa-ia { opacity: 1; visibility: visible; transition: opacity 0.2s 0.12s; }
-.con-novedad .asa-ia i::before { background: var(--ok); box-shadow: none; }
+/* Con algo que ver se enciende como el tubo LED de la pesa y late */
+.con-novedad .asa-ia i { background: var(--asa-led); }
+.con-novedad .asa-ia i::before { opacity: 1; } .con-novedad.a-un-lado .asa-ia i::before { animation: late 2.4s ease-in-out infinite; }
+@keyframes late { 50% { opacity: 0.3; } }
 .con-asistente main { padding-bottom: calc(var(--seg-abajo) + 172px); }   /* el final de cada pantalla queda libre del botón */
 body.con-asistente:has(#descanso:not([hidden])) main { padding-bottom: calc(var(--seg-abajo) + 256px); }
 .con-asistente .toast { max-width: min(92vw, 520px); }
@@ -973,7 +976,7 @@ body.con-asistente:has(#descanso:not([hidden])) main { padding-bottom: calc(var(
 .ia.tecleando .ia-caja { top: calc(var(--ia-arriba, 0px) + max(var(--seg-arriba), 6px)); bottom: auto; height: calc(var(--ia-alto) - max(var(--seg-arriba), 6px) - 6px); border-radius: 24px; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .ia-caja, .flotante-ia, .burbuja { background: var(--cristal-flota-solido); } }
 @media (prefers-reduced-transparency: reduce) { .ia-caja, .flotante-ia, .burbuja { background: var(--cristal-flota-solido); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-@media (prefers-reduced-motion: reduce) { .ia-caja, .ia.cerrando .ia-caja, .ia::backdrop, .pensando i { animation: none !important; } .flotante-ia, .asa-ia, .burbuja, .pulgar { transition: none; } .burbuja { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ia-caja, .ia.cerrando .ia-caja, .ia::backdrop, .pensando i { animation: none !important; } .flotante-ia, .asa-ia, .burbuja, .pulgar { transition: none; } .burbuja, .con-novedad .asa-ia i::before { animation: none; } }
 
 .ia-cab { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 18px 10px 8px 16px; touch-action: none; }
 .ia-cab > b { flex: 1; min-width: 0; font-size: 1.125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

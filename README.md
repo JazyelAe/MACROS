@@ -281,7 +281,7 @@ Lo que no se puede probar en un navegador de computadora:
 17. **Ícono nuevo**: iOS suele conservar el anterior. Si no cambia, quita la app de la pantalla de inicio y agrégala otra vez desde Safari (tendrás que iniciar sesión; tus datos están en la nube).
 
 18. **Subir rutina**: *Entreno → Subir* con un PDF y con una foto de tu rutina. Revisa los ejercicios marcados, guarda y empieza el entrenamiento: deben verse las series, las repeticiones y el descanso que indica.
-19. **Pestañita del asistente**: deslízalo a la derecha y vuelve a sacarlo jalando desde el borde. No debe cambiar de pantalla, que es lo que hace iOS al deslizar desde ahí. Pruébalo también entrenando, con el descanso corriendo.
+19. **Barrita del asistente**: se enciende en verde y late cuando hay algo que ver en *Mi semana*. Deslízalo a la derecha y vuelve a sacarlo jalando desde el borde. No debe cambiar de pantalla, que es lo que hace iOS al deslizar desde ahí. Pruébalo también entrenando, con el descanso corriendo.
 20. **Mala señal**: con la app ya usada una vez, ábrela con una sola raya de señal o en el gimnasio: al terminar la repetición de la carga (unos 3 segundos) ya deben estar tus datos.
 21. **Versión**: *Perfil → Configuración*, hasta abajo, dice la versión instalada.
 22. **Avisos de amigos**: actívalos en *Configuración → Avisos*, bloquea el teléfono y pide a un amigo que comente una publicación tuya. Al tocar el aviso debe abrirse esa publicación con el comentario resaltado, con la app cerrada y también abierta.

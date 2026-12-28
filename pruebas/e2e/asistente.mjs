@@ -64,8 +64,10 @@ try {
   };
   await jalar(b.x + 20, b.x + 65);
   ok('Deslizarlo a la derecha lo esconde y no abre el chat', await recogido() && (await p.locator('dialog.ia').count()) === 0, String(await enX()));
-  const ceja = await asa.locator('i').boundingBox();
-  ok('Solo queda una pestañita delgada en el borde derecho', ceja.x === 380 && ceja.width === 10 && ceja.height < 50 && await asa.isVisible());
+  const barrita = await asa.locator('i').boundingBox(), brillo = (hay) => p.evaluate(async (h) => { const l = document.querySelector('.lado-ia'), i = l.querySelector('.asa-ia i'); l.classList.toggle('con-novedad', h); await new Promise((si) => setTimeout(si, 500)); const s = getComputedStyle(i, '::before'), r = { luz: Number(s.opacity) > 0.2, late: s.animationName === 'late', led: getComputedStyle(i).backgroundImage.includes('gradient') }; return r; }, hay);
+  ok('Solo queda una barrita en el borde derecho', barrita.x === 385 && barrita.width === 5 && barrita.height === 46 && await asa.isVisible(), JSON.stringify(barrita));
+  const conAlgo = await brillo(true), sinNada = await brillo(false); await brillo(true);
+  ok('La barrita se enciende y late cuando hay algo que ver; si no, queda en gris', conAlgo.luz && conAlgo.late && conAlgo.led && !sinNada.luz && !sinNada.late && !sinNada.led && /novedad/.test(await asa.getAttribute('aria-label')), JSON.stringify({ conAlgo, sinNada }));
   ok('Escondido no se puede tocar por error', await boton.evaluate((x) => x.inert));
   await capturar(p, carpeta, '90-pestanita');
   await p.reload(); await p.locator('#tarjeta-agua button').first().waitFor(); await asa.waitFor(); await p.locator('#carga-app').waitFor({ state: 'detached' });

@@ -57,7 +57,7 @@ function acomodar() {
 function recoger(si) {
   recogida = si;
   acomodar();
-  if (si) { toast('Tu entrenamiento sigue. Jala la pestañita para sacar la burbuja.', 'info', 4500); return; }
+  if (si) { toast('Tu entrenamiento sigue. Jala la barrita para sacar la burbuja.', 'info', 4500); return; }
   burbuja.focus({ preventScroll: true });
   estirar();
 }

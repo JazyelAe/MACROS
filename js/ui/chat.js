@@ -29,8 +29,8 @@ let mensajes = [];            // {de:'yo'|'ia', texto, tarjeta?, error?}: dura m
 let corrige = null, pensando = false, cambio = false, consultado = false;
 
 /* ---------- Botón ---------- */
-// Vive en el borde derecho, también al entrenar. Deslizarlo a la derecha lo esconde y deja una pestañita delgada; jalarla a la izquierda
-// (o tocarla) lo saca. Cómo quedó se recuerda en este teléfono. Al bajar por la pantalla se recoge solo a la pestañita y al subir vuelve; y si donde
+// Vive en el borde derecho, también al entrenar. Deslizarlo a la derecha lo esconde y deja una barrita; jalarla a la izquierda
+// (o tocarla) lo saca. Cómo quedó se recuerda en este teléfono. Al bajar por la pantalla se recoge solo a la barrita y al subir vuelve; y si donde
 // va hay un botón o un campo, se queda recogido para no taparlo. Entrenando empieza recogido y solo sale si se jala: de ese lado están las palomitas.
 const LADO = 'macros-asistente-lado', PISTA = 'macros-asistente-pista';
 let lado = null, asa = null, escondido = false, bajando = false, estorba = false, discreto = false, ultimoY = 0, visible = false, quieta = 0;
@@ -111,7 +111,7 @@ export function montarAsistente(contexto, refrescar) {
     boton.addEventListener('click', () => { if (boton.dataset.movio !== '1') abrirAsistente(); boton.dataset.movio = ''; });
     boton.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { esconderBoton(true); asa.focus(); } });
     asa.addEventListener('click', () => { if (recogido()) { esconderBoton(false); boton.focus(); } });   // teclado y lector de pantalla
-    // Desde el borde, iOS entiende «cambiar de pantalla»: en la pestañita ese gesto es nuestro.
+    // Desde el borde, iOS entiende «cambiar de pantalla»: en la barrita ese gesto es nuestro.
     asa.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     escondido = botonEscondido();
     aplicarLado();
@@ -146,7 +146,9 @@ async function contar() {
 function pintarNumero(n) {
   numeroIcono('semana', n);
   for (const i of document.querySelectorAll('.numero-ia')) { i.textContent = n || ''; i.hidden = !n; }
-  boton?.setAttribute('aria-label', n ? `Asistente, ${n} ${n === 1 ? 'novedad' : 'novedades'} en tu semana` : 'Asistente');
+  const cuantas = n ? `, ${n} ${n === 1 ? 'novedad' : 'novedades'} en tu semana` : '';
+  boton?.setAttribute('aria-label', `Asistente${cuantas}`);
+  asa?.setAttribute('aria-label', `Sacar el asistente${cuantas}`);
   lado?.classList.toggle('con-novedad', n > 0);
 }
 

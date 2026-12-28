@@ -23,7 +23,7 @@ export function pantallaApariencia(main) {
         <h2>Botón del asistente</h2>
         <div class="segmentado tres" role="group" aria-label="Botón del asistente">${[['0', 'A la vista'], ['1', 'A un lado']].map(([k, n]) => `<button data-lado="${k}" aria-pressed="${botonEscondido() === (k === '1')}">${n}</button>`).join('')}</div>
       </section>
-      ${explica('Automático sigue el modo claro u oscuro del teléfono. El tamaño de letra vale para toda la app, pero lo que escribes en los campos no baja de cierto tamaño: el iPhone haría zoom. El botón del asistente también se esconde deslizándolo a la derecha, y sale jalando la pestañita que queda en el borde.', '¿Cómo funciona?')}`;
+      ${explica('Automático sigue el modo claro u oscuro del teléfono. El tamaño de letra vale para toda la app, pero lo que escribes en los campos no baja de cierto tamaño: el iPhone haría zoom. El botón del asistente también se esconde deslizándolo a la derecha, y sale jalando la barrita que queda en el borde.', '¿Cómo funciona?')}`;
   };
   main.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');

@@ -46,7 +46,9 @@
   --cristal-barra-borde: rgba(255, 255, 255, 0.22);
   --cristal-barra-canto: inset 1.5px 2px 1.5px -1px rgba(255, 255, 255, 0.75), inset -1.5px -2px 1.5px -1px rgba(255, 255, 255, 0.45), inset 0 0 14px rgba(255, 255, 255, 0.1), 0 8px 26px rgba(0, 0, 0, 0.5);
   --cristal-alerta: rgba(38, 38, 42, 0.62);
-  --asa: rgba(255, 255, 255, 0.5);   /* pestañita del asistente escondido */
+  /* Barrita del asistente escondido: quieta, y encendida cuando hay algo que ver */
+  --asa: rgba(255, 255, 255, 0.5); --asa-led: linear-gradient(90deg, #2dffa2, #c9ffe7);
+  --asa-brillo: 0 0 5px 1px #1dff9a, 0 0 14px 3px rgba(29, 255, 154, 0.62), 0 0 34px 9px rgba(29, 255, 154, 0.34);
   --rojo: #ff8585;
   --rojo-texto: #2a0508;
   --hecho: #8debbd;
@@ -121,7 +123,8 @@ html { font-size: 15px; }   /* tamaño normal; js/apariencia.js pone el elegido 
   --cristal-barra-borde: rgba(0, 0, 0, 0.14);
   --cristal-barra-canto: inset 1.5px 2px 1.5px -1px #fff, inset -1.5px -2px 1.5px -1px #fff, inset 0 0 14px rgba(255, 255, 255, 0.55), 0 8px 26px rgba(0, 0, 0, 0.16);
   --cristal-alerta: rgba(255, 255, 255, 0.72);
-  --asa: rgba(0, 0, 0, 0.42);
+  --asa: rgba(0, 0, 0, 0.42); --asa-led: linear-gradient(90deg, #0fae64, #19c777);
+  --asa-brillo: 0 0 5px 1px rgba(18, 183, 106, 0.9), 0 0 14px 3px rgba(18, 183, 106, 0.5), 0 0 30px 8px rgba(18, 183, 106, 0.26);
   --rojo: #b42335;
   --rojo-texto: #fff;
   --hecho: #97e9bf;
