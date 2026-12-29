@@ -36,6 +36,8 @@ import { rodarCambios } from './ui/numeros.js';
 import { fechaLocal } from './fechas.js';
 import { montarAsistente, mostrarBoton, cerrarSesionAsistente, abrirAsistente } from './ui/chat.js';
 import { mostrarBurbuja } from './ui/burbuja.js';
+import { ofrecerResumen } from './ui/resumen.js';
+import { anioDelResumen } from './resumen.js';
 import { refrescarAvisos, numeroIcono } from './avisos.js';
 import { tomarDestino } from './destino.js';
 import { guardarMovimientos } from './ui/ilustracion.js';
@@ -118,6 +120,7 @@ function modoApp() {
   setTimeout(() => { if (ctx.usuario) refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message)); }, 4000);
   alDiaWidget(7000);
   abrirDesdeAviso();
+  if (anioDelResumen(fechaLocal())) setTimeout(trasCarga, 1500, () => ofrecerResumen(ctx, () => visita.ruta === 'hoy').catch((e) => console.warn('Resumen del año:', e)));
 }
 
 /* Lo que leen los widgets se pone al día al registrar algo y al abrir la app. */

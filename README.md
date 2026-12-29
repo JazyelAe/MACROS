@@ -24,6 +24,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 10 | Los 254 ejercicios redibujados con su movimiento, avisos de amigos que llevan a la interacción y widgets para teléfono y reloj | ✅ |
 | 11 | Pantalla de carga con el press de banca, burbuja del entrenamiento en curso y cambio de nombre de usuario cada 15 días | ✅ |
 | 12 | Fluidez: 27 mejoras de movimiento, gestos y orden ([estudio](docs/ESTUDIO-UX.md)) | ✅ |
+| 13 | Los 254 ejercicios con cada músculo a la vista y encendido al trabajar, sobre negro o blanco según el tema; timbre al terminar el descanso; resumen del año con música | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
@@ -108,6 +109,8 @@ Limitaciones honestas: fuera de la app, el iPhone la duerme y el aviso del desca
 
 ## Uso: reportes
 Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana (lunes a domingo), un mes o un año; si corriges un día pasado, ese periodo se recalcula. Cada reporte compara contra el periodo anterior y trae una gráfica de los últimos 8. **Exportar PDF** abre la hoja de impresión de iOS: pellizca la vista previa hacia afuera y comparte/guarda el PDF.
+
+**La última rep** es el resumen del año, con música. Sale solo del **30 de diciembre al 10 de enero**: se ofrece una vez al abrir la app y queda una tarjeta en *Hoy*. Son hasta once pantallas: días entrenados y tu mejor racha, el peso que moviste, tu ejercicio y tu músculo del año, récords, mejor mes, lo que comiste y qué tipo de atleta fuiste; al final, una tarjeta para compartir (nunca lleva tu peso, calorías ni sueño). Toca a la derecha para adelantar, a la izquierda para regresar y deja el dedo para detenerlo. Salen solo las pantallas que tienen datos suficientes, y hacen falta tres entrenamientos en el año. El administrador puede ver el suyo antes en *Perfil → Configuración → Invitaciones*.
 
 ## Instalar en el iPhone
 1. Abre `https://jazyelae.github.io/MACROS/` en **Safari**.
@@ -236,6 +239,7 @@ node pruebas/e2e/actualizacion.mjs
 node pruebas/e2e/carga.mjs                    # pantalla de carga: negra al abrir, con la repetición completa, y del color del tema adentro
 node pruebas/e2e/burbuja.mjs                  # burbuja del entrenamiento
 node pruebas/e2e/descanso.mjs                 # timbre al terminar el descanso y aviso fuera de la app
+node pruebas/e2e/resumen.mjs                  # resumen del año: fechas, invitación, recorrido e imagen ($env:CANAL='msedge' para revisar también la música)
 node pruebas/e2e/navegar.mjs                  # cambio de pantalla, regresar donde ibas y tocar durante la animación
 node pruebas/e2e/ventanas.mjs                 # ventanas que suben, se jalan y se van; señal al tocar
 node pruebas/e2e/lados.mjs docs/capturas      # deslizar días, semanas y meses; Metas, Ejercicios y pantallas vacías
@@ -287,7 +291,7 @@ Lo que no se puede probar en un navegador de computadora:
 20. **Mala señal**: con la app ya usada una vez, ábrela con una sola raya de señal o en el gimnasio: al terminar la repetición de la carga (unos 3 segundos) ya deben estar tus datos.
 21. **Versión**: *Perfil → Configuración*, hasta abajo, dice la versión instalada.
 22. **Avisos de amigos**: actívalos en *Configuración → Avisos*, bloquea el teléfono y pide a un amigo que comente una publicación tuya. Al tocar el aviso debe abrirse esa publicación con el comentario resaltado, con la app cerrada y también abierta.
-23. **Ejercicios**: toca un ejercicio y pasa el dedo de lado a lado sobre la figura: el movimiento va con tu dedo. Revisa uno de tus rutinas en modo avión.
+23. **Ejercicios**: toca un ejercicio y pasa el dedo de lado a lado sobre la figura: el movimiento va con tu dedo. Revisa uno de tus rutinas en modo avión. Cambia de tema en *Configuración → Apariencia y letra*: el fondo de los dibujos cambia también.
 24. **Widget**: *Configuración → Widgets*, sigue los pasos, registra agua y revisa que cambie en unos 15 minutos. Hazlo también en el reloj.
 25. **Barras de desplazamiento**: desliza en todas las pantallas; no deben verse.
 26. **Burbuja**: empieza una rutina, marca una serie y ve a *Hoy*. Arrástrala, ábrela, registra una serie en modo avión y desliza el botón de arriba. No debe cambiar de pantalla al jalarla desde la orilla.
@@ -300,9 +304,11 @@ Lo que no se puede probar en un navegador de computadora:
 33. **Series**: marca una. La palomita, el renglón verde y el descanso deben salir en el mismo instante.
 34. **Ordenar**: en el editor de una rutina deja el dedo sobre un ejercicio y arrástralo. No debe salir el menú de copiar ni moverse la pantalla.
 35. **Reducir movimiento**: actívalo en *Ajustes → Accesibilidad → Movimiento*: los cambios de pantalla quedan en un fundido corto.
+36. **Resumen del año** (del 30 de diciembre al 10 de enero): al abrir la app sale el letrero; toca *Ver mi año*. Debe sonar aun con el iPhone en silencio, cambiar de pantalla con la música y no bloquearse a la mitad. Sal de la app y regresa: pide un toque y sigue. En la última, *Compartir* abre el menú del iPhone con la imagen.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.
 - Productos escaneados: [Open Food Facts](https://world.openfoodfacts.org) (licencia ODbL). Lo que se consulta se guarda en tu cuenta marcado como "Open Food Facts".
+- Resumen del año: la música es original (`audio/resumen`) y los dibujos, propios. Su letra es [Archivo](https://github.com/Omnibus-Type/Archivo), con licencia SIL Open Font 1.1 ([fuentes/LICENCIA-Archivo.txt](fuentes/LICENCIA-Archivo.txt)); se guarda en la app para que se vea sin internet.
 - Cuerpo de Progreso: propio, dibujado con código (`tools/cuerpo`). Dibujos de ejercicios y pantalla de carga: propios, generados con una figura en 3D hecha para esta app (`tools/figuras` y `tools/carga`). Detalle en [img/ejercicios/LICENCIA.md](img/ejercicios/LICENCIA.md).
 - Lector de estudios: PDF.js y Tesseract.js (Apache-2.0). Lector de códigos: ZXing (Apache-2.0). Firebase JS SDK (Apache-2.0).

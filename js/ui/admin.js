@@ -2,6 +2,8 @@
 import { esc, conCarga, toast, mensajeError } from '../util.js';
 import { confirmar } from './modal.js';
 import { backend } from '../auth.js';
+import { fechaLocal } from '../fechas.js';
+import { abrirResumen } from './resumen.js';
 
 const fecha = (iso) => iso ? new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
@@ -18,7 +20,13 @@ export function pantallaAdmin(main, ctx) {
     <section class="tarjeta vidrio">
       <div class="fila entre"><h2 style="margin:0">Invitaciones</h2><button class="boton chico" id="recargar">Actualizar</button></div>
       <ul class="lista" id="lista"><li class="suave">Cargando…</li></ul>
+    </section>
+    <section class="tarjeta vidrio pila">
+      <h2>Resumen del año</h2>
+      <p class="suave chico">A todos les sale del 30 de diciembre al 10 de enero. Aquí puedes ver el tuyo antes.</p>
+      <button class="boton bloque" id="ver-resumen">Ver mi resumen</button>
     </section>`;
+  main.querySelector('#ver-resumen').addEventListener('click', () => abrirResumen(ctx.usuario.uid, Number(fechaLocal().slice(0, 4))));
 
   const lista = main.querySelector('#lista');
   const cargar = async () => {

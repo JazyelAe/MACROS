@@ -104,6 +104,12 @@ export async function entrenosEntre(uid, desde, hasta, clave = null) {
   return s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.estado === 'terminado').sort((a, b) => a.fecha.localeCompare(b.fecha) || a.inicio - b.inicio);
 }
 
+/** ¿Hay al menos `n` entrenos terminados entre dos fechas? Lee solo los que hacen falta para saberlo. */
+export async function hayEntrenos(uid, desde, hasta, n) {
+  const s = await getDocs(query(col(uid, 'entrenos'), where('fecha', '>=', desde), where('fecha', '<=', hasta), orderBy('fecha'), limit(n + 1)));   // uno más, por si hay uno en curso
+  return s.docs.filter((d) => d.data().estado === 'terminado').length >= n;
+}
+
 /** Suma la sesión al resumen del día (varias sesiones en un día se acumulan). */
 export function sumarAlDia(uid, fecha, id, r) {
   return escribirDia(uid, fecha, {

@@ -1,0 +1,9 @@
+// Números de tubo LED, del mismo trazo que la pesa (js/ui/pesa.js): los del resumen del año. Cada uno cabe en 60 × 100.
+export const DIGITOS = { 0: 'M30 6C46 6 54 24 54 50S46 94 30 94 6 76 6 50 14 6 30 6Z', 1: 'M16 22L34 6V94', 2: 'M8 28C8 14 18 6 30 6S52 15 52 28C52 48 8 74 8 94H54', 3: 'M9 16C14 9 21 6 30 6 42 6 51 14 51 26S42 47 30 47C44 47 54 56 54 70S43 94 29 94C19 94 11 90 6 82', 4: 'M42 94V6L6 68H56', 5: 'M50 6H14L10 44C16 39 23 37 30 37 44 37 54 48 54 65S44 94 29 94C19 94 11 90 6 83', 6: 'M47 12C42 8 37 6 31 6 15 6 6 24 6 54 6 80 15 94 30 94S54 83 54 67 44 41 30 41 6 52 6 66', 7: 'M6 6H54L24 94', 8: 'M30 47C18 47 9 38 9 26S18 6 30 6 51 14 51 26 42 47 30 47 6 57 6 71 16 94 30 94 54 85 54 71 42 47 30 47Z', 9: 'M54 34C54 48 44 59 30 59S6 49 6 33 16 6 30 6 54 20 54 46C54 76 45 94 29 94 23 94 18 92 13 88' };
+let n = 0;
+/** Un año en neón, como imagen SVG. `alto`: el de los números, en píxeles. */
+export function anioLed(anio, alto) {
+  const i = `neon${++n}`, s = String(anio), w = s.length * 76 - 16, trazos = [...s].map((c, k) => `<path transform="translate(${k * 76})" d="${DIGITOS[c]}"/>`).join('');
+  return `<svg class="anio-led" width="${Math.round((w + 40) * alto / 100)}" height="${Math.round(alto * 1.4)}" viewBox="-20 -20 ${w + 40} 140" aria-hidden="true"><defs><filter id="${i}a" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="8"/></filter><filter id="${i}b" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#1dff9a" stroke-width="11" opacity=".6" filter="url(#${i}a)">${trazos}</g><g stroke="#2dffa2" stroke-width="9" opacity=".6" filter="url(#${i}b)">${trazos}</g><g stroke="#3dffa6" stroke-width="7.5">${trazos}</g><g stroke="#d9ffee" stroke-width="2.6">${trazos}</g></g></svg>`;
+}

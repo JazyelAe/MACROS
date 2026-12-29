@@ -53,20 +53,22 @@ export function armar(o) {
   const r = { torax, cintura, pelvis, cabeza, manos: [], codos: [], tobillos: [], rodillas: [], hombros: [], caderas: [] }, lista = [torax, cintura, pelvis, cabeza];
   for (const l of [1, -1]) {
     const K = l > 0 ? 'D' : 'I', h = hombro(l), dato = (k) => o[k + K] ?? (l < 0 && typeof o[k + 'D'] !== 'function' ? esp(o[k + 'D']) : l < 0 && typeof o[k + 'D'] === 'function' ? (q) => { const v = o[k + 'D']({ ...q, hombro: esp(q.hombro), torax: { o: esp(q.torax.o), x: V.por(esp(q.torax.x), -1), y: esp(q.torax.y), z: esp(q.torax.z) }, lado: 1 }); return esp(v); } : null);
-    const mano = f(dato('m'), h, l) || V.suma(h, [l * 0.05, -0.54, 0.02]), polo = f(dato('codo'), h, l) || [l * 0.35, -0.5, -0.8];
+    const mano = V.suma(f(dato('m'), h, l) || V.suma(h, [l * 0.05, -0.54, 0.02]), o.ajuste?.[l > 0 ? 0 : 1] || [0, 0, 0]), polo = f(dato('codo'), h, l) || [l * 0.35, -0.5, -0.8];
     const palma = (Array.isArray(o.abre) ? o.abre[l > 0 ? 0 : 1] : o.abre) ? 0.0 : 0.062;   // la mano agarra a 6 cm de la muñeca
     // la muñeca queda antes del agarre, en la línea del antebrazo
     let br = doblar(h, mano, L.brazo, L.ante + palma, polo); const porMano = l > 0 ? o.mD != null : o.brI == null && (o.mI != null || o.mD != null), fk = porMano ? null : f(dato('br'), h, l);   // una mano fijada en su lugar manda sobre la dirección del brazo
       // br: [dirección del brazo, dirección del antebrazo] en lugar de calcularlo desde la mano
     if (fk) { const co = V.suma(h, V.norma(fk[0]), L.brazo), fi = V.suma(co, V.norma(fk[1]), L.ante + palma); br = { medio: co, fin: fi, polo: V.norma(V.perp(V.resta(co, V.mezcla(h, fi, 0.5)), V.norma(V.resta(fi, h)))) }; }
     const dirA = V.norma(V.resta(br.fin, br.medio)), muneca = V.suma(br.fin, dirA, -palma);
-    const brazo = marco(h, V.resta(h, br.medio), V.por(br.polo, -1), l), ante = marco(br.medio, V.resta(br.medio, muneca), V.por(br.polo, -1), l);
+    const va = V.perp(dirA, V.norma(V.resta(h, br.medio))), dobla = V.largo(va);   // el frente del brazo es hacia donde dobla el codo; recto, hacia donde ya miraba
+    const brazo = marco(h, V.resta(h, br.medio), (fk && o.frente?.[l > 0 ? 0 : 1]) || (dobla > 0.03 ? va : V.por(br.polo, -1)), l), ante = marco(br.medio, V.resta(br.medio, muneca), V.por(br.polo, -1), l);
     // antebrazo: el lado interno del codo mira al hombro
-    ante.z = V.norma(V.perp(V.resta(h, br.medio), ante.y)); if (V.largo(V.perp(V.resta(h, br.medio), ante.y)) < 0.03) ante.z = brazo.z; ante.x = V.por(V.cruz(ante.y, ante.z), l);
-    const ag = V.norma(f(dato('ag'), h, l) || [1, 0, 0]), dm = f(dato('dedos'), h, l), yM = V.norma(dm ? V.por(dm, -1) : ante.y); let xM = V.perp(ag, yM); if (V.largo(xM) < 0.05) xM = V.perp([0, 0, 1], yM); xM = V.norma(xM);
-    let zM = V.cruz(xM, yM); const pal = f(dato('palma'), h, l); if (pal && V.punto(zM, pal) < 0) { zM = V.por(zM, -1); } const manoM = { o: muneca, x: xM, y: yM, z: zM };
-    if (V.punto(xM, [l, 0, 0]) * 1 < 0 && !pal) manoM.x = V.por(xM, -1);
-    // el pulgar queda hacia adentro
+    { const w = V.cruz(brazo.y, ante.y), a = V.cruz(w, brazo.z), g = 1 / Math.max(0.05, 1 + V.punto(brazo.y, ante.y)); ante.z = V.norma(V.perp(V.suma(V.suma(brazo.z, a), V.cruz(w, a), g), ante.y)); ante.x = V.por(V.cruz(ante.y, ante.z), l); }   // el frente del brazo, llevado por el doblez del codo: con el codo recto no se voltea
+    const ag = V.norma(f(dato('ag'), h, l) || [1, 0, 0]), dm = f(dato('dedos'), h, l), yM = V.norma(dm ? V.por(dm, -1) : ante.y), eje = o.agarre?.[l > 0 ? 0 : 1]; let xM = V.perp(eje || ag, yM); const claro = V.largo(xM); if (claro < 0.05) xM = V.perp([0, 0, 1], yM); xM = V.norma(xM);
+    // Cada mano es la de su lado: con los dedos y el agarre dados solo quedan dos formas de tomarlo. Se elige la palma pedida; si no se pidió, el pulgar hacia
+    // adentro (agarre por arriba) o, con el agarre de frente a fondo, las palmas viéndose. `o.agarre` ya viene decidido por postura().
+    let zM = V.por(V.cruz(xM, yM), -l); const pal = f(dato('palma'), h, l), nota = eje ? 1 : pal ? V.punto(zM, V.norma(pal)) : l * (V.punto(xM, torax.x) - 0.6 * V.punto(zM, torax.x));
+    if (nota < 0) { xM = V.por(xM, -1); zM = V.por(zM, -1); } const manoM = { o: muneca, x: xM, y: yM, z: zM }; (r.notas ??= []).push(Math.abs(nota) * Math.min(1, claro * 2)); (r.claros ??= []).push(claro);
     const cad = cadera(l), tob = dato('p'), rod = f(dato('rod'), h, l) || [l * 0.12, 0.1, 1]; const pi = doblar(cad, tob, L.muslo, L.pierna, rod);
     const muslo = marco(cad, V.resta(cad, pi.medio), pi.polo, l), pierna = marco(pi.medio, V.resta(pi.medio, pi.fin), pi.polo, l);
     const punta = V.norma(dato('punta') || [l * 0.16, 0, 1]); let yF = V.perp(V.resta(pi.medio, pi.fin), punta); if (V.largo(yF) < 0.08) yF = V.perp(pi.polo, punta); const sue = dato('suela'); const pie = { o: pi.fin, y: V.norma(sue ? V.perp(sue, punta) : V.perp(Math.abs(punta[1]) < 0.35 ? [0, 1, 0] : yF, punta)), z: punta }; pie.x = V.por(V.cruz(pie.y, pie.z), l);
@@ -85,3 +87,28 @@ export function armar(o) {
   return r;
 }
 REPOSO = armar({ c: [0, 0.957, 0], pD: [0.11, 0.082, 0] }).largos;   // largo de cada músculo de pie y con los brazos abajo
+
+const SEGUIDO = new WeakMap();
+/** La postura del momento k. Con el codo casi recto no se sabe hacia dónde mira el brazo: se toma de donde la repetición lo dobla más y se lleva desde ahí. */
+export function postura(m, k) {
+  const N = 48; let z = SEGUIDO.get(m);
+  if (!z) {
+    const todo = Array.from({ length: N + 1 }, (_, i) => armar(m.p(i / N))), r = todo.map((x) => x.huesos), paso = (x) => { x = Math.max(0, Math.min(1, (x - 0.10) / 0.25)); return x * x * (3 - 2 * x); };
+    z = [0, 1].map((s) => {
+      const l = r.map((h) => h[s]), d = l.map((b) => V.largo(V.cruz(b.brazo.y, b.ante.y))), m0 = d.indexOf(Math.max(...d)), sal = []; if (d[m0] < 0.12) { sal[0] = l[0].brazo.z; for (let i = 1; i <= N; i++) sal[i] = V.norma(V.perp(sal[i - 1], l[i].brazo.y)); return sal; } sal[m0] = l[m0].brazo.z;   // con el brazo siempre recto, como empezó
+      for (const da of [1, -1]) for (let i = m0 + da; i >= 0 && i <= N; i += da) { const lleva = V.norma(V.perp(sal[i - da], l[i].brazo.y)); let mide = l[i].brazo.z; if (V.punto(mide, lleva) < 0) mide = V.por(mide, -1); sal[i] = V.norma(V.mezcla(lleva, mide, paso(d[i]))); }
+      return sal;
+    });
+    // La mano no se voltea a media repetición. Manda el momento en que su agarre está más claro y desde ahí gira con el antebrazo; donde lo que agarra queda
+    // casi en línea con el antebrazo, `ag` no dice nada y sigue como iba.
+    const lleva = (v, a, b) => { const e = V.cruz(a, b), q = V.cruz(e, v); return V.suma(V.suma(v, q), V.cruz(e, q), 1 / Math.max(0.05, 1 + V.punto(a, b))); }, sua = (x) => { x = Math.max(0, Math.min(1, (x - 0.25) / 0.35)); return x * x * (3 - 2 * x); };
+    const w = [0, 1].map((s) => {
+      const n = todo.map((x) => x.notas[s]), m0 = n.indexOf(Math.max(...n)), sal = []; sal[m0] = r[m0][s].manoM.x;
+      for (const da of [1, -1]) for (let i = m0 + da; i >= 0 && i <= N; i += da) { const y = r[i][s].manoM.y, va = V.norma(V.perp(lleva(sal[i - da], r[i - da][s].manoM.y, y), y)); let q = r[i][s].manoM.x; if (V.punto(q, va) < 0) q = V.por(q, -1); sal[i] = V.norma(V.mezcla(va, q, sua(todo[i].claros[s]))); }
+      return sal;
+    });
+    z = { frente: z, agarre: w }; SEGUIDO.set(m, z);
+  }
+  const x = Math.max(0, Math.min(N, k * N)), i = Math.min(N - 1, Math.floor(x)); const en = (q) => q && V.mezcla(q[i], q[i + 1], x - i); const o = { ...m.p(k), frente: z.frente.map(en), agarre: z.agarre.map(en) };
+  o.ajuste = armar(o).huesos.map((h, i) => ((Array.isArray(o.abre) ? o.abre[i] : o.abre) ? null : V.por(h.manoM.z, -0.014))); return o;   // el punto dado es el centro de lo que se agarra, no el de la mano
+}

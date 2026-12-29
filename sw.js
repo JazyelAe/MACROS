@@ -3,12 +3,12 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v27';
+const VERSION = 'v28';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios y del cuerpo: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian. Las miniaturas y el
-// cuerpo se bajan todos (2 MB); los movimientos, al verlos y los de tus rutinas (js/ui/ilustracion.js).
-const CACHE_IMG = `${PREFIJO}img-v3`;
+// cuerpo se bajan todos (3 MB); los movimientos, al verlos y los de tus rutinas (js/ui/ilustracion.js).
+const CACHE_IMG = `${PREFIJO}img-v4`;
 // Lector de estudios (PDF y fotos, unos 8 MB): se baja solo la primera vez que se usa y se conserva entre versiones.
 const CACHE_LECTOR = `${PREFIJO}lector-v1`;
 const CACHE_DESTINO = `${PREFIJO}destino`;   // a dónde lleva el último aviso que se tocó
@@ -22,7 +22,7 @@ const APP_SHELL = [
   'js/app.js', 'js/config.js', 'js/servicios.js', 'js/util.js', 'js/auth.js', 'js/datos.js',
   'js/pwa.js', 'js/transicion.js', 'js/fechas.js', 'js/unidades.js', 'js/vendor/firebase.js',
   'js/ids.js', 'js/borrador.js', 'js/sonido.js', 'js/fin-descanso.js', 'js/fuerza.js', 'js/entreno.js', 'js/datos-entreno.js', 'js/sesion-estado.js',
-  'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/ui/perfil.js', 'js/ui/apariencia.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
+  'js/ui/acceso.js', 'js/ui/asistente.js', 'js/ui/hoy.js', 'js/resumen.js', 'js/ui/resumen.js', 'js/ui/resumen-dibujo.js', 'js/ui/neon.js', 'js/ui/perfil.js', 'js/ui/apariencia.js', 'js/ui/perfil-form.js', 'js/ui/admin.js',
   'js/ui/modal.js', 'js/ui/numeros.js', 'js/ui/barras.js', 'js/ui/terminado.js', 'js/ui/deslizar.js', 'js/ui/arrastrar.js', 'js/ui/camino.js', 'js/ui/vacio.js', 'img/reposo.webp', 'js/ui/carga.js', 'js/movimiento.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
   'js/datos-dias.js', 'js/lectura.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
@@ -49,7 +49,7 @@ async function guardarDibujos(cacheApp) {
   const { ejercicios } = await (await cacheApp.match('datos/ejercicios.json')).json();
   const img = await caches.open(CACHE_IMG);
   const cuerpo = ['frente', 'espalda'].flatMap((v) => ['', '-claro'].flatMap((t) => [`img/cuerpo/${v}${t}.webp`, `img/cuerpo/${v}${t}-verde.webp`]));   // 1 MB
-  const faltan = [...ejercicios.filter((e) => e.img).map((e) => `img/mini/${e.id}.webp`), ...cuerpo];
+  const faltan = [...ejercicios.filter((e) => e.img).flatMap((e) => [`img/mini/${e.id}.webp`, `img/mini/${e.id}-claro.webp`]), ...cuerpo];   // la app cambia de tema sin red
   // De ocho en ocho para no saturar la red; si uno falla, los demás siguen y ese se guarda al verlo.
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let u = faltan.pop(); u; u = faltan.pop()) if (!(await img.match(u))) await img.add(new Request(u, { cache: 'reload' })).catch(() => {});

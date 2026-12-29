@@ -1,40 +1,37 @@
-// Dibuja en estilo Tinta img/ejercicios/*.webp (tira de 16 cuadros, uno debajo de otro) e img/mini/*.webp (miniatura fija) y, al final, saca
-// img/anim/*.webp, la misma tira en chico, para las listas. Uso: node tools/figuras/generar.mjs [--faltan] [ids sin el «b-»]     Requiere Playwright con tarjeta gráfica y Python con Pillow.
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from 'node:fs';
+// Dibuja los ejercicios en estilo «Fibras»: 48 posturas y la miniatura, sobre negro y sobre blanco. empacar.py las junta en img/ejercicios, img/anim e img/mini.
+//   node tools/figuras/generar.mjs [parte/partes] [--faltan] [ids sin el «b-»…]      Requiere Playwright con tarjeta gráfica y Python con Pillow.
+// Todos son unas 3 horas en una computadora con gráficos integrados; en dos ventanas, con 1/2 y 2/2, un poco menos.
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abrir } from './navegador.mjs';
-import { POSES, ficha } from './ejercicios.mjs';
 
-const args = process.argv.slice(2), CUADROS = 16, LADO = 440, MINI = 160, TRAZO = 968;   // el navegador traza en grande y reduce: bordes suaves
-const raiz = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), aqui = dirname(fileURLToPath(import.meta.url)), tmp = mkdtempSync(join(tmpdir(), 'macros-fig-'));
-const faltan = args.includes('--faltan'), ids = args.filter((a) => !a.startsWith('--')), sal = (d, id) => join(raiz, 'img', d, `b-${id}.webp`);
-const { ejercicios } = JSON.parse(readFileSync(join(raiz, 'datos/ejercicios.json'), 'utf8')), lista = ejercicios.filter((e) => e.img).map(ficha).filter((f) => (!ids.length || ids.includes(f.id)) && !(faltan && existsSync(sal('mini', f.id))));
-const sinPose = lista.filter((f) => !POSES[f.id]); if (sinPose.length) throw new Error('Sin postura: ' + sinPose.map((f) => f.id).join(' '));
-for (const d of ['ejercicios', 'mini']) mkdirSync(join(raiz, 'img', d), { recursive: true });
+const LADO = 560, N = 48, raiz = fileURLToPath(new URL('../../', import.meta.url)), args = process.argv.slice(2), [n, de] = (args.find((a) => /^\d+\/\d+$/.test(a)) || '1/1').split('/').map(Number), faltan = args.includes('--faltan'), pide = args.filter((a) => !/^\d+\/\d+$|^--/.test(a));
+const { ejercicios } = JSON.parse(readFileSync(join(raiz, 'datos/ejercicios.json'), 'utf8')), grupos = Object.fromEntries(ejercicios.map((e) => [e.id, e.grupo])), pausa = (ms) => new Promise((si) => { setTimeout(si, ms); });
+const ids = (pide.length ? pide : ejercicios.filter((e) => e.img).map((e) => e.id.slice(2))).filter((id, i) => i % de === n - 1 && !(faltan && existsSync(join(raiz, `img/ejercicios/b-${id}-claro.bin`))));
+const tmp = mkdtempSync(join(tmpdir(), 'macros-fig-')), empaca = spawn('python', ['-u', fileURLToPath(new URL('empacar.py', import.meta.url)), tmp, join(raiz, 'img')], { stdio: 'inherit' }), junto = new Promise((r) => { empaca.on('close', r); });
 
-const py = spawn('python', ['-u', join(aqui, 'comprimir.py')], { stdio: ['pipe', 'pipe', 'inherit'] }), fin = new Promise((r) => { py.on('close', r); }); let bytes = 0, hechos = 0;
-createInterface({ input: py.stdout }).on('line', (l) => { bytes += Number(l.split(' ')[1]); hechos++; });
-const guardar = (b64, d, id, colores) => { const png = join(tmp, `${d}-${id}.png`); writeFileSync(png, Buffer.from(b64, 'base64')); py.stdin.write(`${png}|${sal(d, id)}|${colores}\n`); };
-
-const { p, cerrar } = await abrir(TRAZO), t0 = Date.now();
-for (const [n, f] of lista.entries()) {
-  const [tira, mini] = await p.evaluate(async ([f, N, T, C, L]) => {
-    const zonas = await Promise.all(['piernas', 'pecho', 'espalda', 'brazos'].map((z) => import(`./${z}.mjs`))), m = zonas.map((z) => z.P[f.id]).find(Boolean), M = window.M;
-    const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; return [c, g]; }, png = (c) => c.toDataURL('image/png').split(',')[1];
-    const traza = (k, cam) => M.trazar(m.p(k), (r) => m.e(r, k), cam), pinta = (r, esc) => M.pintar(r, 1, f.act, esc);
-    const [c, g] = lienzo(T, T * N), cam = M.encuadrar(m, [0, 0.2, 0.4, 0.6, 0.8, 1], 1.03);
-    for (let i = 0; i < N; i++) { const u = i / (N - 1); g.drawImage(pinta(traza(u * u * (3 - 2 * u) * 0.55 + u * 0.45, cam), L / T * 0.95), 0, T * i, T, T); }   // un poco más lento en las puntas
-    const [c2, g2] = lienzo(C, C); g2.drawImage(pinta(traza(f.mini, M.encuadrar(m, [f.mini], 1.03)), L / C * 0.42), 0, 0, C, C);
-    return [png(c), png(c2)];
-  }, [f, CUADROS, LADO, MINI, TRAZO]);
-  guardar(tira, 'ejercicios', f.id, 64);
-  guardar(mini, 'mini', f.id, 48);
-  if (n % 25 === 24) console.log(n + 1, 'de', lista.length, Math.round((Date.now() - t0) / 1000), 's');
+const { p, cerrar } = await abrir(64), t0 = Date.now();
+await p.evaluate(async ([L, N, grupos]) => {
+  const F = await import('./escenario.mjs'), { POSES, ficha } = await import('./ejercicios.mjs'), { arreglos } = await import('./arreglos.mjs'), { CAMARAS } = await import('./camaras.mjs');
+  F.preparar(L);
+  const c = document.createElement('canvas'), g = c.getContext('2d'), listos = {};
+  c.width = c.height = L;
+  const saca = (pinta) => [false, true].map((claro) => { g.fillStyle = claro ? '#fff' : '#000'; g.fillRect(0, 0, L, L); pinta(g, L, 0, 0, claro); return c.toDataURL('image/png').split(',')[1]; });
+  window.fotos = (id, desde, hasta) => {
+    const { m, f, cam } = listos[id] ||= (() => { const m = { ...POSES[id], ...(arreglos[id] || {}) }; return { m, f: ficha({ id: 'b-' + id, grupo: grupos['b-' + id] }), cam: F.camara(m, CAMARAS[id]) }; })(), sal = [];
+    for (let i = desde; i < hasta; i++) { const u = i / (N - 1); sal.push(saca(F.momento(m, f.act, u * u * (3 - 2 * u) * 0.55 + u * 0.45, cam))); }   // un poco más lento en las puntas
+    if (hasta >= N) { sal.push(saca(F.momento(m, f.act, f.mini, cam, { avance: 1 }))); delete listos[id]; }
+    return sal;
+  };
+}, [LADO, N, grupos]);
+for (const [van, id] of ids.entries()) {
+  while (readdirSync(tmp).length > 6) await pausa(2000);   // que el empacado alcance: cada uno ocupa 10 MB
+  const d = join(tmp, id); mkdirSync(d);
+  for (let i = 0; i < N; i += 6) (await p.evaluate(([x, a, b]) => window.fotos(x, a, b), [id, i, i + 6])).forEach((par, j) => par.forEach((s, c) => writeFileSync(join(d, `${i + j < N ? String(i + j).padStart(2, '0') : 'mini'}${c ? '-claro' : ''}.png`), Buffer.from(s, 'base64'))));
+  writeFileSync(join(d, 'listo'), '');
+  console.log(van + 1, 'de', ids.length, id, Math.round((Date.now() - t0) / 1000), 's');
 }
-await cerrar(); py.stdin.end(); await fin;
-await new Promise((r) => { spawn('python', [join(aqui, 'chicas.py'), ...(ids.length ? ids.map((i) => `b-${i}`) : [])], { stdio: 'inherit' }).on('close', r); });
-console.log(hechos, 'archivos,', Math.round(bytes / 1024), 'KB,', Math.round((Date.now() - t0) / 1000), 's');
+await cerrar(); writeFileSync(join(tmp, 'fin'), ''); await junto; rmSync(tmp, { recursive: true, force: true });

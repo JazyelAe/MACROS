@@ -40,7 +40,7 @@ try {
   const propias = despues.filter((n) => n.startsWith('macros-'));
   // La caché de dibujos se conserva: no se bajan otra vez en cada versión.
   ok('Al actualizar se activa la versión nueva y se borra solo la caché vieja de Macros',
-    propias.length === 2 && propias.some((n) => n.endsWith('-prueba')) && propias.includes('macros-img-v3'), `${antes} → ${despues}`);
+    propias.length === 2 && propias.some((n) => n.endsWith('-prueba')) && propias.includes('macros-img-v4'), `${antes} → ${despues}`);
   ok('Las cachés de otras apps del mismo origen siguen ahí',
     despues.includes('alertavecinal-v7') && despues.includes('recetario-app-v2'));
 

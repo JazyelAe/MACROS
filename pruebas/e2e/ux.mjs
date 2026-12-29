@@ -55,16 +55,21 @@ try {
   await p.locator('dialog.hoja .mov.listo').waitFor();
   const pos = () => p.$eval('dialog.hoja .mov canvas', (x) => x.cuadro), vistas = new Set(), detras = await observar(600);
   ok('Con una ventana encima, la lista de atrás se detiene', detras.every((x) => x.cuadros <= 1), `${detras.filter((x) => x.cuadros > 1).length} moviéndose`);
-  for (let i = 0; i < 24; i++) { vistas.add(await pos()); await p.waitForTimeout(60); }
+  for (let i = 0; i < 70; i++) { vistas.add(await pos()); await p.waitForTimeout(30); }
   const ficha = (await p.locator('dialog.hoja .datos').innerText()).replace(/\n/g, ' ');
-  ok('La ficha muestra el movimiento completo en grande y qué músculos trabajan', vistas.size > 6 && ficha.includes('Trabaja Espalda') && ficha.includes('También ayuda Bíceps, Antebrazo'), `${vistas.size} cuadros. ${ficha}`);
+  ok('La ficha muestra el movimiento completo en grande y qué músculos trabajan', vistas.size > 20 && ficha.includes('Trabaja Espalda') && ficha.includes('También ayuda Bíceps, Antebrazo'), `${vistas.size} cuadros. ${ficha}`);
   await p.getByRole('button', { name: 'Pausar' }).click();
   const quieta = await pos();
   await p.waitForTimeout(400);
   ok('Se puede pausar donde se quiera', await pos() === quieta && await p.getByRole('button', { name: 'Ver el movimiento' }).isVisible());
   const mov = await p.locator('.mov').boundingBox(), arrastrar = async (u) => { await p.mouse.move(mov.x + mov.width / 2, mov.y + 80); await p.mouse.down(); await p.mouse.move(mov.x + mov.width * u, mov.y + 80, { steps: 5 }); const x = await pos(); await p.mouse.up(); return x; };
   const [izq, der] = [await arrastrar(0.02), await arrastrar(0.98)];
-  ok('Pasando el dedo se recorre de principio a fin', izq === 0 && der === 15 && await pos() === der, `${izq} → ${der}`);
+  ok('Pasando el dedo se recorre de principio a fin', izq === 0 && der === 47 && await pos() === der, `${izq} → ${der}`);
+  const fondo = () => p.$eval('dialog.hoja .mov canvas', (c) => c.getContext('2d').getImageData(3, 3, 1, 1).data[0]), eraNegro = await fondo() < 12, postura = await pos();
+  await p.evaluate(() => { document.documentElement.dataset.modo = 'claro'; });
+  await p.waitForFunction(() => document.querySelector('dialog.hoja .mov canvas').getContext('2d').getImageData(3, 3, 1, 1).data[0] > 240, null, { timeout: 8000 }).catch(() => {});
+  ok('Al cambiar de tema los dibujos cambian de fondo y la figura sigue en su postura', eraNegro && await fondo() > 240 && await pos() === postura && await p.evaluate(() => [...document.querySelectorAll('img[data-dibujo]')].every((i) => i.getAttribute('src').endsWith('-claro.webp'))), `${await fondo()}, cuadro ${postura} → ${await pos()}`);
+  await p.evaluate(() => { document.documentElement.dataset.modo = 'oscuro'; });
   await p.getByRole('button', { name: 'Ver el movimiento' }).click();
   await p.waitForTimeout(300);
   await capturar(p, carpeta, '71-ficha');
@@ -141,16 +146,16 @@ try {
     `${ejs.map((e) => e.ejercicioId)} ${sr.map((x) => x.tipo)} ${sr[1]?.rir} ${ejs[1].notas}`);
 
   // --- Sin conexión: el selector y sus dibujos ---
-  await p.waitForFunction(async () => (await (await caches.open('macros-img-v3')).keys()).filter((r) => r.url.includes('/img/mini/')).length === 254, null, { timeout: 30000 });
+  await p.waitForFunction(async () => (await (await caches.open('macros-img-v4')).keys()).filter((r) => r.url.includes('/img/mini/')).length === 508, null, { timeout: 45000 });
   await contexto.setOffline(true);
   await p.locator('#agregar-ej').click();
   await p.locator('dialog .fila-ej').first().waitFor();
   const off = await p.evaluate(async () => { const i = new Image(); i.src = 'img/mini/b-prensa-piernas.webp?x=1'; await i.decode(); return i.naturalWidth; }).catch((e) => e.message);
-  ok('Sin conexión se ven los dibujos', off === 160, String(off));
+  ok('Sin conexión se ven los dibujos', off === 192, String(off));
   await p.locator('dialog #q, dialog input[type=search]').first().fill('curl araña');
   await p.locator('dialog [data-ver=b-curl-arana]').click();
   await p.getByText('Sin conexión. El movimiento se baja').waitFor();
-  ok('Sin conexión, el movimiento que no se ha visto lo dice y deja la figura fija', await p.locator('.mov-fijo').evaluate((x) => x.naturalWidth === 160 && getComputedStyle(x).visibility === 'visible'));
+  ok('Sin conexión, el movimiento que no se ha visto lo dice y deja la figura fija', await p.locator('.mov-fijo').evaluate((x) => x.naturalWidth === 192 && getComputedStyle(x).visibility === 'visible'));
   await p.locator('dialog.hoja [data-cerrar]').click();
   await p.locator('dialog [data-cerrar]').first().click();
   await contexto.setOffline(false);

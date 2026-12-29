@@ -42,11 +42,13 @@ export async function limpiarEmuladores() {
 /** Toca la pantalla de carga en cuanto sale, como quien lleva prisa: la repetición completa la revisa carga.mjs y las demás no la esperan. */
 export const deprisa = (c) => c.addInitScript(() => { const r = setInterval(() => document.getElementById('carga-app')?.dispatchEvent(new PointerEvent('pointerdown')), 50); setTimeout(() => clearInterval(r), 9000); });
 
-/** `carga`: deja correr la pantalla de carga completa. */
-export async function abrirNavegador({ carga = false } = {}) {
-  const navegador = await chromium.launch();
+/** `carga`: deja correr la pantalla de carga completa. `anual`: del 30 de diciembre al 10 de enero, deja que se ofrezca el resumen del año. */
+export async function abrirNavegador({ carga = false, anual = false } = {}) {
+  const navegador = await chromium.launch(process.env.CANAL ? { channel: process.env.CANAL } : {});   // CANAL=msedge: el de verdad, que sí abre música AAC
   const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
   if (!carga) await deprisa(contexto);
+  const hoy = new Date(), m = hoy.getMonth() + 1, d = hoy.getDate();
+  if (!anual && ((m === 12 && d > 29) || (m === 1 && d < 11))) await contexto.addInitScript((anio) => { try { localStorage.setItem('macros-resumen', JSON.stringify({ anio, visto: true })); } catch { /* página sin almacenamiento */ } }, hoy.getFullYear() - (m === 1 ? 1 : 0));
   const p = await contexto.newPage();
   const errores = [];
   p.on('pageerror', (e) => errores.push(e.message));

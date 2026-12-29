@@ -1,6 +1,6 @@
 // La escena: press de banca desde la cabecera, con recorrido, codos y barra de verdad.
-import { barra, banco, cap, cil, aro, caja } from '../figuras/equipo.mjs';
-import { V, armar } from '../figuras/pose.mjs';
+import { barra, banco, cap, cil, aro, caja } from './equipo.mjs';
+import { V, armar } from './pose.mjs';
 export const mez = (a, b, k) => a + (b - a) * k, suave = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 export const esfuerzo = (k) => Math.exp(-(((k - 0.42) / 0.30) ** 2));   // lo más pesado, a media subida
 // Arriba, el brazo queda casi recto (98.5 % de su largo): la altura sale de dónde está el hombro.

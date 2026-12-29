@@ -1,6 +1,6 @@
 // Motor de estudio para la pantalla de carga: el mismo cuerpo, con perspectiva, tres luces con sombra, fibras, venas, muñequeras y tela.
-import { GLSL_CUERPO, GRUPOS } from '../figuras/cuerpo.mjs';
-import { armar, V } from '../figuras/pose.mjs';
+import { GLSL_CUERPO, GRUPOS } from './cuerpo.mjs';
+import { armar, V } from './pose.mjs';
 const N = 72;
 let G = GLSL_CUERPO;
 const cambia = (a, b) => { if (!G.includes(a)) throw new Error('No está: ' + a.slice(0, 80)); G = G.replace(a, b); };

@@ -28,21 +28,24 @@ const toca = (plan, f) => vigente(plan, f).includes(String(diaSemana(f)));
  * { dias, mejor }. Entrenar suma un día. Los descansos programados no suman ni rompen; la rompe saltarse un día que tocaba,
  * salvo que se cambie por el de antes o el de después. Hoy nunca la rompe: todavía hay tiempo.
  */
-export function racha(cal, plan, hoy) {
+export function racha(cal, plan, hoy) { const { dias, mejor } = recorrer(cal, plan, hoy); return { dias, mejor }; }
+/** La mejor racha y entre qué días fue: { dias, de, a }. */
+export function mejorRacha(cal, plan, hoy) { const { mejor, de, a } = recorrer(cal, plan, hoy); return { dias: mejor, de, a }; }
+function recorrer(cal, plan, hoy) {
   const fechas = Object.keys(cal || {}).filter((f) => f <= hoy).sort();
-  let n = 0, mejor = 0, libres = 0;
-  if (!fechas.length) return { dias: 0, mejor: 0 };
+  let n = 0, mejor = 0, libres = 0, empezo = '', de = '', a = '';
+  if (!fechas.length) return { dias: 0, mejor: 0, de, a };
   const cambio = (f) => {
     const antes = sumarDias(f, -1), despues = sumarDias(f, 1);
     return (cal[antes] && !toca(plan, antes)) || (!toca(plan, despues) && (cal[despues] || despues === hoy));
   };
   for (let f = fechas[0]; f <= hoy; f = sumarDias(f, 1)) {
-    if (cal[f]) { n++; libres = 0; mejor = Math.max(mejor, n); continue; }
+    if (cal[f]) { if (!n) empezo = f; n++; libres = 0; if (n > mejor) { mejor = n; de = empezo; a = f; } continue; }
     if (f === hoy) break;
     libres++;
     if (vigente(plan, f) ? toca(plan, f) && !cambio(f) : libres > DESCANSOS) n = 0;
   }
-  return { dias: n, mejor };
+  return { dias: n, mejor, de, a };
 }
 /** 0 apagada, 1 (3 días), 2 (7), 3 (30), 4 (100). */
 export const nivelRacha = (n) => (n >= 100 ? 4 : n >= 30 ? 3 : n >= 7 ? 2 : n >= ENCIENDE ? 1 : 0);

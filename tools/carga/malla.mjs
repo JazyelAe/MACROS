@@ -1,7 +1,7 @@
 // De la figura por distancias a mallas de triángulos que se pueden mover en vivo. Solo el lado derecho (x ≥ 0): el otro es su espejo.
 import { CUERPO_ESTUDIO } from './estudio.mjs';
-import { NT, NB, GRUPOS } from '../figuras/cuerpo.mjs';
-import { armar, V } from '../figuras/pose.mjs';
+import { NT, NB, GRUPOS } from './cuerpo.mjs';
+import { armar, V } from './pose.mjs';
 import { postura, equipo, LUCES } from './escena.mjs';
 const NE = 72;
 let G = CUERPO_ESTUDIO;

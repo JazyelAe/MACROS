@@ -142,7 +142,7 @@ try {
   ok('Al cambiar de tema el cuerpo cambia ahí mismo, con lo mismo pintado', enClaro.gemelo_med.claridad > enOscuro.gemelo_med.claridad + 0.1 && enOscuro.recto_femoral.verde > 0.05 && enClaro.recto_femoral.verde > 0.05, `${enClaro.gemelo_med.claridad} → ${enOscuro.gemelo_med.claridad}`);
   await p.locator('main [data-lado="-1"]').click(); await p.waitForFunction(() => location.hash.includes('/musculos/') && !document.querySelector('.deslizando')); await p.waitForTimeout(500);
   ok('El de una pantalla que ya no se ve no ocupa memoria', await p.evaluate(() => !self.guardado.isConnected && self.guardado.lienzo.width === 0));
-  const guardadas = await p.evaluate(async () => { await navigator.serviceWorker.ready; let n = 0; for (let i = 0; i < 40 && n < 8; i++) { n = (await (await caches.open('macros-img-v3')).keys()).filter((r) => r.url.includes('/img/cuerpo/')).length; if (n < 8) await new Promise((si) => setTimeout(si, 500)); } return n; });
+  const guardadas = await p.evaluate(async () => { await navigator.serviceWorker.ready; let n = 0; for (let i = 0; i < 40 && n < 8; i++) { n = (await (await caches.open('macros-img-v4')).keys()).filter((r) => r.url.includes('/img/cuerpo/')).length; if (n < 8) await new Promise((si) => setTimeout(si, 500)); } return n; });
   ok('Sus ocho imágenes quedan guardadas para verse sin conexión', guardadas === 8, `${guardadas}`);
 } catch (e) {
   await p.screenshot({ path: `${carpeta}/error-musculos.png` }).catch(() => {});

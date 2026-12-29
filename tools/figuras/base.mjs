@@ -19,7 +19,7 @@ export const parado = (o = {}) => ({ c: [0, 0.957, -0.01], t: [1, -1], cab: 2, b
 export const sentado = (o = {}) => ({ c: [0, 0.545, 0], t: [-4, -6], cab: 3, brD: CUELGA(), agD: Z, pD: [0.17, 0.082, 0.42], rodD: [0.3, 1, 0.6], puntaD: [0.22, 0, 1], ...o });
 /** Sentadilla: k = 0 abajo, 1 de pie. */
 export const sq = (k, { x = 0.19, abre = 0.42, hondo = 0.47, atras = -0.25, t = [40, 36], arriba = 0.948, zp = 0.02 } = {}) => ({ c: [0, mez(hondo, arriba, k), mez(atras, -0.02, k)], t: [mez(t[0], 5, k), mez(t[1], 5, k)], cab: mez(-t[1] * 0.6, -2, k), pD: [x, 0.082, zp], rodD: [abre, 0.1, 1], puntaD: [abre, 0, 1] });
-export const NUCA = { junta: 0.03, enc: 0.012, mD: EN([0.36, 0.125, -0.095]), codoD: DT([0, -1, -0.35]), agD: X };
+export const NUCA = { junta: 0.03, enc: 0.012, mD: EN([0.37, 0.150, -0.135]), codoD: DT([0, -1, -0.35]), agD: X };
 export const enNuca = (r) => aMundo(r.torax, [0, 0.150, -0.135]);
 export const FRENTE = { mD: EN([0.235, 0.202, 0.068]), codoD: DT([0.15, -0.05, 1]), agD: X, junta: -0.01 };
 export const enFrente = (r) => aMundo(r.torax, [0, 0.204, 0.074]);

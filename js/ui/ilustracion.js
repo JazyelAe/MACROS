@@ -1,27 +1,36 @@
-// Dibujos de los ejercicios. En img/mini hay una miniatura fija de cada uno; en img/anim y en img/ejercicios, su movimiento en 16 cuadros, uno
-// debajo de otro: chico para las listas y grande para la ficha. Son propios y locales: el service worker los guarda y se ven sin conexión. El reloj
-// que los mueve está en js/movimiento.js.
+// Dibujos de los ejercicios. En img/mini hay una miniatura fija de cada uno; en img/anim, su movimiento en chico para las listas; en img/ejercicios, en
+// grande para la ficha y la burbuja. Todos vienen dos veces, sobre negro y sobre blanco («-claro»): se usa el del tema. Son propios y locales: el
+// service worker los guarda y se ven sin conexión. El reloj que los mueve está en js/movimiento.js.
 import { esc, ICONOS } from '../util.js';
 import { abrirModal } from './modal.js';
 import { viajaAHoja } from '../transicion.js';
 import { biblioteca } from '../datos-entreno.js';
 import { fechaCorta } from '../fechas.js';
 import { MUSCULOS, trabajaCon } from '../musculos.js';
-import { Figura, CUADROS } from '../movimiento.js';
+import { Figura, cambiarFondo } from '../movimiento.js';
 
 export const EQUIPOS = { barra: 'Barra', mancuerna: 'Mancuerna', maquina: 'Máquina', polea: 'Polea', otro: 'Peso corporal u otro' };
 const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Segundos de ida: lo explosivo va más rápido y lo que se sostiene, más despacio.
 const RAPIDOS = /salto|swing|azote|burpee|arranque|cargada|escalador|bicicleta|granjero|trineo|push-press|thruster/, LENTOS = /plancha$|plancha-lateral|hueco|colgarse|pared|l-sit|front-lever|turco/;
-export const ritmo = (id) => (RAPIDOS.test(id) ? 1.15 : LENTOS.test(id) ? 2.6 : 1.6);
+export const ritmo = (id) => (RAPIDOS.test(id) ? 1.3 : LENTOS.test(id) ? 2.8 : 1.97);
+/** El archivo de un dibujo sobre el fondo del tema. */
+export const rutaDibujo = (carpeta, id) => `img/${carpeta}/${id}${document.documentElement.dataset.modo === 'claro' ? '-claro' : ''}.${carpeta === 'ejercicios' ? 'bin' : 'webp'}`;
+const fija = (id, resto = '') => `<img src="${esc(rutaDibujo('mini', id))}" data-dibujo="${esc(id)}" alt="" ${resto}>`;
 
 /** Cuadro con el dibujo del ejercicio; si no hay (ejercicio propio), un ícono de pesa. `animada`: se mueve al quedar a la vista (ver moverVisibles). */
 export function miniatura(ej, { animada = false } = {}) {
   if (!ej?.img) return `<span class="mini-ej sin-dibujo" aria-hidden="true">${ICONOS.entreno}</span>`;
-  return `<span class="mini-ej" aria-hidden="true" ${animada ? `data-mueve="${esc(ej.id)}"` : ''}><img src="img/mini/${esc(ej.id)}.webp" alt="" width="160" height="160" loading="lazy" decoding="async"></span>`;
+  return `<span class="mini-ej" aria-hidden="true" ${animada ? `data-mueve="${esc(ej.id)}"` : ''}>${fija(ej.id, 'width="192" height="192" loading="lazy" decoding="async"')}</span>`;
 }
 // Una miniatura que no se pudo bajar (sin conexión) no deja un ícono roto.
-document.addEventListener('error', (ev) => { if (ev.target.matches?.('.mini-ej img, .mov-fijo')) ev.target.style.visibility = 'hidden'; }, true);
+document.addEventListener('error', (ev) => { if (ev.target.matches?.('[data-dibujo]')) ev.target.style.visibility = 'hidden'; }, true);
+// Al cambiar de tema, los dibujos que ya están en pantalla cambian de fondo. Una figura congelada fuera de la vista vuelve a ser miniatura.
+new MutationObserver(() => {
+  document.querySelectorAll('img[data-dibujo]').forEach((i) => { i.style.visibility = ''; i.src = rutaDibujo('mini', i.dataset.dibujo); });
+  document.querySelectorAll('.mini-ej.viva').forEach((m) => { if (!m.aLaVista) { m.figura.lienzo.remove(); m.classList.remove('viva'); } });
+  cambiarFondo();
+}).observe(document.documentElement, { attributeFilter: ['data-modo'] });
 
 /* En las listas solo se mueven las que están a la vista, y se bajan cuando la lista se detiene: pasar 250 ejercicios no gasta datos. Al salir de la
    vista se congelan en su cuadro, y al volver siguen desde ahí. */
@@ -33,7 +42,7 @@ export function moverVisibles(raiz) {
     m.aLaVista = si;
     if (!si) { m.figura?.congelar(); return; }
     m.espera = setTimeout(async () => {
-      const id = m.dataset.mueve, f = m.figura ||= new Figura(document.createElement('canvas'), `img/anim/${id}.webp`, ritmo(id));
+      const id = m.dataset.mueve, f = m.figura ||= new Figura(document.createElement('canvas'), () => rutaDibujo('anim', id), ritmo(id));
       if (!await f.preparar()) return;   // sin conexión y sin guardar: queda la miniatura
       if (!f.lienzo.isConnected) { m.append(f.lienzo); m.classList.add('viva'); }
       if (m.aLaVista && m.isConnected) f.mover(); else f.congelar();
@@ -43,15 +52,15 @@ export function moverVisibles(raiz) {
 }
 
 /* ---------- El movimiento en grande ---------- */
-const htmlMovimiento = (ej) => `<div class="mov" role="group" aria-label="${esc(ej.nombre)}: cómo se hace"><img class="mov-fijo" src="img/mini/${esc(ej.id)}.webp" alt=""><canvas></canvas>
+const htmlMovimiento = (ej) => `<div class="mov" role="group" aria-label="${esc(ej.nombre)}: cómo se hace">${fija(ej.id, 'class="mov-fijo"')}<canvas></canvas>
   <button type="button" class="mov-pausa" aria-label="Pausar" hidden></button></div><p class="suave chico centro mov-nota" hidden></p>`;
 const PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="6" width="3.6" height="12" rx="1.2"/><rect x="13.4" y="6" width="3.6" height="12" rx="1.2"/></svg>';
 /** Se mueve solo; se pausa con el botón, y pasando el dedo de lado a lado se recorre despacio. */
 async function activarMovimiento(d, id) {
-  const caja = d.querySelector('.mov'), f = new Figura(caja.querySelector('canvas'), `img/ejercicios/${id}.webp`, ritmo(id)), boton = caja.querySelector('.mov-pausa'), nota = d.querySelector('.mov-nota');
+  const caja = d.querySelector('.mov'), f = new Figura(caja.querySelector('canvas'), () => rutaDibujo('ejercicios', id), ritmo(id)), boton = caja.querySelector('.mov-pausa'), nota = d.querySelector('.mov-nota');
   nota.hidden = false;
   if (!await f.preparar()) { nota.textContent = 'Sin conexión. El movimiento se baja la primera vez que lo abres con internet.'; return; }
-  if (!d.isConnected) return;
+  if (!d.isConnected) { f.congelar(); return; }
   nota.textContent = 'Desliza el dedo sobre la figura para verlo despacio.';
   caja.classList.add('listo');
   let corre = !quieto(), desde = null;
@@ -64,7 +73,7 @@ async function activarMovimiento(d, id) {
     if (!desde || (!desde.movio && Math.abs(ev.clientX - desde.x) < 6)) return;
     if (!desde.movio) { desde.movio = true; caja.setPointerCapture(ev.pointerId); poner(false); }
     const r = caja.getBoundingClientRect(), u = Math.max(0, Math.min(1, (ev.clientX - r.left - 24) / (r.width - 48)));
-    f.ir(Math.round(u * (CUADROS - 1)));
+    f.ir(Math.round(u * (f.n - 1)));
   });
   const soltar = () => { if (desde?.movio && desde.corria) poner(true); desde = null; };
   caja.addEventListener('pointerup', soltar);
@@ -72,9 +81,9 @@ async function activarMovimiento(d, id) {
 }
 
 /** El ejercicio moviéndose, sin controles: para la burbuja. */
-export const htmlFigura = (ej) => (ej?.img ? `<span class="fig mov" data-id="${esc(ej.id)}" aria-hidden="true"><img class="mov-fijo" src="img/mini/${esc(ej.id)}.webp" alt=""><canvas></canvas></span>` : '');
+export const htmlFigura = (ej) => (ej?.img ? `<span class="fig mov" data-id="${esc(ej.id)}" aria-hidden="true">${fija(ej.id, 'class="mov-fijo"')}<canvas></canvas></span>` : '');
 export async function moverFigura(el, id) {
-  const f = new Figura(el.querySelector('canvas'), `img/ejercicios/${id}.webp`, ritmo(id));
+  const f = new Figura(el.querySelector('canvas'), () => rutaDibujo('ejercicios', id), ritmo(id));
   if (!await f.preparar()) return;   // sin conexión y sin guardar: queda la miniatura
   if (!el.isConnected) { f.congelar(); return; }
   el.classList.add('listo');
@@ -103,8 +112,8 @@ export async function verEjercicio(ej, alEditar = null, desde = null) {
   }, 'hoja');
 }
 
-/** Deja guardados en el teléfono los movimientos de los ejercicios de tus rutinas, para verlos en el gimnasio sin señal. Uno por uno y sin prisa. */
+/** Deja guardados en el teléfono los movimientos de los ejercicios de tus rutinas (sobre el fondo de tu tema), para verlos en el gimnasio sin señal. Uno por uno y sin prisa. */
 export async function guardarMovimientos(ids) {
   if (!navigator.onLine || navigator.connection?.saveData || !navigator.serviceWorker?.controller) return;
-  for (const id of new Set(ids)) if (/^b-[\w-]+$/.test(id) && !await caches.match(`img/ejercicios/${id}.webp`)) await fetch(`img/ejercicios/${id}.webp`).catch(() => {});
+  for (const id of new Set(ids)) if (/^b-[\w-]+$/.test(id) && !await caches.match(rutaDibujo('ejercicios', id))) await fetch(rutaDibujo('ejercicios', id)).catch(() => {});
 }

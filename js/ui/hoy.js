@@ -17,6 +17,7 @@ import { abrirModal } from './modal.js';
 import { htmlCarga } from './carga.js';
 import { revisionesPendientes, htmlPropuestas, activarPropuestas, aplicarKcal } from './metas-ui.js';
 import { TIPOS_META, pasoSemanal } from '../metas.js';
+import { htmlAnual, activarAnual } from './resumen.js';
 
 export async function pantallaHoy(main, ctx) {
   const uid = ctx.usuario.uid;
@@ -32,6 +33,7 @@ export async function pantallaHoy(main, ctx) {
   const ultimo = ctx.perfil.ultimoPeso;
   main.innerHTML = `
     <p class="saludo"><b>Hola, ${esc(ctx.perfil?.nombre || '')}</b><span class="suave">${esc(fechaLarga(hoy))}</span></p>
+    ${htmlAnual()}
     ${tarjetaSesionActiva()}
     ${!activa.sesion ? (deHoy.length ? deHoy.map((r) => `
       <section class="tarjeta vidrio" data-crece>
@@ -60,6 +62,7 @@ export async function pantallaHoy(main, ctx) {
 
   main.querySelectorAll('[data-empezar]').forEach((b) => b.addEventListener('click', () => empezar(ctx, deHoy.find((r) => r.id === b.dataset.empezar))));
   main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, () => pantallaHoy(main, ctx)));
+  activarAnual(main, ctx).catch((e) => console.warn('Resumen del año:', e));
 
   const aguaCaja = main.querySelector('#tarjeta-agua');
   const pintarAgua = () => { aguaCaja.innerHTML = htmlAgua(ctx.perfil, dia, metaAgua); activarAgua(aguaCaja, ctx, dia, metaAgua, pintarAgua); };

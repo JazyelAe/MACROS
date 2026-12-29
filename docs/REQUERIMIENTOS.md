@@ -90,6 +90,7 @@ Prioridad: **MVP** = primera entrega · **v2** = después · **Fuera** = no se h
 | RF-R6 | Respaldo completo JSON + CSV y **restauración** desde JSON (con vista previa). Recordatorio semanal en Hoy. | MVP |
 | RF-R7 | Relación sueño/alimentación/rendimiento por grupos, con "asociación, no causa" y n mínimo. | v2 |
 | RF-R8 | Exportar reporte como imagen. | v2 |
+| RF-R9 | Resumen del año con música, del 30 de diciembre al 10 de enero: solo pantallas con datos suficientes, tipo de atleta y tarjeta para compartir sin peso, calorías ni sueño. | MVP |
 
 ### 1.8 Sistema
 | ID | Requisito |
