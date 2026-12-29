@@ -844,6 +844,11 @@ summary.chico, .chico > summary { padding-block: 13px; margin-block: -13px; curs
 .cab-lista { margin: 12px 0 10px !important; }
 .solicitud { padding-bottom: 12px; }
 .solicitud .boton { flex: 1; }
+/* «2 nuevas»: flota arriba mientras bajas y no ocupa lugar. */
+.hay-nuevas { position: sticky; top: calc(var(--seg-arriba) + 10px); z-index: 8; height: 0; display: flex; justify-content: center; }
+.hay-nuevas .boton { position: relative; min-height: 40px; height: 40px; padding: 0 18px 0 13px; gap: 6px; font-size: var(--t-s); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); animation: asoma-aviso 0.28s var(--suave) backwards; }
+.hay-nuevas .boton::after { content: ''; position: absolute; inset: -6px -4px; }
+.hay-nuevas svg { width: 17px; height: 17px; }
 .tira-amigos { display: flex; gap: 14px; overflow-x: auto; margin: 0 -16px 14px; padding: 2px 16px; }
 .tira-amigos a { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; flex-shrink: 0; color: var(--texto-suave); text-decoration: none; }
 .tira-amigos small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-xs); }

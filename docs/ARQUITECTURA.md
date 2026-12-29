@@ -319,3 +319,15 @@ Se cambia una vez cada 15 días y lo cuidan las reglas, no la pantalla. En un so
 - **Costo**: una lectura por documento y persona a la semana, de las 50,000 gratis al día. Los respaldos administrados de Firestore piden facturación, por eso no se usan.
 - **Límite**: está en la misma base. No protege de perder el proyecto o la cuenta de Google; para eso es el archivo descargable.
 - La app instalada también le pide al teléfono que no borre lo guardado cuando le falte espacio (`conservarDatos`, `navigator.storage.persist`).
+
+## 24. Amigos al instante
+`ui/amigos.js` pinta primero lo del teléfono y después lo compara con el servidor.
+
+1. **Lo guardado**: `macros-amigos-{uid}` (localStorage) solo anota qué personas y qué publicaciones se vieron, hasta 30. Los datos y las fotos salen de la copia de Firestore (`amigosVistos`). Al cerrar sesión se borra todo.
+2. **Lo nuevo** (`traerAmigos`): el perfil y las publicaciones de cada quien se piden a la vez, y lo de los amigos conocidos sin esperar la lista de amistades. Si de alguien no se pudo saber, lo suyo se queda como estaba.
+3. **La mezcla** (`juntarFeed` en `social.js`, sin red): agrega lo nuevo por fecha y quita lo borrado y lo de quien ya no es tu amigo. Lo que solo no cupo en la tanda no se toma por borrado.
+4. **La pantalla** (`alDia` en `ui/publicacion.js`): agrega, quita o actualiza cada publicación por separado. Las demás no se rehacen: conservan su foto, la lámina en la que ibas y lo que estabas escribiendo.
+
+**Cuándo entra**: de inmediato si estás hasta arriba y no has tocado la lista. Si ya bajaste, tocaste algo o escribes un comentario, espera en el botón *2 nuevas* y entra al llegar arriba; mientras, solo se actualiza lo que está a la vista o más abajo. Nunca entra a media transición de pantalla. Lo nuevo trae su primera foto ya bajada (2.5 s como máximo) y lo que ya se veía baja con una transformación, sin recalcular la página; con *Reducir movimiento* aparece sin deslizarse.
+
+Medido con 0.7 s de espera por petición: la lista aparece en 0.06 s y su primera foto en 0.2 s. La primera vez en un teléfono depende de la señal.

@@ -1,6 +1,6 @@
 // Perfil social, amigos, publicaciones y avisos en Firestore. Lo ven solo su dueño y los amigos que aceptó (firestore.rules).
 import {
-  doc, getDoc, getDocFromCache, setDoc as poner, updateDoc as cambiar, deleteDoc as quitar, collection, query, where, orderBy, limit, getDocs, writeBatch as lote,
+  doc, getDoc, getDocFromCache, setDoc as poner, updateDoc as cambiar, deleteDoc as quitar, collection, query, where, orderBy, limit, getDocs, getDocsFromCache, writeBatch as lote,
   serverTimestamp, deleteField, arrayUnion, arrayRemove
 } from './vendor/firebase.js';
 import { db } from './servicios.js';
@@ -190,6 +190,44 @@ export async function personas(uid) {
   const lista = await Promise.all(ids.map((id) => leerSocial(id, { fresco: navigator.onLine }).catch(() => leerSocial(id).catch(() => null))));
   return ids.map((id, i) => lista[i] && { uid: id, yo: id === uid, ...lista[i] }).filter(Boolean);
 }
+
+/* Amigos al instante: qué se vio la última vez, para enseñarlo sin esperar a internet. Aquí solo se anota cuáles; los datos y las fotos salen de la copia
+   que Firestore ya tiene en el teléfono, y al cerrar sesión se borra todo. */
+const claveVistos = (uid) => `macros-amigos-${uid}`, VISTAS = 30;
+export function anotarVistos(uid, gente, lista) {
+  try { localStorage.setItem(claveVistos(uid), JSON.stringify({ gente: gente.map((p) => p.uid), pubs: lista.slice(0, VISTAS).map((p) => [p.uid, p.id]) })); } catch { /* sin espacio: la próxima vez se espera al servidor */ }
+}
+/** Lo que tú cambias se nota desde la próxima vez que abras Amigos, sin esperar al servidor. */
+function cambiarVistos(uid, fn) {
+  try {
+    const v = JSON.parse(localStorage.getItem(claveVistos(uid)));
+    if (Array.isArray(v?.pubs) && Array.isArray(v.gente)) localStorage.setItem(claveVistos(uid), JSON.stringify(fn(v)));
+  } catch { /* se corrige al traer lo nuevo */ }
+}
+const sumarVista = (uid, id) => cambiarVistos(uid, (v) => ({ ...v, pubs: [[uid, id], ...v.pubs.filter(([u, i]) => u !== uid || i !== id)].slice(0, VISTAS) }));
+const olvidarVisto = (uid, otro) => cambiarVistos(uid, (v) => ({ gente: v.gente.filter((u) => u !== otro), pubs: v.pubs.filter(([u]) => u !== otro) }));
+/** Lo último que se vio en Amigos: {gente, lista}. null = este teléfono todavía no lo tiene. No pide nada a internet. */
+export async function amigosVistos(uid) {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(claveVistos(uid))); } catch { /* se arma con lo del servidor */ }
+  if (!Array.isArray(v?.gente) || !Array.isArray(v.pubs)) return null;
+  const gente = (await Promise.all(v.gente.map(async (id) => { const s = memoria.get(id) || perfilDe(await getDocFromCache(social(id)).catch(() => null)); return s && { uid: id, yo: id === uid, ...s }; }))).filter(Boolean), hay = new Set(gente.map((p) => p.uid));
+  if (!hay.has(uid)) return null;
+  const lista = (await Promise.all(v.pubs.filter(([u]) => hay.has(u)).map(async ([u, id]) => { const s = await getDocFromCache(publicacion(u, id)).catch(() => null); return s?.exists() ? publicacionLimpia({ ...s.data(), id, uid: u }) : null; }))).filter(Boolean);
+  return { gente, lista };
+}
+/** Amigos recién traído: {gente, listas: {uid: publicaciones | null}, rec, env}. El perfil y lo que publica cada quien se piden a la vez, y lo de `conocidos`
+ *  sin esperar a saber quiénes siguen siendo amigos. null en `listas` = de esa persona no se pudo saber. */
+export async function traerAmigos(uid, cuantas, conocidos = []) {
+  const pedidos = new Map(), pedir = (id) => {
+    if (!pedidos.has(id)) pedidos.set(id, Promise.all([leerSocial(id, { fresco: navigator.onLine }).catch(() => leerSocial(id).catch(() => null)), publicaciones(id, cuantas, uid).catch(() => null)]));
+    return pedidos.get(id);
+  };
+  [uid, ...conocidos].forEach(pedir);
+  const nada = () => [], [suyos, rec, env] = await Promise.all([amigos(uid, { rapida: !navigator.onLine }), solicitudesRecibidas(uid).catch(nada), solicitudesEnviadas(uid).catch(nada)]);
+  const ids = [uid, ...suyos], todo = await Promise.all(ids.map(pedir));
+  return { gente: ids.map((id, i) => todo[i][0] && { uid: id, yo: id === uid, ...todo[i][0] }).filter(Boolean), listas: Object.fromEntries(ids.map((id, i) => [id, todo[i][1]])), rec, env };
+}
 const lista = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.ts - a.ts);
 export const solicitudesRecibidas = async (uid) => lista(await getDocs(query(collection(db, 'solicitudes'), where('para', '==', uid))));
 export const solicitudesEnviadas = async (uid) => lista(await getDocs(query(collection(db, 'solicitudes'), where('de', '==', uid))));
@@ -228,7 +266,7 @@ export async function quitarSolicitud(id) { exigirRed(); await deleteDoc(doc(db,
 export async function quitarAmigo(uid, otro) {
   exigirRed();
   await deleteDoc(doc(db, 'amistades', idPar(uid, otro)));
-  memoria.delete(otro);
+  memoria.delete(otro); olvidarVisto(uid, otro);
 }
 
 /* ---------- Publicaciones ---------- */
@@ -251,6 +289,7 @@ export async function publicar(uid, id, p, fotos = []) {
   fotos.forEach((f, i) => b.set(docFoto(uid, id, i + 1), { datos: f }));
   b.set(publicacion(uid, id), { ...p, ...(fotos.length ? { foto: true } : {}), ...(fotos.length > 1 ? { fotos: fotos.length } : {}), animos: [], ts: Date.now() });
   await b.commit();
+  sumarVista(uid, id);
 }
 async function borrarRefs(refs) {
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach((r) => b.delete(r)); await b.commit(); }
@@ -287,6 +326,8 @@ export async function animar(uid, username, p, dar) {
   const id = `animo_${p.id}_${uid}`;
   if (dar) dejarAviso(uid, username, [p.uid], id, { tipo: 'animo', pub: p.id, rutina: p.rutina }); else quitarAviso([p.uid], id);
 }
+/** Los comentarios que ya están en el teléfono, mientras llegan los del servidor. */
+export const comentariosGuardados = async (uid, id) => (await getDocsFromCache(query(comentarios(uid, id), orderBy('ts'), limit(100)))).docs.map((d) => ({ id: d.id, ...d.data() }));
 export async function leerComentarios(uid, id) {
   return (await getDocs(query(comentarios(uid, id), orderBy('ts'), limit(100)))).docs.map((d) => ({ id: d.id, ...d.data() }));
 }

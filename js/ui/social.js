@@ -13,7 +13,7 @@ import { fechaLocal, fechaCorta, fechaCompleta } from '../fechas.js';
 import { recortar, verFoto } from './recorte.js';
 import { normalizarUsuario, errorUsuario, sugerirUsuario, usuarioFijoHasta, DIAS_USUARIO, textoQR, codigoDeQR, enlaceDe, invitacionDe, vitrinaDe } from '../social.js';
 import {
-  leerSocial, leerPrivado, guardarSocial, consultarUsuario, sincronizarSocial, amigos, personas, publicaciones, solicitudesRecibidas, solicitudesEnviadas,
+  leerSocial, leerPrivado, guardarSocial, consultarUsuario, sincronizarSocial, amigos, publicaciones,
   solicitar, duenoDelCodigo, aceptar, guardarVitrina, marcarVistosDe, quitarSolicitud, quitarAmigo, cambiarCodigo
 } from '../datos-social.js';
 
@@ -126,7 +126,7 @@ function activarPestanas(main, id, s, { calendario, vacio }, yo) {
   irDesdeNumeros(main);
   ver(estado.get(id) || 'entrenos');
 }
-function masBoton(caja, fn) {
+export function masBoton(caja, fn) {
   caja.insertAdjacentHTML('beforeend', '<button type="button" class="boton bloque" data-mas>Ver más</button>');
   const b = caja.lastElementChild;
   b.addEventListener('click', (ev) => { ev.stopPropagation(); conCarga(b, fn); });
@@ -277,7 +277,7 @@ export async function pantallaInvitacionAmigo(main, ctx) {
   main.querySelector('#pedir').addEventListener('click', (ev) => conCarga(ev.currentTarget, () => pedirAmistad(uid, codigo)));
 }
 
-/* ---------- Amigos y feed ---------- */
+/* ---------- Solicitudes (la lista de amigos está en js/ui/amigos.js) ---------- */
 export const htmlSolicitudes = (rec) => (rec.length ? `<section class="tarjeta vidrio renglones" id="recibidas"><h2 class="cab-lista">Quieren ser tus amigos</h2>${rec.map((r) => `<div class="solicitud" data-id="${esc(r.id)}"><div class="renglon">${avatar(r)}<span class="renglon-texto"><b>${esc(r.nombre)}</b><small>@${esc(r.username)}</small></span></div>
       <div class="fila"><button type="button" class="boton" data-no>Rechazar</button><button type="button" class="boton primario" data-si>Aceptar</button></div></div>`).join('')}</section>` : '');
 export function activarSolicitudes(main, uid, rec, alResponder) {
@@ -286,38 +286,6 @@ export function activarSolicitudes(main, uid, rec, alResponder) {
     if (r) conCarga(b, async () => { if ('si' in b.dataset) { await aceptar(uid, r); toast(`Tú y @${r.username} ya son amigos`); } else await quitarSolicitud(r.id); alResponder(); });
   });
 }
-export async function pantallaAmigos(main, ctx) {
-  const uid = ctx.usuario.uid, s = await conPerfil(main, ctx);
-  if (!s) return;
-  const vacia = () => [];
-  const [gente, rec, env] = await Promise.all([personas(uid), solicitudesRecibidas(uid).catch(vacia), solicitudesEnviadas(uid).catch(vacia)]);
-  const mapa = Object.fromEntries(gente.map((p) => [p.uid, p])), otros = gente.filter((p) => !p.yo);
-  main.innerHTML = `
-    ${htmlSolicitudes(rec)}
-    <div class="tira-amigos">${otros.map((p) => `<a href="#/persona/${esc(p.uid)}">${avatar(p, 60)}<small>${esc(p.username)}</small></a>`).join('')}<a href="#/qr"><span class="avatar mas" style="--tam:60px">${ICONOS.mas}</span><small>Agregar</small></a></div>
-    ${env.length ? `<section class="tarjeta vidrio renglones" id="enviadas">${env.map((r) => `<div class="renglon"><span class="renglon-texto"><b>@${esc(r.paraUsername)}</b><small>Falta que acepte tu solicitud</small></span><button type="button" class="boton chico" data-cancelar="${esc(r.id)}">Cancelar</button></div>`).join('')}</section>` : ''}
-    ${otros.length ? '<a class="boton bloque comparar-todos" href="#/comparar">Comparar fuerza</a>' : ''}
-    <div id="feed"></div>`;
-
-  const repetir = () => { if (main.isConnected) pantallaAmigos(main, ctx); avisarNovedades(); };
-  activarSolicitudes(main, uid, rec, repetir);
-  main.querySelector('#enviadas')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-cancelar]'); if (b) conCarga(b, async () => { await quitarSolicitud(b.dataset.cancelar); repetir(); }); });
-
-  const feed = main.querySelector('#feed');
-  let cuantas = 10;
-  const cargar = async () => {
-    const porPersona = await Promise.all(gente.map((p) => publicaciones(p.uid, cuantas, uid).catch(vacia)));
-    const todas = porPersona.flat().sort((a, b) => b.ts - a.ts), lista = todas.slice(0, cuantas);
-    if (!lista.length) {
-      feed.innerHTML = `<section class="tarjeta vidrio"><p class="suave" style="margin:0">${otros.length ? 'Todavía nadie publica. Al terminar un entrenamiento toca Publicar.' : 'Aquí verás lo que publiquen tus amigos. Para agregar al primero, mándale tu enlace o escanea su código.'}</p></section>`;
-      return;
-    }
-    await pintarPublicaciones(feed, lista, mapa, { uid, username: s.username });
-    if (todas.length > cuantas || porPersona.some((l) => l.length === cuantas)) masBoton(feed, () => { cuantas += 10; return cargar(); });
-  };
-  await cargar();
-}
-
 export async function pantallaPersona(main, ctx) {
   const uid = ctx.usuario.uid, id = ctx.params[0], yo = await conPerfil(main, ctx);
   if (!yo) return;

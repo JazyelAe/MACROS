@@ -141,3 +141,23 @@ test('avisos: cada uno dice qué pasó y lleva a donde pasó', () => {
   for (const [x, dice, ir] of casos) { const [g] = S.agruparAvisos([av(x)]); assert.deepEqual([S.queHizo(g), S.destinoAviso(g, 'ana')], [dice, ir]); }
   assert.equal(S.destinoAviso({ tipo: 'comentario', de: 'a/../b', pub: 'p', id: 'c' }, 'ana'), '#/publicacion/a%2F..%2Fb/p/c');
 });
+
+/* ---------- Amigos al instante ---------- */
+const pu = (uid, id, ts) => ({ uid, id, ts }), ids = (l) => l.map((p) => p.id).join();
+test('Amigos: lo nuevo se junta con lo que ya se veía, por fecha y sin repetir', () => {
+  const antes = [pu('b', 'b2', 20), pu('a', 'a1', 10), pu('b', 'b1', 5)];
+  const r = S.juntarFeed(antes, { yo: [], a: [pu('a', 'a2', 30), pu('a', 'a1', 10)], b: [pu('b', 'b3', 15), pu('b', 'b2', 20), pu('b', 'b1', 5)] }, 10);
+  assert.deepEqual([ids(r.lista), ids(r.nuevas)], ['a2,b2,b3,a1,b1', 'a2,b3']);
+  assert.deepEqual(S.juntarFeed([], { a: [pu('a', 'a1', 1)] }, 10).nuevas.length, 1);
+});
+test('Amigos: lo borrado y lo de quien ya no es tu amigo se va; si de alguien no se pudo saber, lo suyo se queda', () => {
+  const antes = [pu('a', 'a2', 30), pu('b', 'b1', 20), pu('a', 'a1', 10), pu('c', 'c1', 5)];
+  assert.equal(ids(S.juntarFeed(antes, { a: [pu('a', 'a1', 10)], c: null }, 10).lista), 'a1,c1');
+  assert.equal(ids(S.juntarFeed(antes, { a: [], b: [], c: [] }, 10).lista), '');
+});
+test('Amigos: lo que solo no cupo en la tanda no se toma por borrado', () => {
+  const antes = [pu('a', 'a3', 30), pu('a', 'a2', 20), pu('a', 'a1', 10)];
+  const r = S.juntarFeed(antes, { a: [pu('a', 'a4', 40), pu('a', 'a3', 30)] }, 2);
+  assert.deepEqual([ids(r.lista), ids(r.nuevas)], ['a4,a3,a2,a1', 'a4']);
+  assert.equal(ids(S.juntarFeed(antes, { a: [pu('a', 'a4', 40), pu('a', 'a2', 20)] }, 2).lista), 'a4,a2,a1');   // a3 sí se borró: cabía y no vino
+});

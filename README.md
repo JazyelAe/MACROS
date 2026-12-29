@@ -25,7 +25,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 11 | Pantalla de carga con el press de banca, burbuja del entrenamiento en curso y cambio de nombre de usuario cada 15 días | ✅ |
 | 12 | Fluidez: 27 mejoras de movimiento, gestos y orden ([estudio](docs/ESTUDIO-UX.md)) | ✅ |
 | 13 | Los 254 ejercicios con cada músculo a la vista y encendido al trabajar, sobre negro o blanco según el tema; timbre al terminar el descanso; resumen del año con música | ✅ |
-| 14 | Respaldo automático de los martes y control de quién tiene acceso | ✅ |
+| 14 | Respaldo automático de los martes, control de quién tiene acceso y *Amigos* al instante | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
@@ -69,6 +69,7 @@ Limitaciones honestas: fuera de la app, el iPhone la duerme y el aviso del desca
 - **Tu perfil** (Perfil): foto, nombre de usuario único, una frase, lo que publicas, calendario y récords. Se crea la primera vez que entras. Tus ajustes están en el botón de arriba a la derecha.
 - **Nombre de usuario**: en *Editar perfil*. Dice al momento si está libre y pregunta antes de cambiarlo. Se cambia **una vez cada 15 días** (el primer cambio, cuando quieras); durante ese tiempo tu nombre anterior queda apartado para que nadie se haga pasar por ti, y a tus amigos les sale en *Novedades*.
 - **Publicar**: al terminar un entrenamiento (o desde el historial) toca *Publicar*; el texto y hasta 3 fotos son opcionales. Tus amigos ven los ejercicios con todas sus series; tus notas no se publican. Las fotos se reducen en el teléfono y pierden su ubicación antes de subir.
+- **Al abrir *Amigos*** sale de inmediato lo último que viste, también sin internet. Lo nuevo entra solo, arriba y ya con su foto. Si ya ibas bajando no se mueve nada: sale un botón, *2 nuevas*, y entran al subir. La primera vez en un teléfono espera a internet.
 - **Lo que publican tus amigos** (*Amigos*): cada ejercicio con cuántas series llevó; si hay fotos, deslízalas: la segunda es la lista. Toca el entrenamiento para verlo completo y, ahí, un ejercicio para desplegar su animación y *Mi estadística*: tu mejor peso junto al suyo y cómo has subido, que solo ves tú. Las publicaciones de antes de la v29 solo guardaban la mejor serie: se completan solas cuando su dueño abre la app.
 - **Amigos**: toca el número de *amigos* en tu perfil para ver la lista; al abrir a cada quien puedes compararte. Se agregan con tu código o con tu enlace (*Perfil → Mi código*): que lo escaneen, o tócalo en *Compartir* para mandarlo por mensaje. Te llega una solicitud y tú decides. En el iPhone un enlace abre Safari y no la app instalada: ahí se copia, y en Macros se toca *Mi código → Pegar un enlace*. *Cambiar mi código* deja inservibles el QR y el enlace anteriores; quitar a alguien corta el acceso de los dos.
 - **Foto de perfil**: al elegirla la mueves y la acercas para recortarla. Toca la tuya o la de un amigo para verla en grande.
@@ -233,6 +234,7 @@ node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidr
 node pruebas/e2e/musculos.mjs docs/capturas # músculos de la semana, racha y récords del perfil
 node pruebas/e2e/social.mjs docs/capturas   # dos personas: QR con cámara simulada, feed, comparar y borrado
 node pruebas/e2e/amigos.mjs docs/capturas   # publicación con fotos, entrenamiento completo, estadística, enlace y publicaciones de antes
+node pruebas/e2e/instante.mjs docs/capturas  # Amigos al instante: lo guardado, lo nuevo, señal lenta, sin internet y lo que se borra
 node pruebas/e2e/acceso.mjs docs/capturas    # quitar y devolver el acceso, y la copia de los martes, con el servidor de verdad contra los emuladores
 node pruebas/e2e/asistente.mjs docs/capturas # chat con servidor simulado, confirmaciones, plan y Mi semana
 node pruebas/e2e/estudios.mjs docs/capturas  # estudios en PDF, Word y foto
@@ -316,6 +318,7 @@ Lo que no se puede probar en un navegador de computadora:
 38. **Fotos y series de un amigo**: en *Amigos* desliza la foto con el dedo: debe quedarse en cada lámina, sin mover la página ni regresar de pantalla. Abre el entrenamiento, despliega dos ejercicios y toca *Mi estadística*.
 39. **Sin marco blanco**: *Rutina → Agregar ejercicios*, *Registrar* y cualquier otra ventana: al abrir, ningún botón debe salir con un cuadro alrededor.
 40. **Copia de los martes**: después de un martes, *Configuración → Respaldo* debe enseñar la copia con su fecha. Toca *Restaurar* y revisa la tabla; si todo sale en *Iguales*, no hay nada que recuperar.
+41. **Amigos al instante**: abre *Amigos* con datos móviles y con el modo avión: debe salir de golpe lo último que viste. Pide a un amigo que publique mientras tú vas bajando: no debe moverse nada y debe salir *1 nueva*.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

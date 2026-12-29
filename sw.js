@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v30';
+const VERSION = 'v31';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios y del cuerpo: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian. Las miniaturas y el
@@ -26,7 +26,7 @@ const APP_SHELL = [
   'js/ui/modal.js', 'js/ui/numeros.js', 'js/ui/barras.js', 'js/ui/terminado.js', 'js/ui/deslizar.js', 'js/ui/arrastrar.js', 'js/ui/camino.js', 'js/ui/vacio.js', 'img/reposo.webp', 'js/ui/carga.js', 'js/movimiento.js', 'js/ui/ilustracion.js', 'js/estudio.js', 'js/leer-archivo.js', 'js/ui/estudio.js', 'js/ui/entreno.js', 'js/ui/sesion.js', 'js/ui/rutinas.js', 'js/ui/calculadora.js', 'js/ui/ajustes-entreno.js',
   'js/nutricion.js', 'js/agua.js', 'js/sueno.js', 'js/metas.js', 'js/reportes.js', 'js/respaldo.js',
   'js/datos-dias.js', 'js/lectura.js', 'js/datos-comida.js', 'js/datos-progreso.js', 'js/vendor/zxing.js',
-  'js/social.js', 'js/datos-social.js', 'js/foto.js', 'js/ui/calendario.js', 'js/ui/publicacion.js', 'js/ui/publicar.js', 'js/ui/detalle-publicacion.js', 'js/ui/estadistica.js', 'js/ui/social.js', 'js/ui/comparar.js',
+  'js/social.js', 'js/datos-social.js', 'js/foto.js', 'js/ui/calendario.js', 'js/ui/publicacion.js', 'js/ui/publicar.js', 'js/ui/detalle-publicacion.js', 'js/ui/estadistica.js', 'js/ui/social.js', 'js/ui/amigos.js', 'js/ui/comparar.js',
   'js/nombres-ejercicio.js', 'js/plan.js', 'js/rutina.js', 'js/ui/detalle-rutina.js', 'js/ui/subir-rutina.js',
   'js/musculos.js', 'js/racha.js', 'js/cuerpo-mapa.js', 'js/ui/cuerpo.js', 'js/ui/musculos.js', 'js/ui/racha.js', 'js/recorte.js', 'js/ui/recorte.js',
   'js/interprete.js', 'js/semana.js', 'js/datos-asistente.js', 'js/avisos.js', 'js/destino.js', 'js/ui/novedades.js', 'js/widget.js', 'js/datos-widget.js', 'js/ui/widgets.js', 'widgets/macros-scriptable.js', 'js/ui/pesa.js', 'js/ui/chat.js', 'js/ui/burbuja.js', 'js/ui/entreno-rapido.js', 'js/ui/mi-semana.js', 'js/vendor/avisos.js',

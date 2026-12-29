@@ -352,7 +352,7 @@ try {
   ok('Eliminar la cuenta borra todo lo social, también en publicaciones ajenas', !quedan.length, quedan.join(', '));
   await ir(a, 'amigos');
   await a.getByText('Agregar', { exact: true }).waitFor();
-  ok('Ana ya no lo tiene en sus amigos', await a.locator('.tira-amigos a').count() === 1);
+  ok('Ana ya no lo tiene en sus amigos', await a.waitForFunction(() => document.querySelectorAll('main .tira-amigos a').length === 1, null, { timeout: 8000 }).then(() => true, () => false));   // sale con lo último que vio y se corrige sola
 } catch (e) {
   await a.screenshot({ path: `${carpeta}/error-social-a.png` }).catch(() => {});
   await b?.screenshot({ path: `${carpeta}/error-social-b.png` }).catch(() => {});

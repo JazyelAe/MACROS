@@ -6,7 +6,7 @@ import { confirmar } from './modal.js';
 import { biblioteca } from '../datos-entreno.js';
 import { miniatura } from './ilustracion.js';
 import { hace } from '../social.js';
-import { animar, comentar, leerComentarios, borrarComentario, despublicar, fotoDe, leerSocial } from '../datos-social.js';
+import { animar, comentar, leerComentarios, comentariosGuardados, borrarComentario, despublicar, fotoDe, leerSocial } from '../datos-social.js';
 
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 export const imagenSegura = (d) => (typeof d === 'string' && JPEG.test(d) ? d : '');
@@ -67,45 +67,50 @@ async function darForma(hueco, p, n) {
   hueco.insertAdjacentHTML('afterbegin', `<img class="relleno-foto" src="${img.src}" alt="" aria-hidden="true">`);
 }
 
+const claveDe = (p) => `${p.uid}/${p.id}`;
 /** Pinta una lista de publicaciones. `personas`: {uid: perfil social}; `yo`: {uid, username}. Con `detalle` es una sola y completa; `detalle.ver` es lo
- *  que se vino a ver desde un aviso (el id de un comentario o 'animos') y queda a la vista y resaltado. */
+ *  que se vino a ver desde un aviso (el id de un comentario o 'animos') y queda a la vista y resaltado. Devuelve { alDia, adelantarFoto }, para cambiar la lista
+ *  después sin rehacer lo que ya se ve. */
 export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, detalle = null) {
   const { ejercicios } = await biblioteca(), abiertos = Boolean(detalle?.ver);
-  const ej = Object.fromEntries(ejercicios.map((e) => [e.id, e]));
-  cont.innerHTML = lista.map((p, i) => {
-    const q = personas[p.uid] || {};
-    return `<article class="tarjeta vidrio publicacion" data-i="${i}">
-      <div class="fila"><a class="fila autor" href="#/${p.uid === yo.uid ? 'perfil' : `persona/${esc(p.uid)}`}">${avatar(q, 40)}<span class="renglon-texto"><b>${esc(q.nombre || '')}</b><small class="sub">@${esc(q.username || '')}, ${esc(hace(p.ts))}</small></span></a>
+  const ej = Object.fromEntries(ejercicios.map((e) => [e.id, e])), por = new Map(lista.map((p) => [claveDe(p), p])), de = (art) => por.get(art.dataset.k);
+  const autores = new Map(), autor = (p) => { const q = personas[p.uid] || {}, h = `${avatar(q, 40)}<span class="renglon-texto"><b>${esc(q.nombre || '')}</b><small class="sub">@${esc(q.username || '')}, ${esc(hace(p.ts))}</small></span>`; autores.set(claveDe(p), h); return h; };
+  const html = (p) => `<article class="tarjeta vidrio publicacion" data-k="${esc(claveDe(p))}">
+      <div class="fila"><a class="fila autor" href="#/${p.uid === yo.uid ? 'perfil' : `persona/${esc(p.uid)}`}">${autor(p)}</a>
         ${p.uid === yo.uid ? `<button type="button" class="boton redondo" data-quitar aria-label="Quitar publicación">${ICONOS.basura}</button>` : ''}</div>
       ${p.texto ? `<p class="texto-pub">${esc(p.texto)}</p>` : ''}
       <div class="cuerpo-pub">${detalle ? completa(p) : p.fotos ? conFotos(p, ej) : sinFotos(p, ej)}</div>
       ${pie(p, yo, abiertos)}<div class="comentarios" ${abiertos ? '' : 'hidden'}></div></article>`;
-  }).join('');
+  cont.innerHTML = lista.map(html).join('');
 
   // Las fotos y el número de comentarios se piden al acercarse a la pantalla: ahorra datos y lecturas.
   const vista = new IntersectionObserver((es) => es.filter((e) => e.isIntersecting).forEach((e) => {
     vista.unobserve(e.target);
-    const p = lista[e.target.dataset.i], foto = p.fotos && ponerFoto(e.target, p, 1);
+    const p = de(e.target);
+    if (!p) return;
+    const foto = p.fotos && ponerFoto(e.target, p, 1);
+    if (!abiertos) comentariosGuardados(p.uid, p.id).then((c) => { if (c.length && !p.comentarios) { p.comentarios = c; contar(e.target, p); } }).catch(() => {});   // el número ya sale desde el principio
     const comentarios = leerComentarios(p.uid, p.id).then((c) => { p.comentarios = c; contar(e.target, p); return true; }).catch(() => false);
     if (abiertos) Promise.all([comentarios, foto, contar(e.target, p)]).then(([si]) => mostrarLoVisto(e.target, si));   // con la foto ya puesta: no se mueve después
   }), { rootMargin: '300px' });
-  cont.querySelectorAll('.publicacion').forEach((a) => { contar(a, lista[a.dataset.i]); vista.observe(a); });
-
+  const adelantadas = new Map();   // clave → su primera foto, ya bajada y lista para pintarse
+  const imagenDe = (p, datos) => Object.assign(new Image(), { src: datos, alt: `Foto de ${personas[p.uid]?.nombre || 'la publicación'}` });
   async function ponerFoto(art, p, n) {
     const hueco = art.querySelector(`[data-foto="${n}"]`);
     if (!hueco || hueco.dataset.puesta) return;
     hueco.dataset.puesta = '1';
     let foto;
     try { foto = imagenSegura(await fotoDe(p.uid, p.id, n)); } catch { delete hueco.dataset.puesta; return; }   // sin conexión: se intenta otra vez al deslizar
-    if (foto) {
-      hueco.insertAdjacentHTML('afterbegin', `<img src="${foto}" alt="Foto de ${esc(personas[p.uid]?.nombre || 'la publicación')}">`);
-      await darForma(hueco, p, n);
-      return;
-    }
+    if (foto) { hueco.prepend(imagenDe(p, foto)); await darForma(hueco, p, n); return; }
     if (n === 1) art.querySelector('.cuerpo-pub').innerHTML = detalle ? tresNumeros(p) : sinFotos(p, ej);   // la foto ya no existe
   }
-  cont.querySelectorAll('.laminas').forEach((l) => {
-    const art = l.closest('.publicacion'), caja = l.parentElement, puntos = [...caja.querySelectorAll('.puntos i')], resto = () => { for (let n = 2; n <= lista[art.dataset.i].fotos; n++) ponerFoto(art, lista[art.dataset.i], n); };
+  /** Le da vida a una publicación recién puesta. */
+  function montar(art) {
+    const p = de(art), l = art.querySelector('.laminas'), foto = adelantadas.get(claveDe(p)), hueco = art.querySelector('[data-foto="1"]');
+    if (foto && hueco) { hueco.dataset.puesta = '1'; hueco.prepend(foto); darForma(hueco, p, 1); adelantadas.delete(claveDe(p)); }
+    contar(art, p); vista.observe(art);
+    if (!l) return;
+    const caja = l.parentElement, puntos = [...caja.querySelectorAll('.puntos i')], resto = () => { for (let n = 2; n <= p.fotos; n++) ponerFoto(art, p, n); };
     l.addEventListener('scroll', () => {
       resto();
       const k = Math.min(puntos.length - 1, Math.round(l.scrollLeft / l.clientWidth));
@@ -114,7 +119,7 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, d
     }, { passive: true });
     l.addEventListener('touchstart', resto, { passive: true, once: true });   // desde que el dedo se acerca
     l.addEventListener('keydown', (ev) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (d && ev.target === l) { ev.preventDefault(); l.scrollBy({ left: d * l.clientWidth, behavior: 'smooth' }); } });
-  });
+  }
 
   const mostrarLoVisto = async (art, cargo) => {
     if (!art.isConnected) return;
@@ -143,12 +148,13 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, d
   cont.onclick = async (ev) => {
     const art = ev.target.closest('.publicacion'), b = ev.target.closest('button');
     if (!art || !b) return;
-    const p = lista[art.dataset.i];
+    const p = de(art);
+    if (!p) return;
     if ('todos' in b.dataset) { art.querySelectorAll('.linea-pub').forEach((x) => { x.hidden = false; }); b.remove(); }
     if ('animo' in b.dataset) {
       const dar = b.getAttribute('aria-pressed') !== 'true';
       const poner = (d) => { p.animos = d ? [...p.animos.filter((u) => u !== yo.uid), yo.uid] : p.animos.filter((u) => u !== yo.uid); b.setAttribute('aria-pressed', String(d)); contar(art, p); };
-      poner(dar); b.disabled = true;
+      p.tocada = Date.now(); poner(dar); b.disabled = true;
       try { await animar(yo.uid, yo.username, p, dar); } catch (e) { poner(!dar); toast(mensajeError(e), 'error'); } finally { b.disabled = false; }
     }
     if ('comentar' in b.dataset || 'leer' in b.dataset) {
@@ -163,13 +169,50 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, d
     }
     if (b.dataset.borrar) conCarga(b, async () => { await borrarComentario(p, b.dataset.borrar); p.comentarios = p.comentarios.filter((c) => c.id !== b.dataset.borrar); setTimeout(() => contar(art, p)); });
     if ('quitar' in b.dataset && await confirmar({ titulo: '¿Quitar esta publicación?', texto: 'Se borran también sus fotos y sus comentarios. Tu entrenamiento se queda en tu historial.', si: 'Quitar', peligro: true })) {
-      conCarga(b, async () => { await despublicar(yo.uid, p.id); art.remove(); toast('Publicación quitada'); alBorrar?.(); });
+      conCarga(b, async () => { await despublicar(yo.uid, p.id); por.delete(claveDe(p)); art.remove(); toast('Publicación quitada'); alBorrar?.(p); });
     }
   };
   cont.onsubmit = (ev) => {
     ev.preventDefault();
-    const art = ev.target.closest('.publicacion'), p = lista[art.dataset.i], campo = ev.target.querySelector('input'), texto = campo.value.trim();
+    const art = ev.target.closest('.publicacion'), p = de(art), campo = ev.target.querySelector('input'), texto = campo.value.trim();
     if (!texto) return;
     conCarga(ev.target.querySelector('button'), async () => { const c = await comentar(yo.uid, yo.username, p, texto); p.comentarios = [...(p.comentarios || []), c]; campo.value = ''; contar(art, p); });
+  };
+  cont.querySelectorAll('.publicacion').forEach(montar);
+
+  return {
+    /** Deja lo que se ve igual a `nueva`: agrega, quita y actualiza publicaciones sin rehacer las demás. `desde`: cuándo se empezó a leer (lo que tocaste
+     *  después manda). `puede(art, sale)`: false = a esa no se le toca todavía (`sale`: ya no está en la lista). `entra(p)`: false = esa espera. Devuelve las que entraron. */
+    alDia(nueva, gente, { desde = Date.now(), puede = () => true, entra = () => true } = {}) {
+      Object.assign(personas, gente);
+      const quedan = new Map(nueva.map((p) => [claveDe(p), p])), puestas = new Map();
+      for (const art of cont.querySelectorAll('.publicacion')) {
+        const k = art.dataset.k, n = quedan.get(k), p = por.get(k);
+        puestas.set(k, art);
+        if (!p || !puede(art, !n)) continue;
+        if (!n) { por.delete(k); puestas.delete(k); vista.unobserve(art); art.remove(); continue; }
+        const antes = autores.get(k), va = autor(p);   // cambió de nombre o de foto, o ya no es «hace 4 min»
+        if (va !== antes) art.querySelector('.autor').innerHTML = va;
+        if (!(p.tocada >= desde)) { p.animos = n.animos; art.querySelector('[data-animo]').setAttribute('aria-pressed', String(p.animos.includes(yo.uid))); contar(art, p); }
+      }
+      const entran = [];
+      let sigue = cont.firstElementChild;
+      for (const p of nueva) {
+        const k = claveDe(p);
+        if (puestas.has(k)) { sigue = puestas.get(k).nextElementSibling; continue; }
+        if (!entra(p)) continue;
+        por.set(k, p);
+        const caja = document.createElement('div');
+        caja.innerHTML = html(p);
+        entran.push(cont.insertBefore(caja.firstElementChild, sigue));
+        montar(entran.at(-1));
+      }
+      return entran;
+    },
+    /** Baja la primera foto de una que todavía no se pone, para que entre con ella. */
+    async adelantarFoto(p) {
+      const datos = p.fotos && imagenSegura(await fotoDe(p.uid, p.id, 1)), img = datos && imagenDe(p, datos);
+      if (img) { await img.decode(); adelantadas.set(claveDe(p), img); }
+    }
   };
 }

@@ -79,6 +79,7 @@ export const ICONOS = {
   mas: trazo('<path d="M12 5v14M5 12h14"/>'),
   listo: trazo('<path d="M5 13l4 4L19 7"/>'),
   abrir: trazo('<path d="M6 9l6 6 6-6"/>'),
+  arriba: trazo('<path d="M12 19V5M6 11l6-6 6 6"/>'),
   sigue: trazo('<path d="M9 5l7 7-7 7"/>'),
   cerrar: trazo('<path d="M6 6l12 12M18 6L6 18"/>'),
   camara: trazo('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/>'),

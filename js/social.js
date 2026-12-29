@@ -41,6 +41,22 @@ export function publicacionLimpia(p) {
   };
 }
 
+/** Junta lo que ya se veía en Amigos con lo recién traído. `listas`: {uid: sus últimas publicaciones, o null si de esa persona no se pudo saber}. Se queda lo
+ *  que ya se veía mientras siga existiendo: lo de quien ya no es tu amigo y lo que se borró, no. Devuelve la lista, de la más nueva a la más vieja, y cuáles
+ *  no estaban. */
+export function juntarFeed(antes, listas, cuantas) {
+  const clave = (p) => `${p.uid}/${p.id}`, porTs = (a, b) => b.ts - a.ts, ya = new Set(antes.map(clave));
+  const frescas = Object.values(listas).flatMap((l) => l || []).sort(porTs).slice(0, cuantas), hay = new Set(frescas.map(clave));
+  const sigue = (p) => {
+    if (!Object.hasOwn(listas, p.uid)) return false;
+    const l = listas[p.uid];
+    // Una lista llena solo dice de sus fechas para acá: lo más viejo que eso sigue existiendo, solo que no cupo.
+    return !l || l.some((x) => x.id === p.id) || (l.length >= cuantas && p.ts < Math.min(...l.map((x) => x.ts)));
+  };
+  const lista = [...frescas, ...antes.filter((p) => !hay.has(clave(p)) && sigue(p))].sort(porTs);
+  return { lista, nuevas: lista.filter((p) => !ya.has(clave(p))) };
+}
+
 /* ---------- Avisos de amigos ---------- */
 const TIPOS_AVISO = ['animo', 'comentario', 'respuesta', 'amistad', 'nombre'], SIN_PUB = ['amistad', 'nombre'];
 /** Un aviso del buzón, o null si no se entiende. `de` es el dueño de la publicación cuando no eres tú. */

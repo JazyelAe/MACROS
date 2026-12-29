@@ -8,7 +8,8 @@ import { pantallaSinConfig, pantallaInstalar, pantallaInvitado, pantallaAcceso, 
 import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
 import { pantallaApariencia } from './ui/apariencia.js';
-import { pantallaPerfil, pantallaEditarPerfil, pantallaQR, pantallaAmigos, pantallaPersona, pantallaInvitacionAmigo, etiquetaCampana } from './ui/social.js';
+import { pantallaAmigos } from './ui/amigos.js';
+import { pantallaPerfil, pantallaEditarPerfil, pantallaQR, pantallaPersona, pantallaInvitacionAmigo, etiquetaCampana } from './ui/social.js';
 import { pantallaComparar } from './ui/comparar.js';
 import { pantallaNovedades, pantallaPublicacion, pantallaAvisos } from './ui/novedades.js';
 import { novedades, olvidarSocial, completarPublicaciones } from './datos-social.js';
