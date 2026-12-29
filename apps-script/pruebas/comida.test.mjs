@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { crearEntorno } from './simulador.mjs';
 
 const FOTO = 'data:image/jpeg;base64,' + 'A'.repeat(400), TEL = 't'.repeat(40);
-const buena = { esComida: true, bascula: null, alimentos: [], dudas: [] };
+const buena = { esComida: true, bascula: null, servidos: [], alimentos: [], enBascula: [], dudas: [] }, vacia = { esComida: true, bascula: null, dudas: [], alimentos: [] };
 function listo() {
   const e = crearEntorno();
   e.props.set('GROQ_API_KEY', 'clave-de-prueba');
@@ -14,7 +14,7 @@ function listo() {
 }
 test('manda las fotos y los datos, y no guarda la foto en ningún lado', () => {
   const { e, pedir } = listo();
-  assert.deepEqual(pedir({ imagenes: [FOTO, FOTO] }), { ok: true, r: buena, quedan: 11 });
+  assert.deepEqual(pedir({ imagenes: [FOTO, FOTO] }), { ok: true, r: vacia, quedan: 11 });
   const p = e.groq[0], partes = p.messages[1].content;
   assert.equal(p.model, 'qwen/qwen3.8-27b');
   assert.deepEqual(partes.map((x) => x.type), ['image_url', 'image_url', 'text']);
@@ -22,6 +22,27 @@ test('manda las fotos y los datos, y no guarda la foto en ningún lado', () => {
   assert.match(p.messages[0].content, /TABLA: Arroz blanco cocido$/);
   assert.doesNotMatch(JSON.stringify([...e.docs.entries()]), /AAAA/);
   assert.match(e.leer('asistente/ana').fotos, /^2026-03-08\|1$/);
+});
+test('lo que contesta la IA llega a la app en una lista, con sus nombres y el nivel del vaso como número', () => {
+  const { e, pedir } = listo(), al = (x) => ({ alimento: 'Arroz', forma: 'monton', piezas: null, medidas: [], gramos: 100, por100g: [], ...x }), op = [{ texto: 'a', alimento: 'a', gramos: null }];
+  e.ia = () => ({ ...buena, bascula: 300, enBascula: ['Arroz'], servidos: [{ alimento: 'Leche entera', seVe: 'poco abajo', nivel: 'cuarto', traste: 'Vaso alto', forma: 'liquido', medidas: [7, 7, 12], gramos: 100, por100g: [] }, { alimento: 'Té', seVe: '', nivel: 'rebosando', traste: null, forma: 'liquido', medidas: null, gramos: 5, por100g: [1, 2] }],
+    alimentos: [al({ medidas: [9, 8], por100g: [130, 3, 28, 0.3] }), al({ alimento: 'Huevo', piezas: 2 })], dudas: [{ de: 'Leche entera', pregunta: 'p', opciones: op }, { de: null, pregunta: 'q', opciones: op }, { de: 'Otra cosa', pregunta: 'z', opciones: op }] });
+  const r = pedir().r;
+  assert.deepEqual(r.alimentos[0], { alimento: 'Arroz', forma: 'monton', piezas: null, largo: 9, ancho: 8, alto: null, gramos: 100, enBascula: true, traste: null, lleno: null, por100g: { kcal: 130, p: 3, c: 28, g: 0.3 } });
+  assert.deepEqual(r.alimentos[2], { alimento: 'Leche entera', forma: 'liquido', piezas: null, largo: 7, ancho: 7, alto: 12, gramos: 100, enBascula: false, traste: 'Vaso alto', lleno: 0.25, por100g: null });
+  assert.deepEqual([r.alimentos[1].piezas, r.alimentos[3].lleno, r.alimentos[3].por100g, r.bascula], [2, null, null, 300]);
+  assert.deepEqual(r.dudas.map((d) => [d.de, d.pregunta]), [[2, 'p'], [-1, 'q']]);
+});
+test('un plato con 9 alimentos, 2 bebidas y 2 dudas cabe en las 1000 fichas de respuesta por minuto', () => {
+  const { e, pedir } = listo();
+  pedir();
+  assert.ok(e.groq[0].max_completion_tokens < 1000);
+  const claves = Object.keys(e.groq[0].response_format.json_schema.schema.properties.servidos.items.properties);
+  assert.ok(claves.indexOf('seVe') < claves.indexOf('nivel') && claves.indexOf('nivel') < claves.indexOf('medidas') && claves.indexOf('nivel') < claves.indexOf('gramos'));   // primero ve el vaso y después calcula
+  const d = { de: 'Café negro', pregunta: '¿Qué tipo de leche lleva el café?', opciones: ['Leche entera', 'Leche light', 'Sin leche'].map((x) => ({ texto: x, alimento: x, gramos: 100 })) }, c = { forma: 'monton', medidas: [12, 9, 3], gramos: 150, por100g: [] };
+  const r = { ...buena, servidos: Array(2).fill({ alimento: 'Jugo de naranja', seVe: 'líquido naranja en el fondo, lo demás vacío', nivel: 'fondo', traste: null, ...c }), alimentos: Array(9).fill({ alimento: 'Pechuga de pollo asada', piezas: null, ...c }), dudas: [d, d] };
+  const fichas = Math.round(JSON.stringify(r).length / 2.37);   // lo medido con el modelo real: 1498 letras fueron 631 fichas
+  assert.ok(fichas < 950, String(fichas));
 });
 test('en prueba: solo la ve el administrador', () => {
   const { e, ana, beto, pedir } = listo();

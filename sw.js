@@ -3,7 +3,7 @@
 // - Sin skipWaiting automático: la versión nueva espera hasta que la app la active con el aviso
 //   "Nueva versión disponible" (nunca durante un entrenamiento).
 // IMPORTANTE: sube VERSION cada vez que cambie un archivo de la app.
-const VERSION = 'v32';
+const VERSION = 'v33';
 const PREFIJO = 'macros-';
 const CACHE_APP = `${PREFIJO}app-${VERSION}`;
 // Dibujos de ejercicios y del cuerpo: caché aparte para no bajarlos otra vez en cada versión. Súbele el número solo si cambian. Las miniaturas y el
@@ -41,10 +41,20 @@ const APP_SHELL = [
 self.addEventListener('install', (evento) => {
   evento.waitUntil((async () => {
     const c = await caches.open(CACHE_APP);
-    await c.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'no-cache' })));   // pregunta por cada archivo, pero solo baja los que cambiaron
+    await guardarTodos(c, APP_SHELL);
     await guardarDibujos(c).catch(() => {});   // si falla la red aquí, la app se instala igual y cada dibujo se guarda al verlo
   })());
 });
+
+/** Con mala señal, un archivo que falla no echa a perder la descarga: se intenta tres veces. Si aun así falta alguno, esta versión no se instala: es todo o nada. */
+async function guardarTodos(c, lista) {
+  const faltan = [...lista];
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let u = faltan.pop(); u; u = faltan.pop()) for (let vez = 1; ; vez++) {
+      try { await c.add(new Request(u, { cache: 'no-cache' })); break; } catch (e) { if (vez === 3) throw e; await new Promise((si) => { setTimeout(si, 700 * vez); }); }   // no-cache: pregunta por cada archivo, pero solo baja los que cambiaron
+    }
+  }));
+}
 
 async function guardarDibujos(cacheApp) {
   const { ejercicios } = await (await cacheApp.match('datos/ejercicios.json')).json();
@@ -119,6 +129,7 @@ self.addEventListener('fetch', (evento) => {
   const url = new URL(peticion.url);
   if (url.origin !== self.location.origin) return;             // Firebase, Apps Script, Open Food Facts: directo a la red
   if (!url.pathname.startsWith(new URL('./', self.registration.scope).pathname)) return;
+  if (url.pathname.endsWith('/sw.js')) return;                 // para saber cuál es la última versión hay que preguntarle a la red
   if (peticion.mode === 'navigate') evento.respondWith(pagina(peticion));
   else evento.respondWith(cachePrimero(peticion));
 });

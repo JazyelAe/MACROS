@@ -7,6 +7,7 @@ import { registrarComposicion } from '../datos-progreso.js';
 import { fechaLocal, fechaCorta } from '../fechas.js';
 import { salir, eliminarCuenta } from '../auth.js';
 import { VERSION_APP } from '../config.js';
+import { buscarActualizacion, activarNueva, bajarDeNuevo, hayActividad } from '../pwa.js';
 import { htmlDatos, htmlUnidades, activarPerfil, leerDatos, leerUnidades } from './perfil-form.js';
 import { leerMedidas } from './progreso.js';
 import { elegirEstudio } from './estudio.js';
@@ -24,6 +25,27 @@ function resumenRespaldo(p) {
   if (!p.ultimoRespaldo) return 'ninguno';
   const d = Math.floor((Date.now() - p.ultimoRespaldo) / 86400000);
   return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`;
+}
+
+/** El aviso sale solo; esto es para no esperarlo, y para cuando algo no dejó que saliera. */
+async function buscarVersion(b) {
+  const dice = b.querySelector('span'), decir = (t) => { dice.textContent = t; };
+  if (b.disabled) return;
+  b.disabled = true; decir('buscando…');
+  const { estado, version } = await buscarActualizacion((v) => decir(`bajando la ${v}…`)).catch((e) => { console.warn('Actualizar:', e); return { estado: 'sin-red' }; });
+  b.disabled = false;
+  if (estado === 'al-dia') { decir(`versión ${VERSION_APP}`); toast(`Ya tienes la más reciente, la ${VERSION_APP}.`); return; }
+  if (estado === 'sin-red') { decir(`versión ${VERSION_APP}`); toast('No se pudo buscar. Revisa tu internet.', 'error', 4000); return; }
+  if (estado === 'lista') {
+    decir(version > Number(VERSION_APP) ? `la ${version} está lista` : 'lista');
+    if (hayActividad()) { toast('Hay una versión nueva. Termina tu entrenamiento y vuelve a tocar aquí.', 'info', 5000); return; }
+    if (await confirmar({ titulo: version > Number(VERSION_APP) ? `La versión ${version} está lista` : 'Hay una versión nueva', texto: 'La app se vuelve a abrir sola. No se pierde nada.', si: 'Actualizar', no: 'Después' })) activarNueva();
+    return;
+  }
+  decir(`falta la ${version}`);
+  if (await confirmar({ titulo: `No se pudo bajar la versión ${version}`, texto: 'Puede ser la señal. Si ya lo intentaste, bájala de nuevo completa: tus datos no se tocan.', si: 'Bajarla de nuevo', no: 'Después' })) {
+    if (hayActividad()) toast('Primero termina tu entrenamiento.', 'info', 4000); else await bajarDeNuevo().catch(() => toast('No hay internet. Inténtalo con mejor señal.', 'error', 4000));
+  }
 }
 
 export function pantallaConfiguracion(main, ctx) {
@@ -53,6 +75,7 @@ export function pantallaConfiguracion(main, ctx) {
       <a href="#/widgets">Widgets <span>teléfono y reloj ›</span></a>
       <a href="#/apariencia">Apariencia y letra <span>${TEMAS[window.macrosApariencia?.leer().tema] || ''} ›</span></a>
       <a href="#/respaldo">Respaldo <span>${resumenRespaldo(p)} ›</span></a>
+      <button type="button" id="buscar-version">Buscar actualizaciones <span role="status">versión ${esc(VERSION_APP)}</span></button>
     </nav>
     <p class="grupo">Cuenta</p>
     <nav class="tarjeta vidrio menu">
@@ -65,6 +88,7 @@ export function pantallaConfiguracion(main, ctx) {
     <p class="suave chico centro">Macros, versión ${esc(VERSION_APP)}</p>`;
 
   main.querySelector('#ir-semana').addEventListener('click', () => abrirAsistente('semana'));
+  main.querySelector('#buscar-version').addEventListener('click', (ev) => buscarVersion(ev.currentTarget));
   const cuerpo = main.querySelector('#cuerpo');
   const campos = [...cuerpo.querySelectorAll('[data-medida]')];
   const cambiados = () => campos.filter((i) => i.value !== '' && i.value !== i.defaultValue);

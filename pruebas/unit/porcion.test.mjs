@@ -29,7 +29,7 @@ test('las piezas y los trastes conocidos pesan más que el cálculo a ojo', () =
   const leche = pesar(ve('Leche entera', { forma: 'liquido', traste: 'Vaso alto', lleno: 0.8, gramos: 150 }), { alimento: de('Leche entera'), trastes: [vaso] });
   cerca(leche.gramos, 350 * 0.8 * 1.03, 0.07);
   assert.equal(leche.como, 'traste');
-  assert.ok(leche.s < 0.15);
+  assert.ok(leche.s < 0.2);
   assert.equal(pesar(ve('Arroz blanco cocido', { piezas: 1, gramos: 90 }), { alimento: de('Arroz blanco cocido') }).gramos, 90);   // «1 taza» no es una pieza
 });
 test('con la tarjeta entran las medidas; sin ella no, y se duda más', () => {
@@ -38,6 +38,45 @@ test('con la tarjeta entran las medidas; sin ella no, y se duda más', () => {
   assert.ok(con.gramos < 200 && con.gramos > 105, String(con.gramos));   // 10 × 9 × 3 cm de arroz son unos 105 g
   assert.ok(con.s < sin.s);
   for (const loco of [{ largo: 300, ancho: 9, alto: 3 }, { largo: -5, ancho: 9, alto: 3 }, { largo: 10, ancho: 9, alto: 90 }]) assert.equal(pesar({ ...a, ...loco }, { alimento: de('Arroz blanco cocido'), tarjeta: true, alto: 450 }).gramos, 250);
+});
+const jugo = (x = {}) => ve('Jugo de naranja natural', { forma: 'liquido', gramos: 200, largo: 7, ancho: 7, alto: 8, lleno: 0.1, ...x });   // las medidas son del vaso, como las da la IA
+test('un vaso casi vacío pesa lo que tiene, aunque la IA diga lo que le cabe', () => {
+  for (const tarjeta of [true, false]) { const r = pesar(jugo(), { alimento: de('Jugo de naranja natural'), tarjeta, alto: 450 }); assert.ok(r.gramos < 75 && r.gramos > 25, String(r.gramos)); }
+  assert.ok(pesar(jugo({ largo: null, ancho: null, alto: null }), { alimento: de('Jugo de naranja natural') }).gramos < 60);
+  const l = Math.log(240), siempre = { n: 30, s: 30 * l, s2: 30 * l * l };
+  assert.ok(pesar(jugo(), { alimento: de('Jugo de naranja natural'), porcion: siempre }).gramos < 75);   // tu costumbre de 240 no lo vuelve a llenar
+  const lleno = pesar(jugo({ lleno: 0.95, alto: 11, gramos: 260 }), { alimento: de('Jugo de naranja natural') });
+  assert.ok(lleno.gramos > 220 && lleno.gramos < 360, String(lleno.gramos));
+  assert.ok(pesar(jugo({ traste: 'Vaso alto' }), { alimento: de('Jugo de naranja natural'), trastes: [vaso] }).gramos < 45);
+  const rango = (n) => pesar(jugo({ lleno: n }), { alimento: de('Jugo de naranja natural') }).s;
+  assert.ok(rango(0.1) > rango(0.95));   // mientras menos queda, menos se sabe cuánto
+});
+test('lo que de verdad contestó la IA con vasos reales', () => {
+  // [nivel, gramos que dijo, ancho, alto] → entre cuánto y cuánto debe quedar
+  for (const [n, g, a, h, min, max] of [[0.25, 200, 7, 8, 55, 110], [0.75, 200, 6, 8, 130, 230]]) { const r = pesar(jugo({ lleno: n, gramos: g, largo: a, ancho: a, alto: h }), { alimento: de('Leche entera') }); assert.ok(r.gramos >= min && r.gramos <= max, `${n}: ${r.gramos}`); }
+});
+test('lo que está en la tabla llega sin valores nutricionales y toma los de la tabla', () => {
+  const l = prepararFoto({ alimentos: [{ alimento: 'Leche entera', gramos: 200, por100g: null }, { alimento: 'Pechuga de pollo', gramos: 150, por100g: null }, { alimento: 'Zzxqw', gramos: 50, por100g: null }], dudas: [] }, opciones()).comida.renglones;
+  assert.equal(l[0].alimento.nombre, 'Leche entera');
+  assert.match(l[1].alimento.nombre, /pechuga de pollo/i); assert.ok(l[1].item.kcal > 100);
+  assert.ok(l[2].supuesto);   // no se pierde en silencio: queda marcado para corregirlo
+});
+test('casi vacío: pregunta si cuenta lo que queda o el vaso completo', () => {
+  const r = prepararFoto({ alimentos: [jugo()], dudas: [] }, opciones()), d = r.dudas[0], antes = r.comida.renglones[0].item.gramos;
+  assert.deepEqual([r.dudas.length, d.en, d.opciones.map((x) => x.texto)], [1, 'r0', ['Solo lo que queda', 'El vaso completo']]);
+  const con = (e) => { d.elegida = e; return contestar(r.comida.renglones, d, 0, base)[0]; };
+  assert.equal(con(0).item.gramos, antes);
+  assert.ok(con(1).item.gramos >= 250 && con(1).item.kcal > 100, JSON.stringify(con(1).item));
+  assert.equal(con(1).item.nombre, 'Jugo de naranja natural');
+  assert.equal(con('nose').supuesto, true);
+  // Qué líquido es y cuánto había son dos preguntas: contestar una no borra la otra
+  const dos = prepararFoto({ alimentos: [jugo()], dudas: [{ de: 0, pregunta: '¿Qué es?', opciones: [{ texto: 'Jugo', alimento: 'Jugo de naranja natural' }, { texto: 'Cerveza', alimento: 'Cerveza' }] }] }, opciones());
+  if (dos.dudas.length === 2) { dos.dudas[0].elegida = 1; dos.dudas[1].elegida = 1; const l = contestar(contestar(dos.comida.renglones, dos.dudas[1], 1, base), dos.dudas[0], 0, base); assert.deepEqual([l[0].item.nombre, l[0].item.gramos], ['Cerveza', con(1).item.gramos]); }
+  assert.equal(prepararFoto({ alimentos: [jugo({ lleno: 0.75 })], dudas: [] }, opciones()).dudas.length, 0);
+  assert.equal(prepararFoto({ alimentos: [ve('Café negro', { forma: 'liquido', gramos: 200, lleno: 0.1 })], dudas: [] }, opciones()).dudas.length, 0);   // sin calorías no vale la pena preguntar
+  const agua = prepararFoto({ alimentos: [ve('Agua', { forma: 'liquido', gramos: 250, lleno: 0.1 })], dudas: [] }, opciones());
+  assert.ok(agua.agua < 80, String(agua.agua));
+  const p = JSON.parse(JSON.stringify(aPendiente(r, 1))); assert.equal(dePendiente(p, { todos: base, fecha: '2026-03-08', id: 'z' }).dudas[0].opciones[1].gramos, d.opciones[1].gramos);
 });
 test('fundir: gana lo más seguro y juntos dudan menos', () => {
   const f = fundir([{ x: Math.log(100), s: 0.1 }, { x: Math.log(200), s: 0.4 }]);

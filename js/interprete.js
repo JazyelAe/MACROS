@@ -73,18 +73,18 @@ export function por100Seguro(x) {
 export function resolverAlimento(a, todos) {
   const nombre = String(a?.alimento || '').trim().slice(0, 60), q = normalizar(nombre);
   if (!q) return null;
-  const dicho = por100Seguro(a.por100g);
+  const dicho = por100Seguro(a.por100g), sabe = Boolean(a.por100g);   // en las fotos solo trae valores lo que la IA no encontró en la tabla
   let alimento = todos.find((x) => normalizar(x.nombre) === q) || null;
   if (!alimento) {   // parecido en la tabla: solo si además se parece en calorías
     const cerca = buscarAlimentos(todos, nombre, 1)[0];
-    if (cerca && Math.abs(cerca.por100g.kcal - dicho.kcal) <= Math.max(25, dicho.kcal * 0.3)) alimento = cerca;
+    if (cerca && (!sabe || Math.abs(cerca.por100g.kcal - dicho.kcal) <= Math.max(25, dicho.kcal * 0.3))) alimento = cerca;
   }
   let gramos = num(a.gramos) || 0;
   const porPiezas = num(a.piezas) > 0 && a.piezas <= 30 && alimento?.porcionG ? a.piezas * alimento.porcionG : 0;
   if (porPiezas && (!gramos || (porPiezas / gramos < 4 && gramos / porPiezas < 4))) gramos = porPiezas;
   gramos = r1(gramos);
   if (!(gramos > 0 && gramos <= 5000)) return null;
-  return renglon({ alimento, nombre: alimento?.nombre || nombre, por100g: alimento?.por100g || dicho, gramos, texto: String(a.texto || '').trim().slice(0, 60), supuesto: a.supuesto === true });
+  return renglon({ alimento, nombre: alimento?.nombre || nombre, por100g: alimento?.por100g || dicho, gramos, texto: String(a.texto || '').trim().slice(0, 60), supuesto: a.supuesto === true || (!alimento && !sabe) });
 }
 /** Arma o rearma un renglón (también al corregirlo a mano). */
 export const renglon = ({ alimento, nombre, por100g, gramos, texto = '', supuesto = false }) => ({

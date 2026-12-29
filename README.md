@@ -63,7 +63,7 @@ Por ahora solo la ve el administrador. Para abrirla a todos: `FOTOS_PARA_TODOS =
 4. **Aclarar**: el asistente enseña lo que vio y pregunta solo lo que cambia la cuenta. Contesta, toca un renglón para corregirlo y *Agregar al día*. El agua se va a tu agua.
 5. **Si no contestas**, queda *por aclarar*: no cuenta en tus macros, sale en Hoy y en la pesita, y puede avisarte a las 4 y a las 9 de la noche.
 6. **Aprende**: recuerda cuánto te sirves de cada cosa y cuánto se equivoca la foto contigo. Mejora desde la tercera vez que registras un alimento.
-- **Límites**: 12 fotos al día por persona. Es una estimación: el aceite, el azúcar y lo que queda tapado no se ven. La foto va a Groq para leerla y Macros no la guarda.
+- **Límites**: 12 fotos al día por persona y más o menos una por minuto entre todos (es el tope gratuito de la IA). Si sale «La IA está ocupada», la foto se queda en el teléfono y se lee después con *Leerla ahora*. Es una estimación: el aceite, el azúcar y lo que queda tapado no se ven. La foto va a Groq para leerla y Macros no la guarda.
 
 ## Uso: agua, sueño, peso y metas
 - **Agua** (Hoy): un toque por vaso; *Deshacer* durante 5 s. La meta es ml por kg de tu último peso + extra los días con entrenamiento (o una meta fija). Toca *Agua* para ver la racha y 14 barras: desliza el dedo sobre ellas para ver cada día; la tabla está en *Ver tabla*.
@@ -260,6 +260,7 @@ node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el telé
 node pruebas/e2e/arranque.mjs                 # abre rápido con mala señal; dos teléfonos y permisos retirados
 node pruebas/e2e/seguridad.mjs                # intentos de ataque: enlaces, datos de amigos y respaldos preparados
 node pruebas/e2e/actualizacion.mjs
+node pruebas/e2e/version.mjs                  # Configuración › Buscar actualizaciones: al día, nueva, sin internet y descarga que falla
 node pruebas/e2e/carga.mjs                    # pantalla de carga: negra al abrir, con la repetición completa, y del color del tema adentro
 node pruebas/e2e/burbuja.mjs                  # burbuja del entrenamiento
 node pruebas/e2e/descanso.mjs                 # timbre al terminar el descanso y aviso fuera de la app
@@ -300,7 +301,7 @@ Lo que no se puede probar en un navegador de computadora:
 5. **Sueño**: toca *Me voy a dormir*, cierra la app (deslizar hacia arriba) y al día siguiente *Desperté*.
 6. **Respaldo**: descarga el JSON, guárdalo en Archivos y restáuralo: la vista previa debe decir "Iguales".
 7. **PDF**: abre un reporte → Exportar PDF → en la vista previa, pellizca hacia afuera → Compartir → Guardar en Archivos.
-8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento).
+8. **Actualización**: tras publicar una versión nueva, al volver a la app aparece "Nueva versión disponible" (no durante un entrenamiento). Si no sale, Configuración › Buscar actualizaciones la baja en ese momento.
 9. **Código a mano**: Escanear → Escribir el código. La cámara se oculta y el campo queda arriba, con el teclado debajo.
 10. **Estudio**: Perfil → Configuración → Subir estudio → Tomar foto. Compara los números, guarda y revisa que el rombo salga en *Progreso → Tu cuerpo* en la fecha del estudio. Repite en modo avión.
 11. **Carga**: cierra la app por completo y ábrela: sobre negro, también en tema claro, se ve la repetición completa (baja en gris, toca el pecho y sube pintándose) en unos 3 segundos. Toca la pantalla: se apura. A media rutina va más rápida. Con mala señal o la primera vez en un teléfono, el último tramo sube lento hasta que termina. Ya adentro, en tema claro las cargas van sobre blanco: se nota al leer una rutina o al entrar a la cuenta.

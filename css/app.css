@@ -505,7 +505,7 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 }
 .menu .error-texto { color: var(--error); }
 .menu > :last-child { border-bottom: 0; }
-.menu span { color: var(--texto-suave); text-align: right; }
+.menu span { color: var(--texto-suave); text-align: right; padding-left: 10px; }
 .elegir {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: var(--toque);
   padding: 6px 0; text-align: left; color: var(--texto); text-decoration: none; font: inherit; background: none; border: 0;

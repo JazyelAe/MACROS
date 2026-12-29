@@ -9,14 +9,17 @@ const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null), ent
 /* ---------- Cuánto pesa un volumen ---------- */
 // Gramos por mililitro, contando el aire que queda entre los pedazos. Lo que la tabla da por taza o cucharada sale de ahí; lo demás es aproximado.
 const MEDIDAS = [[/^1 taza/, 237], [/^1 cucharada/, 14.8], [/^1 cucharadita/, 4.93]];
-const DENSIDADES = [[/palomitas/, 0.04], [/lechuga|espinaca|cilantro/, 0.13], [/totopo|galletas saladas|papas fritas/, 0.22], [/pan |bolillo|concha|pizza|granola/, 0.3], [/cereal|avena en hojuelas/, 0.42], [/tortilla/, 0.6], [/nuez|nueces|almendra|cacahuate|pistache|pepita/, 0.6],
+const DENSIDADES = [[/^agua( simple| natural| mineral)?$/, 1], [/palomitas/, 0.04], [/lechuga|espinaca|cilantro/, 0.13], [/totopo|galletas saladas|papas fritas/, 0.22], [/pan |bolillo|concha|pizza|granola/, 0.3], [/cereal|avena en hojuelas/, 0.42], [/tortilla/, 0.6], [/nuez|nueces|almendra|cacahuate|pistache|pepita/, 0.6],
   [/huevo/, 0.95], [/queso|res|pollo|cerdo|pavo|atun|salmon|tilapia|camaron|arrachera|bistec|jamon|salchicha|chuleta|higado|chorizo|tofu|tocino/, 1], [/aceite|mantequilla/, 0.92], [/leche|yogur|jugo|refresco|cerveza|cafe|agua|bebida/, 1.02]];
-export function densidad(alimento, nombre = '') {
+export function densidad(alimento, nombre = '', liquido = false) {
   const m = alimento?.porcionG && MEDIDAS.find(([r]) => r.test(alimento.porcionNombre || ''));
   if (m) return alimento.porcionG / m[1];
   const n = normalizar(alimento?.nombre || nombre);
-  return DENSIDADES.find(([r]) => r.test(n))?.[1] ?? 0.85;
+  return DENSIDADES.find(([r]) => r.test(n))?.[1] ?? (liquido ? 1.02 : 0.85);
 }
+const VASO = 300, CASI_VACIO = 0.3;   // ml de un vaso o tazón cualquiera, si no es uno de los tuyos · hasta dónde se pregunta si estaba lleno
+/** Qué parte del traste tiene líquido, si la IA lo dijo. */
+const nivel = (a) => (a.forma === 'liquido' && num(a.lleno) > 0 ? entre(a.lleno, 0.03, 1.1) : null);
 // Qué parte de la caja que lo encierra (largo × ancho × alto) ocupa cada forma
 const LLENA = { monton: 0.6, plano: 0.72, bloque: 0.8, piezas: 0.55 };
 
@@ -53,23 +56,30 @@ export function fundir(l) {
  */
 export function pesar(a, { alimento = null, trastes = [], tarjeta = false, alto = 0, porcion = null, porciones = [] } = {}) {
   if (a.enBascula && num(a.pesado) > 0) return { gramos: r1(a.pesado), s: 0.03, crudo: null, como: 'bascula' };
-  const dens = densidad(alimento, a.alimento), l = [], t = a.traste && trastes.find((x) => x.nombre === a.traste);
+  const agua = a.forma === 'liquido', sirve = nivel(a), dens = densidad(alimento, a.alimento, agua), l = [], t = a.traste && trastes.find((x) => x.nombre === a.traste);
   const pone = (g, s, como) => { if (g > 0.5 && g <= 5000) l.push({ x: ln(g), s, como }); };
-  if (t?.ml && num(a.lleno) > 0) pone(t.ml * entre(a.lleno, 0.03, 1.1) * dens, a.forma === 'liquido' ? 0.1 : 0.2, 'traste');
+  const segun = (s) => Math.hypot(s, Math.min(0.35, 0.07 / Math.max(0.03, num(a.lleno) || 1)));   // el nivel viene de cuarto en cuarto: mientras menos queda, más pesa ese redondeo
+  if (t?.ml && num(a.lleno) > 0) pone(t.ml * entre(a.lleno, 0.03, 1.1) * dens, segun(agua ? 0.1 : 0.2), 'traste');
+  else if (sirve) pone(VASO * sirve * dens, segun(0.45), 'vista');
   if (num(a.piezas) > 0 && a.piezas <= 30 && alimento?.porcionG && !/^1 (taza|cucharad)/.test(alimento.porcionNombre || '')) pone(a.piezas * alimento.porcionG, 0.13, 'piezas');
   const [L, A, H] = [a.largo, a.ancho, a.alto].map((x) => num(x) || 0);
   if (tarjeta && LLENA[a.forma] && L > 0.5 && A > 0.5 && H > 0.1 && L < 45 && A < 45 && H < 20) {
     const k = alto > 0 ? 1 - entre(5 * H / alto, 0, 0.2) : 1;   // lo alto queda más cerca de la cámara y se ve más grande
     pone(L * A * H * k * k * LLENA[a.forma] * dens * (a.forma === 'piezas' ? Math.max(1, num(a.piezas) || 1) : 1), H < 1.5 ? 0.45 : 0.35, 'medida');
   }
+  // De una bebida, las medidas son las del vaso (abajo es un poco más angosto): lo que tiene es esa parte
+  if (sirve && !t && L > 2 && A > 2 && H > 2 && L < 30 && A < 30 && H < 30) pone(0.7 * L * A * H * sirve * dens, segun(tarjeta ? 0.3 : 0.4), 'medida');
   const seguro = l.some((e) => e.s <= 0.2);
-  pone(num(a.gramos) || 0, seguro ? 0.5 : tarjeta ? 0.32 : 0.4, 'vista');
+  // De una bebida la IA suele decir lo que le cabe al vaso y no lo que tiene: si se sabe hasta dónde llega, su cálculo a ojo casi no cuenta
+  pone(num(a.gramos) || 0, sirve ? (t?.ml ? 1.5 : 0.9) : seguro ? 0.5 : tarjeta ? 0.32 : 0.4, 'vista');
   if (!l.length) return null;
-  const foto = fundir(l), b = seguro ? 0 : sesgo(porcion, porciones), c = costumbre(porcion), corregida = { x: foto.x + b, s: foto.s };
+  const foto = fundir(l), b = seguro ? 0 : sesgo(porcion, porciones), c = sirve && sirve <= CASI_VACIO ? null : costumbre(porcion), corregida = { x: foto.x + b, s: foto.s };
   const f = c ? fundir([corregida, c]) : corregida, como = [...l, ...(c ? [{ ...c, como: 'costumbre' }] : [])].sort((x, y) => x.s - y.s)[0].como;
-  const medido = l.some((e) => e.como === 'medida');
-  return { gramos: redondear(Math.exp(f.x)), s: f.s, crudo: seguro ? null : r1(Math.exp(foto.x)), como: como === 'vista' && medido ? 'medida' : como };
+  const medido = tarjeta && l.some((e) => e.como === 'medida');
+  return { gramos: redondear(Math.exp(f.x)), s: f.s, crudo: seguro ? null : r1(Math.exp(foto.x)), como: como === 'medida' && !tarjeta ? 'vista' : como === 'vista' && medido ? 'medida' : como };
 }
+/** Lo que tendría ese traste lleno. */
+const lleno = (a, gramos, alimento, trastes) => redondear((trastes.find((x) => x.nombre === a.traste)?.ml || entre(gramos / nivel(a), 150, 600)) * (trastes.some((x) => x.nombre === a.traste) ? densidad(alimento, a.alimento, true) : 1));
 const redondear = (g) => (g < 20 ? r1(g) : g < 100 ? Math.round(g) : Math.round(g / 5) * 5);   // no aparenta más precisión de la que hay
 
 /** Calorías del total, de menos a más: donde cae unas dos de cada tres veces. l: [{ kcal, s }]. */
@@ -96,16 +106,19 @@ export function prepararFoto(visto, o) {
   const l = (visto?.alimentos || []).slice(0, 12).map((a) => ({ ...a })), puestos = [];
   repartirBascula(l, num(visto?.bascula) || 0);
   let agua = 0;
+  const vasos = [];
   l.forEach((a, i) => {
     const base = resolverAlimento({ ...a, gramos: num(a.gramos) || 100, piezas: null }, todos), n = normalizar(a.alimento);
-    if (ES_AGUA.test(n)) { const t = trastes.find((x) => x.nombre === a.traste); agua += t?.ml && num(a.lleno) > 0 ? t.ml * entre(a.lleno, 0.03, 1.1) : num(a.gramos) || 0; return; }
+    if (ES_AGUA.test(n)) { agua += pesar({ ...a, forma: 'liquido' }, { trastes, tarjeta, alto })?.gramos || 0; return; }
     if (!base) return;
     const p = pesar(a, { alimento: base.alimento, trastes, tarjeta, alto, porcion: usos[base.alimento?.id]?.porcion, porciones });
-    if (p) puestos.push({ i, ...renglon({ alimento: base.alimento, nombre: base.item.nombre, por100g: base.por100g, gramos: p.gramos, texto: base.item.nombre }), clave: 'r' + i, s: p.s, crudo: p.crudo, como: p.como });
+    // Un vaso casi vacío puede ser lo que vas a tomar o lo que te sobró: eso no lo dice la foto
+    if (p && nivel(a) && nivel(a) <= CASI_VACIO) vasos.push({ de: i, pregunta: `${base.item.nombre}: casi no queda en el vaso. ¿Cuánto cuento?`, gramos: p.gramos, total: lleno(a, p.gramos, base.alimento, trastes) });
+    if (p) puestos.push({ i, ...renglon({ alimento: base.alimento, nombre: base.item.nombre, por100g: base.por100g, gramos: p.gramos, texto: base.item.nombre, supuesto: base.supuesto }), clave: 'r' + i, s: p.s, crudo: p.crudo, como: p.como });
   });
   agua = Math.round(entre(agua, 0, 3000) / 10) * 10;
   if (!puestos.length && !agua) return null;
-  const dudas = prepararDudas(visto.dudas, puestos, todos, usos);
+  const dudas = [...prepararDudas(visto.dudas, puestos, todos, usos), ...dudasDeVaso(vasos, puestos)];
   const c = { id: nuevoId(8), nombre: nombreComida(hora), hora, horaAprox: false, fecha: hoy, sugerencia: false, renglones: puestos.map(({ i, ...r }) => r), sumaA: null };
   c.sumaA = existente(dias[hoy], c);
   return { comida: c, dudas, agua };
@@ -137,6 +150,11 @@ export function prepararDudas(dudas, puestos, todos, usos = {}) {
   }
   return res;
 }
+/** «¿Solo lo que queda o el vaso completo?», si la diferencia vale la pena. Estas opciones cambian los gramos y no el alimento. */
+const dudasDeVaso = (vasos, puestos) => vasos.slice(0, 2).flatMap((v) => {
+  const p = puestos.find((x) => x.i === v.de);
+  return p && p.por100g.kcal * (v.total - v.gramos) / 100 >= IMPORTA ? [{ en: p.clave, pregunta: v.pregunta, elegida: null, sola: false, opciones: [{ texto: 'Solo lo que queda', id: null, gramos: v.gramos }, { texto: 'El vaso completo', id: null, gramos: v.total }] }] : [];
+});
 /** Aplica una respuesta a los renglones como estén (también si ya corregiste algo a mano). Contestar otra vez reemplaza lo anterior. `n`: número de la pregunta. */
 export function contestar(renglones, d, n, todos) {
   const x = d.opciones[d.elegida], a = x?.id ? todos.find((t) => t.id === x.id) : null, extra = 'd' + n;
@@ -146,6 +164,7 @@ export function contestar(renglones, d, n, todos) {
   }
   return renglones.map((r) => {
     if (r.clave !== d.en) return r;
+    if (x?.gramos > 0 && !a) return { ...r, ...renglon({ alimento: r.alimento, nombre: r.item.nombre, por100g: r.por100g, gramos: x.gramos, texto: r.item.nombre }), crudo: null };
     if (!a) return { ...r, supuesto: true };   // «No sé»: se queda lo más probable, marcado
     return { ...r, ...renglon({ alimento: a, nombre: a.nombre, por100g: a.por100g, gramos: r.item.gramos, texto: a.nombre }), crudo: r.alimento?.id === a.id ? r.crudo : null };
   });

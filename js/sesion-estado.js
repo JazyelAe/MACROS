@@ -46,7 +46,7 @@ export async function cargarActiva(uid, alEncontrar = () => {}) {
       }).catch(() => {});
     }
   }
-  if (activa.sesion) { marcarActividadEnCurso(true); }
+  marcarActividadEnCurso(Boolean(activa.sesion));   // si se perdió o se terminó en otro teléfono, la marca vieja escondería para siempre el aviso de versión nueva
   return activa.sesion;
 }
 
