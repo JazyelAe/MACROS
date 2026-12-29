@@ -69,14 +69,45 @@ test('tabla, comparables y duelo', () => {
   const d = S.duelo(P[0].records, P[1].records, 'rm');
   assert.deepEqual([d.a, d.b, d.filas.length], [0, 1, 2]);   // el empate no suma
 });
-test('publicación: la mejor serie de cada ejercicio, sin notas', () => {
+test('publicación: cada ejercicio con sus series, sin aproximaciones ni notas', () => {
   const p = S.publicacionDe({ fecha: '2026-12-01', rutinaNombre: 'Jalón', notas: 'privado', resumen: { minutos: 50, series: 3, volumenKg: 1000.4, recs: ['b-1'] }, ejercicios: {
     x: { orden: 1, ejercicioId: 'b-2', nombre: 'Dominadas', notas: 'privado', series: { a: { hecha: true, tipo: 'normal', valor: null, kg: null, unidad: 'kg', reps: 10 } } },
     y: { orden: 0, ejercicioId: 'b-1', nombre: 'Remo', series: { a: { hecha: true, tipo: 'calentamiento', valor: 200, kg: 200, reps: 1 }, b: { hecha: true, tipo: 'normal', valor: 80, unidad: 'kg', kg: 80, reps: 6 }, c: { hecha: true, tipo: 'normal', valor: 80, unidad: 'kg', kg: 80, reps: 8 }, d: { hecha: false, tipo: 'normal', kg: 99, reps: 9 } } },
     z: { orden: 2, ejercicioId: 'b-3', nombre: 'Nada', series: {} } } }, '  hola ');
   assert.equal(p.texto, 'hola');
   assert.deepEqual(p.ejercicios.map((e) => [e.id, e.valor, e.reps, e.series, e.record]), [['b-1', 80, 8, 2, true], ['b-2', 0, 10, 1, false]]);
+  assert.deepEqual(p.ejercicios.map((e) => e.sets), [[{ v: 80, r: 6 }, { v: 80, r: 8 }], [{ v: 0, r: 10 }]]);
   assert.ok(!JSON.stringify(p).includes('privado'));
+});
+test('publicación: el récord va en la serie que lo rompió', () => {
+  const con = (de, tiempo) => S.publicacionDe({ fecha: '2026-12-01', resumen: { recs: ['b-1'], ...(de ? { recsDe: { 'b-1': de } } : {}) }, ejercicios: { y: { orden: 0, ejercicioId: 'b-1', nombre: 'Remo', ...(tiempo ? { tiempo } : {}), series: {
+    c: { orden: 2, hecha: true, tipo: 'normal', valor: 70, unidad: 'kg', kg: 70, reps: 12 }, a: { orden: 0, hecha: true, tipo: 'normal', valor: 100, unidad: 'lb', kg: 45.4, reps: 8 }, b: { orden: 1, hecha: true, tipo: 'fallo', valor: 80, unidad: 'kg', kg: 80, reps: 3 } } } } }).ejercicios[0];
+  const donde = (e) => e.sets.findIndex((s) => s.rec);
+  assert.deepEqual([donde(con(['peso', 'unoRM'])), donde(con(['unoRM'])), donde(con(['volumen'])), donde(con())], [1, 2, -1, -1]);   // el de volumen es de todas; en los de antes no se sabe cuál fue
+  assert.deepEqual(con(['peso']).sets.map((s) => [s.v, s.r, s.u]), [[100, 8, 'lb'], [80, 3, undefined], [70, 12, undefined]]);   // en el orden en que se hicieron
+  assert.equal(con(null, 's').tiempo, 's');
+});
+test('publicación: cómo se lee cada serie', () => {
+  const l = (e) => { const s = S.seriesDe(e); return [s.medida, s.completas, ...s.series.map((x) => x.texto)]; };
+  assert.deepEqual(l({ sets: [{ v: 60, r: 10 }, { v: 62.5, r: 8 }] }), ['kg × reps', true, '60 × 10', '62.5 × 8']);
+  assert.deepEqual(l({ sets: [{ v: 100, r: 10, u: 'lb' }, { v: 60, r: 8 }] }), ['peso × reps', true, '100 lb × 10', '60 kg × 8']);
+  assert.deepEqual(l({ sets: [{ v: 0, r: 12 }] }), ['repeticiones', true, '12']);
+  assert.deepEqual(l({ tiempo: 's', sets: [{ v: 0, r: 45 }] }), ['segundos', true, '45']);
+  assert.deepEqual(l({ valor: 80, unidad: 'lb', reps: 8 }), ['lb × reps', false, '80 × 8']);   // de antes: solo la mejor
+});
+test('publicación: lo que llega de otro teléfono se limpia', () => {
+  const p = S.publicacionLimpia({ id: 'a', uid: 'b', foto: true, fotos: 9, ejercicios: [{ id: 'b-1', n: 'X', tiempo: '<b>', sets: [{ v: '<b>', r: 5, u: '<i>', rec: 'sí' }, { v: 5, r: 0 }, null, { v: 60, r: 8, u: 'lb', rec: true, otra: 1 }] }] });
+  assert.equal(p.fotos, 1);
+  assert.deepEqual(p.ejercicios[0].sets, [{ v: 0, r: 5 }, { v: 60, r: 8, u: 'lb', rec: true }]);
+  assert.ok(!('tiempo' in p.ejercicios[0]));
+  assert.deepEqual([S.publicacionLimpia({ id: 'a', uid: 'b', foto: true, fotos: 3 }).fotos, S.publicacionLimpia({ id: 'a', uid: 'b', fotos: 3 }).fotos, 'sets' in S.publicacionLimpia({ ejercicios: [{}] }).ejercicios[0]], [3, 0, false]);
+});
+test('enlace para agregarse: solo, dentro de un mensaje o el QR', () => {
+  const c = 'Ab3dEf6hIj9kLmNpQrStUvWx', e = S.enlaceDe('https://ejemplo.com/app/', c, 'ana.fit');
+  assert.equal(e, `https://ejemplo.com/app/#/amigo/${c}/ana.fit`);
+  for (const t of [e, `Agrégame en Macros, soy @ana.fit ${e}`, `${e}.`, `${e}\nNos vemos`]) assert.deepEqual(S.invitacionDe(t), { codigo: c, username: 'ana.fit' }, t);
+  assert.deepEqual([S.invitacionDe(`#/amigo/${c}`), S.invitacionDe(S.textoQR(c)), S.invitacionDe(`#/amigo/${c}/<img>`)], [{ codigo: c, username: '' }, { codigo: c, username: '' }, { codigo: c, username: '' }]);
+  for (const malo of ['', null, undefined, 'https://ejemplo.com', `#/amigo/${c}9`, '#/amigo/corto', '#/persona/' + c]) assert.equal(S.invitacionDe(malo), null, String(malo));
 });
 test('hace cuánto', () => {
   const t = 1e12;
@@ -91,16 +122,16 @@ test('avisos: lo que no se entiende no entra y los textos quedan cortos', () => 
   assert.deepEqual([a.rutina.length, a.texto.length, a.ts, a.visto], [60, 120, 0, false]);
   assert.equal(av({ tipo: 'amistad', pub: undefined }).tipo, 'amistad');
 });
-test('avisos: los 💪 de una publicación van juntos; comentarios y vistos, aparte', () => {
+test('avisos: los Me gusta de una publicación van juntos; comentarios y vistos, aparte', () => {
   const g = S.agruparAvisos([av({ id: '1', ts: 1 }), av({ id: '2', ts: 5, uid: 'caro', username: 'caro' }), av({ id: '3', ts: 3, uid: 'dani', username: 'dani' }), av({ id: '4', ts: 4, pub: 'p2' }),
     av({ id: '5', ts: 2, visto: true }), av({ id: '6', ts: 9, tipo: 'comentario' }), av({ id: '7', ts: 8, tipo: 'comentario' })]);
   assert.deepEqual(g.map((x) => x.ids.join()), ['6', '7', '2,3,1', '4', '5']);
   assert.deepEqual([S.nombrar(g[2].quienes), S.nombrar(g[2].quienes.slice(0, 2)), S.nombrar(g[3].quienes)], ['@caro y 2 más', '@caro y @dani', '@beto']);
-  assert.deepEqual([S.queHizo(g[2]), S.queHizo(g[3])], ['te dieron 💪', 'te dio 💪']);
+  assert.deepEqual([S.queHizo(g[2]), S.queHizo(g[3])], ['te dieron Me gusta', 'te dio Me gusta']);
 });
 test('avisos: cada uno dice qué pasó y lleva a donde pasó', () => {
   const casos = [
-    [{ rutina: 'Jalón' }, 'te dio 💪 en Jalón', '#/publicacion/ana/p1/animos'],
+    [{ rutina: 'Jalón' }, 'te dio Me gusta en Jalón', '#/publicacion/ana/p1/animos'],
     [{ tipo: 'comentario', id: 'c9', rutina: 'Jalón' }, 'comentó en Jalón', '#/publicacion/ana/p1/c9'],
     [{ tipo: 'comentario', id: 'c9' }, 'comentó tu publicación', '#/publicacion/ana/p1/c9'],
     [{ tipo: 'respuesta', id: 'c9', de: 'beto', rutina: 'Empuje' }, 'te respondió en Empuje', '#/publicacion/beto/p1/c9'],

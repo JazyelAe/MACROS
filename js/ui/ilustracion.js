@@ -28,7 +28,7 @@ document.addEventListener('error', (ev) => { if (ev.target.matches?.('[data-dibu
 // Al cambiar de tema, los dibujos que ya están en pantalla cambian de fondo. Una figura congelada fuera de la vista vuelve a ser miniatura.
 new MutationObserver(() => {
   document.querySelectorAll('img[data-dibujo]').forEach((i) => { i.style.visibility = ''; i.src = rutaDibujo('mini', i.dataset.dibujo); });
-  document.querySelectorAll('.mini-ej.viva').forEach((m) => { if (!m.aLaVista) { m.figura.lienzo.remove(); m.classList.remove('viva'); } });
+  document.querySelectorAll('.mini-ej.viva').forEach((m) => { if (!m.aLaVista) { m.figura?.lienzo.remove(); m.classList.remove('viva'); } });
   cambiarFondo();
 }).observe(document.documentElement, { attributeFilter: ['data-modo'] });
 
@@ -88,6 +88,22 @@ export async function moverFigura(el, id) {
   if (!el.isConnected) { f.congelar(); return; }
   el.classList.add('listo');
   if (!quieto()) f.mover();
+}
+
+/** En grande dentro de una pantalla que se desliza: se mueve mientras se ve y suelta sus fotos al salir, para no ocupar memoria. */
+export const htmlEnLista = (ej) => `<div class="mov" role="img" aria-label="${esc(ej.nombre)}: cómo se hace">${fija(ej.id, 'class="mov-fijo"')}<canvas></canvas></div>`;
+let ojoGrande = null;
+export function moverAlVer(el, id) {
+  ojoGrande ||= new IntersectionObserver((l) => l.forEach(async ({ target: m, isIntersecting: si }) => {
+    m.aLaVista = si;
+    if (!m.isConnected) { ojoGrande.unobserve(m); m.figura.congelar(); return; }
+    if (!si) { m.figura.congelar(); return; }
+    if (!await m.figura.preparar()) return;   // sin conexión y sin guardar: queda la miniatura
+    m.classList.add('listo');
+    if (m.aLaVista && m.isConnected && !quieto()) m.figura.mover(); else if (!m.aLaVista || !m.isConnected) m.figura.congelar();
+  }), { threshold: 0.05 });
+  el.figura = new Figura(el.querySelector('canvas'), () => rutaDibujo('ejercicios', id), ritmo(id));
+  ojoGrande.observe(el);
 }
 
 /** Ficha del ejercicio: movimiento, músculos, récords y última sesión. `alEditar(caja, cerrar)` pone los campos en lugar de los datos.

@@ -67,16 +67,17 @@ Limitaciones honestas: fuera de la app, el iPhone la duerme y el aviso del desca
 - **Calendario** (Entreno): cada día entrenado lleva el gris y las siglas de su rutina. Toca un día para ver lo que hiciste y desliza de lado para cambiar de mes. Se distinguen seis grises; de la séptima rutina en adelante el día va con borde punteado y sus siglas.
 - **Tu perfil** (Perfil): foto, nombre de usuario único, una frase, lo que publicas, calendario y récords. Se crea la primera vez que entras. Tus ajustes están en el botón de arriba a la derecha.
 - **Nombre de usuario**: en *Editar perfil*. Dice al momento si está libre y pregunta antes de cambiarlo. Se cambia **una vez cada 15 días** (el primer cambio, cuando quieras); durante ese tiempo tu nombre anterior queda apartado para que nadie se haga pasar por ti, y a tus amigos les sale en *Novedades*.
-- **Publicar**: al terminar un entrenamiento (o desde el historial) toca *Publicar*; el texto y la foto son opcionales. Tus notas no se publican. La foto se reduce en el teléfono y pierde su ubicación antes de subir.
-- **Amigos**: toca el número de *amigos* en tu perfil para ver la lista; al abrir a cada quien puedes compararte. Solo se agregan con el QR (*Perfil → Mi QR → Escanear*). Te llega una solicitud y tú decides. *Cambiar mi código* deja inservible el QR anterior; quitar a alguien corta el acceso de los dos.
+- **Publicar**: al terminar un entrenamiento (o desde el historial) toca *Publicar*; el texto y hasta 3 fotos son opcionales. Tus amigos ven los ejercicios con todas sus series; tus notas no se publican. Las fotos se reducen en el teléfono y pierden su ubicación antes de subir.
+- **Lo que publican tus amigos** (*Amigos*): cada ejercicio con cuántas series llevó; si hay fotos, deslízalas: la segunda es la lista. Toca el entrenamiento para verlo completo y, ahí, un ejercicio para desplegar su animación y *Mi estadística*: tu mejor peso junto al suyo y cómo has subido, que solo ves tú. Las publicaciones de antes de la v29 solo guardaban la mejor serie: se completan solas cuando su dueño abre la app.
+- **Amigos**: toca el número de *amigos* en tu perfil para ver la lista; al abrir a cada quien puedes compararte. Se agregan con tu código o con tu enlace (*Perfil → Mi código*): que lo escaneen, o tócalo en *Compartir* para mandarlo por mensaje. Te llega una solicitud y tú decides. En el iPhone un enlace abre Safari y no la app instalada: ahí se copia, y en Macros se toca *Mi código → Pegar un enlace*. *Cambiar mi código* deja inservibles el QR y el enlace anteriores; quitar a alguien corta el acceso de los dos.
 - **Foto de perfil**: al elegirla la mueves y la acercas para recortarla. Toca la tuya o la de un amigo para verla en grande.
 - **Mis récords** (arriba en tu perfil): los 3 que elijas, con lo que subieron en 30 días.
 - **Racha**: cada día que entrenas suma y la llama enciende a los 3 días; crece a los 7, 30 y 100. Los descansos de tus rutinas no la rompen: se rompe si te saltas un día que tocaba, salvo que lo cambies por el de antes o el de después. Sin días asignados puedes descansar hasta 2 seguidos. Abajo están la cuadrícula de 4 meses y el resumen del mes.
 - **Músculos de la semana** (Progreso): cuerpo de frente y de espalda con 69 músculos por separado, cada uno más verde con más series. El que ayuda cuenta media serie. Toca uno para saber cuál es, con qué grupo se cuenta y qué ejercicios lo trabajaron. La app cuenta 14 grupos: los músculos sin número propio (infraespinoso, serrato, tibial…) se pintan con el suyo, y el cuello se queda en gris porque no hay ejercicios que lo trabajen; desliza de lado para ir a otra semana; también sale en el reporte semanal. **Solo lo ves tú.**
 - **Qué ven tus amigos**: tu perfil, tus publicaciones, tu calendario, tu racha, tus récords y cuánto entrenaste cada día (series, volumen y minutos). **Nunca** tu peso, comidas, sueño, estudios, músculos ni notas.
 - **Comparar**: tabla por ejercicio y duelo uno a uno. *Fuerza total* usa kilos (1RM estimado o mejor peso). *Fuerza relativa* usa puntos DOTS (peso corporal y sexo) y solo aparece quien la activa: con los puntos y los kilos alguien podría calcular su peso aproximado. Solo se comparan los ejercicios de la biblioteca que tengan peso.
-- **Novedades** (la campana de tu perfil): quién te dio 💪, comentó, te respondió donde comentaste o aceptó tu solicitud, y en qué entrenamiento; también quién cambió de nombre de usuario. Tócala y llegas directo: la publicación se abre con ese comentario, o con quiénes te dieron 💪, resaltado. Con verlas basta: el número se quita solo.
-- **Al teléfono**: actívalo desde *Novedades* o en *Perfil → Configuración → Avisos*, aparte del resumen de la semana. Tocar el aviso abre lo mismo. Si la gente quita y vuelve a dar 💪, no suena dos veces.
+- **Novedades** (la campana de tu perfil): a quién le gustó lo que publicaste, quién comentó, te respondió donde comentaste o aceptó tu solicitud, y en qué entrenamiento; también quién cambió de nombre de usuario. Tócala y llegas directo: la publicación se abre con ese comentario, o con quiénes le dieron Me gusta, resaltado. Con verlas basta: el número se quita solo.
+- **Al teléfono**: actívalo desde *Novedades* o en *Perfil → Configuración → Avisos*, aparte del resumen de la semana. Tocar el aviso abre lo mismo. Si alguien quita y vuelve a dar Me gusta, no suena dos veces.
 - Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
 
 ## Uso: asistente
@@ -228,6 +229,7 @@ node pruebas/e2e/apariencia.mjs docs/capturas # tema y tamaño de letra
 node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidrio
 node pruebas/e2e/musculos.mjs docs/capturas # músculos de la semana, racha y récords del perfil
 node pruebas/e2e/social.mjs docs/capturas   # dos personas: QR con cámara simulada, feed, comparar y borrado
+node pruebas/e2e/amigos.mjs docs/capturas   # publicación con fotos, entrenamiento completo, estadística, enlace y publicaciones de antes
 node pruebas/e2e/asistente.mjs docs/capturas # chat con servidor simulado, confirmaciones, plan y Mi semana
 node pruebas/e2e/estudios.mjs docs/capturas  # estudios en PDF, Word y foto
 node pruebas/e2e/rutinas.mjs docs/capturas   # subir rutina: archivos reales y servidor de IA simulado
@@ -281,7 +283,7 @@ Lo que no se puede probar en un navegador de computadora:
 11. **Carga**: cierra la app por completo y ábrela: sobre negro, también en tema claro, se ve la repetición completa (baja en gris, toca el pecho y sube pintándose) en unos 3 segundos. Toca la pantalla: se apura. A media rutina va más rápida. Con mala señal o la primera vez en un teléfono, el último tramo sube lento hasta que termina. Ya adentro, en tema claro las cargas van sobre blanco: se nota al leer una rutina o al entrar a la cuenta.
 12. **Vidrio**: desliza Hoy: el contenido se ve pasar detrás de la barra de abajo. Con *Reducir transparencia* activado en iOS la barra es sólida.
 13. **Preguntas**: en un entrenamiento toca Descartar: sale una tarjeta de la app, no la alerta del sistema. Cancelar o tocar fuera no borra nada.
-14. **Amigos**: con dos teléfonos, uno abre *Perfil → Mi QR* y el otro *Mi QR → Escanear el de un amigo*. Debe sonar el pitido y llegar la solicitud. Acéptala y publiquen un entrenamiento con foto de la cámara y otro con una de la galería.
+14. **Amigos**: con dos teléfonos, uno abre *Perfil → Mi código* y el otro *Mi código → Escanear*. Debe sonar el pitido y llegar la solicitud. Acéptala y publiquen un entrenamiento con una foto de la cámara y otro con tres de la galería.
 15. **Asistente**: escribe una comida, revisa la tabla, agrégala y deshaz. Con el teclado abierto se ven el último mensaje y la caja de escribir; al enviar, el teclado se cierra.
 16. **Avisos**: *Mi semana → Activar avisos → Enviar prueba*, cierra la app y bloquea el teléfono: debe llegar. Al tocarlo abre *Mi semana*.
 17. **Ícono nuevo**: iOS suele conservar el anterior. Si no cambia, quita la app de la pantalla de inicio y agrégala otra vez desde Safari (tendrás que iniciar sesión; tus datos están en la nube).
@@ -305,6 +307,9 @@ Lo que no se puede probar en un navegador de computadora:
 34. **Ordenar**: en el editor de una rutina deja el dedo sobre un ejercicio y arrástralo. No debe salir el menú de copiar ni moverse la pantalla.
 35. **Reducir movimiento**: actívalo en *Ajustes → Accesibilidad → Movimiento*: los cambios de pantalla quedan en un fundido corto.
 36. **Resumen del año** (del 30 de diciembre al 10 de enero): al abrir la app sale el letrero; toca *Ver mi año*. Debe sonar aun con el iPhone en silencio, cambiar de pantalla con la música y no bloquearse a la mitad. Sal de la app y regresa: pide un toque y sigue. En la última, *Compartir* abre el menú del iPhone con la imagen.
+37. **Enlace**: *Mi código → Compartir* y mándalo por WhatsApp a otro iPhone con Macros. Al tocarlo abre Safari con los pasos: *Copiar enlace*, abre Macros y *Pegar un enlace* (el iPhone pide permiso para pegar). Debe salir la invitación con su nombre.
+38. **Fotos y series de un amigo**: en *Amigos* desliza la foto con el dedo: debe quedarse en cada lámina, sin mover la página ni regresar de pantalla. Abre el entrenamiento, despliega dos ejercicios y toca *Mi estadística*.
+39. **Sin marco blanco**: *Rutina → Agregar ejercicios*, *Registrar* y cualquier otra ventana: al abrir, ningún botón debe salir con un cuadro alrededor.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

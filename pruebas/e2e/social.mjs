@@ -120,7 +120,7 @@ try {
   const social = (await leerFS(`social/${ana}`)).fields;
   ok('Crear perfil: foto comprimida, 3 récords y 5 días, sin datos del cuerpo', val(social.foto).startsWith('data:image/jpeg') && val(social.foto).length < 80000 && Object.keys(val(social.records)).length === 3 && Object.keys(val(social.cal)).length === 5
     && Object.keys(social).sort().join() .replace(',carga', '').replace(',plan', '') === 'bio,cal,foto,modificado,nombre,records,username', Object.keys(social).join());
-  await a.getByRole('link', { name: 'Mi QR' }).click();
+  await a.getByRole('link', { name: 'Mi código' }).click();
   await a.locator('svg.qr').waitFor();
   await capturar(a, carpeta, '92-qr');
   const codigo = val((await leerFS(`users/${ana}/privado/social`)).fields.codigo);
@@ -130,12 +130,12 @@ try {
   await a.getByRole('button', { name: 'Publicar' }).click();
   await a.fill('#pub-texto', 'Buen día <b>de espalda</b>');
   await a.setInputFiles('#pub-archivo', FOTO);
-  await a.locator('#pub-vista img').waitFor();
+  await a.locator('.fotos-publicar img').waitFor();
   await capturar(a, carpeta, '93-publicar');
   await a.locator('#pub-si').click();
   await a.getByText('Publicado: ver en tu perfil').waitFor();
   const pub = await leerFS(`social/${ana}/publicaciones/t4`);
-  ok('Publicar: guarda la mejor serie y no publica las notas', JSON.stringify(pub).includes('Press de banca') && !JSON.stringify(pub).includes('nota privada'));
+  ok('Publicar: guarda las series y no publica las notas', JSON.stringify(pub).includes('Press de banca') && !JSON.stringify(pub).includes('nota privada'));
 
   /* ---------- Beto escanea el QR de Ana ---------- */
   const ruta = join(dir, 'qr.y4m');
@@ -148,8 +148,8 @@ try {
   await b.getByText('@ana.fit ya está en uso').waitFor();
   ok('Un nombre de usuario ocupado se avisa', true);
   await crearPerfil(b, 'beto', 'Beto Ejemplo');
-  await b.getByRole('link', { name: 'Mi QR' }).click();
-  await b.getByRole('button', { name: 'Escanear el de un amigo' }).click();
+  await b.getByRole('link', { name: 'Mi código' }).click();
+  await b.getByRole('button', { name: 'Escanear' }).click();
   await b.locator('.video-escaner').waitFor();
   await b.getByText('Falta que acepte tu solicitud').waitFor({ timeout: 20000 });
   ok('La cámara lee el QR y manda la solicitud', (await b.locator('#enviadas').innerText()).includes('@ana.fit'));
@@ -178,17 +178,17 @@ try {
   await a.getByRole('button', { name: 'Aceptar' }).click();
   await a.locator('.tira-amigos').getByText('beto').waitFor();
 
-  /* ---------- Beto: feed, 💪 y comentario ---------- */
+  /* ---------- Beto: lista, Me gusta y comentario ---------- */
   await b.evaluate(() => dispatchEvent(new CustomEvent('macros-novedades')));   // es lo que hace el aviso de que te aceptaron
   await ir(b, 'amigos');
   await b.locator('.foto-pub img').waitFor();
   ok('Feed: Beto ve la publicación con su foto y el texto sin interpretar', (await b.locator('.publicacion').innerText()).includes('Buen día <b>de espalda</b>'));
-  await b.getByRole('button', { name: 'Dar ánimo' }).click();
-  await b.getByRole('button', { name: 'Comentarios' }).click();
+  await b.getByRole('button', { name: 'Me gusta' }).click();
+  await b.getByRole('button', { name: 'Comentar' }).click();
   await b.getByLabel('Escribe un comentario').fill('¡Bien hecho!');
   await b.getByRole('button', { name: 'Enviar' }).click();
   await b.locator('.comentarios li', { hasText: '¡Bien hecho!' }).waitFor();
-  await b.waitForFunction(() => document.querySelector('[data-animo] span').textContent === '1');
+  await b.waitForFunction(() => document.querySelector('.quienes').textContent === '1');
   await b.waitForTimeout(500);
   await capturar(b, carpeta, '95-feed');
   ok('El ánimo queda guardado a su nombre', val((await leerFS(`social/${ana}/publicaciones/t4`)).fields.animos).join() === beto);
@@ -248,7 +248,7 @@ try {
   await ir(a, 'novedades');
   await a.locator('.novedad').nth(1).waitFor();
   const av = (await a.locator('main').innerText()).replace(/\n/g, ' ');
-  ok('Ana ve quién reaccionó y comentó', av.includes('te dio 💪 en Jalón') && av.includes('comentó en Jalón'), av);
+  ok('Ana ve quién reaccionó y comentó', av.includes('te dio Me gusta en Jalón') && av.includes('comentó en Jalón'), av);
   await a.click('a[data-ruta=perfil]');
   // Al llegar datos nuevos la pantalla se vuelve a dibujar: no debe saltar hacia arriba
   await a.locator('.publicacion').first().waitFor();
@@ -267,7 +267,7 @@ try {
   ok('Perfil se actualiza sin saltar hacia arriba', salto.repinto && salto.y > 200 && salto.menor >= salto.y - 60, JSON.stringify(salto));
   await a.waitForFunction(() => { document.querySelector('.publicacion')?.scrollIntoView(); return document.querySelector('.publicacion .foto-pub img'); });   // la foto se carga al llegar a ella
   await a.locator('.publicacion .foto-pub img').waitFor();
-  ok('Mi perfil solo tiene dos botones', (await a.locator('.acciones-perfil .boton').allInnerTexts()).join() === 'Editar perfil,Mi QR');
+  ok('Mi perfil solo tiene dos botones', (await a.locator('.acciones-perfil .boton').allInnerTexts()).join() === 'Editar perfil,Mi código');
   await a.evaluate(() => scrollTo(0, 0));
   await a.waitForFunction(() => document.querySelector('#n-amigos')?.textContent === '1');
   await capturar(a, carpeta, '99-perfil');

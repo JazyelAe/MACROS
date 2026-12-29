@@ -48,7 +48,7 @@
 | `borrador.js` | IndexedDB `macros-borrador` para el entreno activo y la sesión de sueño abierta. |
 | `auth.js` | Registro, login, recuperación, invitación, eliminación de cuenta. |
 | `pwa.js` | Registro del SW, aviso de versión, pantalla de instalación, Wake Lock. |
-| `social.js` | Usuario, QR, siglas y tonos del calendario, récords públicos, DOTS, tabla y duelo. *(puro)* |
+| `social.js` | Usuario, QR, enlace para agregarse, lo que se publica de un entrenamiento, siglas y tonos del calendario, récords públicos, DOTS, tabla y duelo. *(puro)* |
 | `racha.js` | Racha, semanas cumplidas, cuadrícula y resumen del mes. *(puro)* |
 | `musculos.js` | Qué músculos trabaja cada ejercicio (principal y ayuda) y series por semana. Se calcula al vuelo de los entrenos: no se guarda. *(puro)* |
 | `datos-social.js` | Perfil social, amigos, publicaciones, comentarios, avisos y su borrado. |
@@ -61,7 +61,7 @@
 | `sesion-estado.js` | Entrenamiento en curso: borrador, envío, marcar y editar series, y qué serie toca. Lo comparten la pantalla completa y la burbuja. |
 | `foto.js` | Reduce fotos a JPEG dentro del límite de un documento. |
 | `transicion.js` | Las curvas de la app, el cambio de pantalla con View Transitions y el dibujo que viaja a una hoja. |
-| `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin, widgets; social: social, publicacion, novedades, calendario, comparar. |
+| `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin, widgets; social: social, publicacion (la lista), detalle-publicacion (completa), publicar, estadistica, novedades, calendario, comparar. |
 | `ui/deslizar.js`, `ui/arrastrar.js`, `ui/barras.js`, `ui/numeros.js`, `ui/camino.js`, `ui/vacio.js` | Piezas que comparten varias pantallas: deslizar de lado, ordenar con el dedo, 14 barras, números que ruedan, el camino de una meta y la pantalla sin datos. |
 
 Los módulos *puros* no tocan DOM ni red: se prueban con `node --test`.
@@ -124,9 +124,9 @@ Lo social vive aparte, para que las reglas de `users/` no cambien (pensado para 
 social/{uid}                        username, nombre, bio, foto (JPEG ≤80 KB), records:{id:{n,kg,rm,f,a?,pts?}} (a = kg de hace 30 días), cal:{fecha:rutina},
                                     carga:{fecha:[series,kg,min]}, plan:[{desde,d:'1245'}] (días que tocan), vitrina:[≤3 ids],
                                     usernameDesde? (cuándo cambió de nombre), usernameAntes? (el que dejó)
-  /publicaciones/{entreno}          fecha, rutina, texto, ejercicios[], foto:bool, animos:[uid], ts
+  /publicaciones/{entreno}          fecha, rutina, texto, ejercicios:[{id,n,series,valor,unidad,reps,record,tiempo?,sets:[{v,r,u?,rec?}]}], foto:bool, fotos? (2 o 3), animos:[uid], ts
     /comentarios/{id}               uid, username, texto, ts
-  /fotos/{entreno}                  datos (JPEG ≤420 KB); aparte, para bajarla solo al verla
+  /fotos/{entreno}[_2|_3]           datos (JPEG ≤420 KB); aparte, para bajar cada una solo al verla
   /avisos/{id}                      buzón: tipo (animo, comentario, respuesta, amistad, nombre), uid, username, pub, de?, rutina?, texto?, ts, visto?; lo llenan los amigos
                                     y solo su dueño lo lee y lo marca como visto. El id de un comentario es el de su aviso
 usernames/{nombre}                  uid (reserva; no se puede listar), dejado? (cuándo se dejó: 15 días después queda libre)
@@ -240,9 +240,9 @@ Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con bue
 - **Avisos**: Cloud Messaging con el service worker de la app (mensajes de datos). Un disparador de Apps Script los domingos a las 7 p. m. arma un solo aviso por persona, sin peso ni grasa. La regla de "3 semanas sin cambios" está en los dos lados y una prueba compara que respondan igual. La clave pública de avisos la entrega el servidor.
 
 ## 14. Avisos de amigos
-- **Buzón**: quien da 💪, comenta, responde o acepta deja un documento en `social/{uid}/avisos` de cada persona (las reglas exigen que sean amigos y que vaya a su nombre). Lleva lo necesario para leerse sin abrir nada: quién, en qué entrenamiento y el principio del texto. Borrar el comentario o quitar el 💪 retira el aviso.
+- **Buzón**: quien da Me gusta, comenta, responde o acepta deja un documento en `social/{uid}/avisos` de cada persona (las reglas exigen que sean amigos y que vaya a su nombre). Lleva lo necesario para leerse sin abrir nada: quién, en qué entrenamiento y el principio del texto. Borrar el comentario o quitar el Me gusta retira el aviso.
 - **A dónde lleva** (`destinoAviso` en `social.js`): `#/publicacion/{dueño}/{id}/{comentario}` o `…/animos`, y `#/persona/{uid}` para amistades. `ui/novedades.js` pinta la lista y la publicación suelta; `pintarPublicaciones` con `detalle` espera a que carguen la foto y los comentarios para dejar lo resaltado a la vista.
-- **Visto**: se marca al enseñar la lista o al abrir la publicación por cualquier camino. Los 💪 de una misma publicación se juntan (`agruparAvisos`), y el número cuenta lo que se ve. A los 60 días se borran.
+- **Visto**: se marca al enseñar la lista o al abrir la publicación por cualquier camino. Los Me gusta de una misma publicación se juntan (`agruparAvisos`), y el número cuenta lo que se ve. A los 60 días se borran.
 - **Número del ícono** (`numeroIcono` en `avisos.js`): la suma de lo que la app señala adentro, la campana y la pesa del asistente.
 - **Al teléfono**: la app pide `avisarAmigos` con el id del aviso ya guardado; Apps Script lo busca en el buzón, revisa que sea de quien lo pide y redacta el texto. Uno por aviso cada 6 horas y 40 al día por persona. La respuesta no dice quién tiene avisos.
 - **Tocar el aviso**: `sw.js` solo acepta destinos de la app, lo guarda en la caché `macros-destino` y abre la dirección o manda un mensaje. La app lo recoge al arrancar y al volver (`destino.js`), porque el iPhone a veces abre en la pantalla de inicio o no entrega el mensaje. Los dos caminos llevan la misma marca de tiempo: un toque se atiende una vez, y si esa publicación ya estaba abierta se vuelve a cargar.
@@ -295,3 +295,11 @@ Se cambia una vez cada 15 días y lo cuidan las reglas, no la pantalla. En un so
 - **Dibujo** (`ui/resumen-dibujo.js`, se baja al abrirlo): un lienzo de 390 × 844 y unos cuantos textos. Cada pantalla se dibuja a partir del segundo en que va la música, así que se puede detener, repetir o empezar en cualquier punto. Lo caro (resplandores, rayos, el cuerpo encendido) se calcula una vez en hojas aparte mientras se ve el letrero. 60 cuadros por segundo en las once con una tarjeta gráfica integrada de 2013; si un teléfono no alcanza, baja la nitidez del dibujo.
 - **Música** (`audio/resumen`, 2 MB): original, compuesta con código a 126 pulsos por minuto. Cada parte dura cuatro compases (7.62 s) más su cola. Como cada navegador le agrega un silencio distinto al principio de un AAC, los archivos traen una marca de 1 ms a los 0.05 s: `Musica.parte` la busca y desde ahí cuenta. La que sigue se programa en el reloj del audio y entra encima de la cola de la anterior. Usa la sesión `playback`: suena con el iPhone en silencio y pausa lo que se estuviera oyendo; al cerrar se devuelve. Si el teléfono no la deja sonar, se ve igual con el reloj normal.
 - **Tarjeta**: `imagenTarjeta` la dibuja a 1080 × 1920 en cuanto aparece, para que *Compartir* la mande dentro del mismo toque.
+
+## 22. Lo que publica un amigo
+- **La lista** (`ui/publicacion.js`): cada ejercicio con cuántas series lleva. Con fotos, un carrete nativo (`scroll-snap`) cuya segunda lámina es esa lista; la primera foto se baja al acercarse y las demás al deslizar. Tocar el entrenamiento abre `#/publicacion/{dueño}/{id}`, la misma dirección de los avisos.
+- **Completa** (`ui/detalle-publicacion.js`): `seriesDe` (`social.js`) dice cómo leer las series (kg, lb, segundos, sin peso). La serie blanca es la que rompió el récord de peso o de 1RM (`resumen.recsDe` del entreno); el de volumen es de todas y va junto al nombre. La animación se carga al desplegar y se suelta al cerrar o al salir de la vista (`moverAlVer` en `ui/ilustracion.js`).
+- **Mi estadística** (`ui/estadistica.js`): sale de los entrenos de los últimos 180 días guardados en el teléfono (`mejorPorDia` en `fuerza.js`) y de los récords públicos del amigo. No escribe nada.
+- **Publicaciones de antes de la v29**: solo traían la mejor serie. `completarPublicaciones` corre una vez por teléfono, a los 12 s de abrir, y las llena con el historial de su dueño; la regla solo le deja cambiar `ejercicios`.
+- **Enlace para agregarse**: `…/#/amigo/{código}/{usuario}`. Lleva el mismo código del QR y no agrega a nadie: abre una pantalla que manda la solicitud. El usuario va solo para mostrarlo antes de entrar; ya adentro se lee de `codigos/`. En Safari del iPhone, `pantallaInvitado` explica cómo copiarlo y pegarlo en la app instalada, porque iOS no abre enlaces en ella.
+- **Marco blanco al abrir una ventana**: `showModal()` enfoca el primer botón y, si antes no había nada enfocado (en el iPhone, casi siempre), el navegador le pinta el marco del teclado. `abrirModal` lleva el foco al título, y el marco solo se pinta con `data-teclado` en `<html>`, que se pone al usar teclado y se quita al tocar.

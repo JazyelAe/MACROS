@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { epley, pesosHD, sugerencia, actualizarRecords } from '../../js/fuerza.js';
+import { epley, pesosHD, sugerencia, actualizarRecords, mejorPorDia, rayas } from '../../js/fuerza.js';
 
 test('1RM Epley solo con 1–12 reps', () => {
   assert.equal(epley(100, 1), 100);
@@ -59,4 +59,14 @@ test('récords: peso, 1RM y volumen de sesión; ignora calentamiento', () => {
   const r2 = actualizarRecords(r1.records, [{ tipo: 'fallo', kg: 100, reps: 9, hecha: true }], '2026-12-08');
   assert.deepEqual(r2.nuevos, ['unoRM']);
   assert.equal(r2.records.pesoKg, 100);
+});
+test('lo mejor de cada día con un ejercicio', () => {
+  const e = (fecha, ...l) => ({ fecha, ejercicios: Object.fromEntries(l.map(([id, ...series], k) => [`e${k}`, { ejercicioId: id, series: Object.fromEntries(series.map(([kg, reps, x = {}], i) => [i, { hecha: true, tipo: 'normal', kg, reps, ...x }])) }])) });
+  const l = [e('2026-12-08', ['b-1', [80, 5], [80, 8], [70, 12]]), e('2026-12-01', ['b-1', [200, 1, { tipo: 'calentamiento' }], [75, 8], [99, 3, { hecha: false }]], ['b-2', [150, 5]]), e('2026-12-08', ['b-1', [82.5, 3]]), e('2026-12-10', ['b-2', [1, 1]]), { fecha: '2026-12-11' }];
+  assert.deepEqual(mejorPorDia(l, 'b-1'), [{ fecha: '2026-12-01', kg: 75, reps: 8 }, { fecha: '2026-12-08', kg: 82.5, reps: 3 }]);
+  assert.deepEqual(mejorPorDia([e('2026-12-01', ['b-3', [null, 10], [0, 14]])], 'b-3'), [{ fecha: '2026-12-01', kg: 0, reps: 14 }]);   // sin peso cuentan las repeticiones
+});
+test('rayas de la gráfica: redondas, de 2 a 5 y sin salirse', () => {
+  assert.deepEqual(rayas(50.6, 72.5), [60, 70]);
+  for (const [a, b] of [[0, 1], [50, 72.5], [9, 15], [100, 260], [38.5, 41], [0, 1000]]) { const l = rayas(a, b); assert.ok(l.length >= 1 && l.length <= 5 && l[0] >= a && l.at(-1) <= b, `${a}-${b}: ${l}`); }
 });

@@ -4,14 +4,15 @@ import { $, esc, toast, mensajeError, ICONOS } from './util.js';
 import { registrarSW, esIOS, instalada } from './pwa.js';
 import { alCambiarSesion, claims as leerClaims, comprobarCuenta, saliendo } from './auth.js';
 import { abrirPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync, selloDeCambios } from './datos.js';
-import { pantallaSinConfig, pantallaInstalar, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
+import { pantallaSinConfig, pantallaInstalar, pantallaInvitado, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
 import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
 import { pantallaApariencia } from './ui/apariencia.js';
-import { pantallaPerfil, pantallaEditarPerfil, pantallaQR, pantallaAmigos, pantallaPersona, etiquetaCampana } from './ui/social.js';
+import { pantallaPerfil, pantallaEditarPerfil, pantallaQR, pantallaAmigos, pantallaPersona, pantallaInvitacionAmigo, etiquetaCampana } from './ui/social.js';
 import { pantallaComparar } from './ui/comparar.js';
 import { pantallaNovedades, pantallaPublicacion, pantallaAvisos } from './ui/novedades.js';
-import { novedades, olvidarSocial } from './datos-social.js';
+import { novedades, olvidarSocial, completarPublicaciones } from './datos-social.js';
+import { invitacionDe } from './social.js';
 import { pantallaAdmin } from './ui/admin.js';
 import { pantallaEntreno, pantallaHistorial } from './ui/entreno.js';
 import { pantallaTerminado } from './ui/terminado.js';
@@ -46,6 +47,10 @@ import { actualizarWidget } from './datos-widget.js';
 import { rutinas } from './datos-entreno.js';
 import { pantallaConfiguracion, pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
 
+// El marco del foco es para quien usa teclado. Al tocar, el iPhone también lo pinta en el botón que la app enfoca por su cuenta: ahí estorba (css/app.css).
+addEventListener('keydown', (e) => { if (e.key === 'Tab' || (/^(Arrow|Enter$|Escape$| $)/.test(e.key) && !e.target.matches?.('input, textarea'))) document.documentElement.dataset.teclado = ''; }, true);
+addEventListener('pointerdown', () => { delete document.documentElement.dataset.teclado; }, true);
+
 const main = $('#app');
 const barra = $('#barra-superior');
 const pestanas = $('#pestanas');
@@ -60,11 +65,12 @@ const RUTAS = {
   perfil: { titulo: 'Perfil', icono: ICONOS.perfil, pantalla: pantallaPerfil, pestana: true },
   configuracion: { titulo: 'Configuración', pantalla: pantallaConfiguracion, pestanaDe: 'perfil' },
   'editar-perfil': { titulo: 'Editar perfil', pantalla: pantallaEditarPerfil, pestanaDe: 'perfil' },
-  qr: { titulo: 'Mi QR', pantalla: pantallaQR, pestanaDe: 'perfil' },
+  qr: { titulo: 'Mi código', pantalla: pantallaQR, pestanaDe: 'perfil' },
+  amigo: { titulo: 'Invitación', pantalla: pantallaInvitacionAmigo, pestanaDe: 'perfil' },
   amigos: { titulo: 'Amigos', pantalla: pantallaAmigos, pestanaDe: 'perfil' },
   persona: { titulo: 'Perfil', pantalla: pantallaPersona, pestanaDe: 'perfil' },
   novedades: { titulo: 'Novedades', pantalla: pantallaNovedades, pestanaDe: 'perfil' },
-  publicacion: { titulo: 'Publicación', pantalla: pantallaPublicacion, pestanaDe: 'perfil' },
+  publicacion: { titulo: 'Entrenamiento', pantalla: pantallaPublicacion, pestanaDe: 'perfil' },
   avisos: { titulo: 'Avisos', pantalla: pantallaAvisos, pestanaDe: 'perfil' },
   widgets: { titulo: 'Widgets', pantalla: pantallaWidgets, pestanaDe: 'perfil' },
   comparar: { titulo: 'Comparar', pantalla: pantallaComparar, pestanaDe: 'perfil' },
@@ -118,6 +124,7 @@ function modoApp() {
   setTimeout(() => revisarNovedades(true), 1200);
   setTimeout(() => { if (ctx.usuario) rutinas(ctx.usuario.uid, { rapida: true }).then((l) => guardarMovimientos(l.flatMap((r) => (r.ejercicios || []).map((e) => e.ejercicioId)))).catch((e) => console.warn('Movimientos:', e)); }, 9000);
   setTimeout(() => { if (ctx.usuario) refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message)); }, 4000);
+  setTimeout(() => { if (ctx.usuario) completarPublicaciones(ctx.usuario.uid).catch((e) => console.warn('Series por publicar:', e.code || e)); }, 12000);
   alDiaWidget(7000);
   abrirDesdeAviso();
   if (anioDelResumen(fechaLocal())) setTimeout(trasCarga, 1500, () => ofrecerResumen(ctx, () => visita.ruta === 'hoy').catch((e) => console.warn('Resumen del año:', e)));
@@ -160,7 +167,7 @@ navigator.serviceWorker?.addEventListener('message', (ev) => {
   if (tipo === 'novedad') dispatchEvent(new CustomEvent('macros-novedades'));   // además, lo guardado de los amigos ya no vale
 });
 
-/* Solicitudes, 💪 y comentarios sin ver: se revisan al abrir y al volver a la app (como mucho cada 2 minutos) y cuando llega un aviso al teléfono. */
+/* Solicitudes, Me gusta y comentarios sin ver: se revisan al abrir y al volver a la app (como mucho cada 2 minutos) y cuando llega un aviso al teléfono. */
 let ultimaRevision = 0;
 async function revisarNovedades(ya = false) {
   if (!ctx.perfil || (!ya && Date.now() - ultimaRevision < 120000)) return;
@@ -386,8 +393,8 @@ function poner(esta, cont, y, { sello, cuando, previo = null }) {
   conTransicion(paso, () => {
     if (puesta.cont !== cont) return;   // ya se fue a otra
     const titulo = $('#titulo-pantalla'), volver = $('#volver');
-    titulo.textContent = info.titulo;
-    titulo.classList.toggle('largo', info.titulo.length > 13);   // completo, en vez de cortado con puntos
+    titulo.textContent = cont.dataset.titulo || info.titulo;
+    titulo.classList.toggle('largo', titulo.textContent.length > 13);   // completo, en vez de cortado con puntos
     volver.hidden = !info.pestanaDe;
     volver.href = `#/${info.pestanaDe || esta.ruta}`;
     volver.setAttribute('aria-label', 'Volver');
@@ -542,7 +549,8 @@ function iniciar() {
   if (window.top !== window.self) { main.innerHTML = `<section class="tarjeta vidrio pila"><h2>Abre Macros en su propia ventana</h2><a class="boton primario bloque" href="./" target="_blank" rel="noopener">Abrir Macros</a></section>`; cerrarCarga(); return; }
   if (!listo) { pantallaSinConfig(main); cerrarCarga(); return; }
   if (esIOS() && !instalada() && sessionStorage.getItem('macros-seguir-navegador') !== '1') {
-    pantallaInstalar(main, () => { sessionStorage.setItem('macros-seguir-navegador', '1'); iniciar(); });
+    const invita = invitacionDe(location.hash), seguir = () => { sessionStorage.setItem('macros-seguir-navegador', '1'); iniciar(); };
+    if (invita) pantallaInvitado(main, invita, seguir); else pantallaInstalar(main, seguir);
     cerrarCarga();
     return;
   }

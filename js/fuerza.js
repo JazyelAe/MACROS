@@ -41,6 +41,23 @@ export function sugerencia(historial, [min, max], incremento) {
   return { accion: 'mantener', valor: u.valor, motivo: `Mantén ${u.valor} y busca ${max} reps` };
 }
 
+/** Lo mejor de cada día con ese ejercicio, del más antiguo al más reciente: [{ fecha, kg, reps }]. Sin peso, cuentan las repeticiones. */
+export function mejorPorDia(entrenos, id) {
+  const dias = {};
+  for (const e of entrenos) for (const ej of Object.values(e.ejercicios || {})) if (ej.ejercicioId === id) for (const s of Object.values(ej.series || {})) {
+    if (!s.hecha || s.tipo === 'calentamiento' || !(s.reps > 0)) continue;
+    const kg = s.kg || 0, m = dias[e.fecha];
+    if (!m || kg > m.kg || (kg === m.kg && s.reps > m.reps)) dias[e.fecha] = { fecha: e.fecha, kg, reps: s.reps };
+  }
+  return Object.values(dias).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+/** Números redondos que caben entre dos valores, para las rayas de una gráfica: de 2 a 5. */
+export function rayas(min, max) {
+  const paso = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 500].find((p) => (max - min) / p <= 4) || 1000, l = [];
+  for (let v = Math.ceil(min / paso) * paso; v <= max + 1e-9; v += paso) l.push(Math.round(v * 100) / 100);
+  return l;
+}
+
 /** Actualiza los récords de un ejercicio con las series hechas de una sesión (sin calentamiento). */
 export function actualizarRecords(records = {}, series, fecha) {
   const efectivas = series.filter((s) => s.hecha && s.tipo !== 'calentamiento' && s.kg >= 0 && s.reps > 0);

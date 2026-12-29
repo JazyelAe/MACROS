@@ -22,6 +22,9 @@ export function abrirModal(html, alMontar, clase = '', alCerrar) {
   d.addEventListener('click', (e) => { if (e.target === d) fuera(); });   // tocar fuera cierra
   d.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', cerrar));
   d.showModal();
+  // Al abrirse, el navegador enfoca el primer botón y el iPhone le pinta un marco blanco. El foco va al título, que además es lo primero que debe leerse;
+  // en las preguntas se queda en Cancelar: con un teclado, Enter no debe borrar nada. Ahí el marco lo quita css/app.css mientras no se use teclado.
+  if (!/\bconfirma\b/.test(clase) && !document.activeElement?.matches('input, select, textarea')) { const a = titulo || d; a.tabIndex = -1; a.focus({ preventScroll: true }); }
   const corto = sinMovimiento();
   if (centro || corto) d.animate([{ opacity: 0, transform: corto ? 'none' : 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: corto ? 120 : 180, easing: ENTRA });
   else d.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 320, easing: ENTRA });

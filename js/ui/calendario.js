@@ -88,7 +88,7 @@ export function calendarioPropio(cont, uid, rutinas) {
         const ejs = Object.values(e.ejercicios || {}).sort((a, b) => a.orden - b.orden).map((x) => [x, Object.values(x.series || {}).filter((s) => s.hecha).length]).filter(([, n]) => n);
         return `<p class="suave chico">${esc(e.rutinaNombre || 'Entrenamiento')} · ${e.resumen?.minutos ?? '–'} min</p>
           <div class="ejs">${ejs.map(([x, n]) => `<div>${miniatura(ejercicios.find((b) => b.id === x.ejercicioId))}<span>${esc(x.nombre)}</span><b>${n} ${n === 1 ? 'serie' : 'series'}</b></div>`).join('')}</div>
-          <a class="enlace subrayado chico" href="#/historial/${esc(e.id)}">Ver entrenamiento</a>`;
+          <a class="discreto" href="#/historial/${esc(e.id)}">Ver entrenamiento</a>`;
       }).join('')}`;
     }
   });

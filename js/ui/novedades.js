@@ -1,7 +1,8 @@
-// Novedades: lo que hicieron tus amigos. Cada una lleva a donde pasó: la publicación, con ese comentario o esos 💪 resaltados. También los
+// Novedades: lo que hicieron tus amigos. Cada una lleva a donde pasó: la publicación, con ese comentario o esos Me gusta resaltados. También los
 // avisos que llegan al teléfono.
-import { esc, conCarga, toast, mensajeError, ICONOS, explica } from '../util.js';
+import { esc, conCarga, toast, mensajeError, ICONOS, explica, ponerTitulo } from '../util.js';
 import { avatar, pintarPublicaciones } from './publicacion.js';
+import { pintarEjercicios } from './detalle-publicacion.js';
 import { conPerfil, htmlSolicitudes, activarSolicitudes } from './social.js';
 import { leerSocial, leerAvisos, solicitudesRecibidas, marcarVistos, marcarVistosDe, borrarAvisosViejos, leerPublicacion, amigos } from '../datos-social.js';
 import { agruparAvisos, nombrar, queHizo, destinoAviso, hace } from '../social.js';
@@ -32,7 +33,7 @@ export async function pantallaNovedades(main, ctx) {
     <span class="renglon-texto"><span><b>${esc(nombrar(g.quienes))}</b> ${esc(queHizo(g))}</span>${g.texto && g.tipo !== 'nombre' ? `<q>${esc(g.texto)}</q>` : ''}<small>${esc(hace(g.ts))}</small></span>${g.visto ? '' : '<i class="punto" role="img" aria-label="Sin ver"></i>'}</a>`;
   const bloque = (titulo, l) => (l.length ? `<section class="tarjeta vidrio renglones"><h2 class="cab-lista">${titulo}</h2>${l.map(fila).join('')}</section>` : '');
   main.innerHTML = `${htmlSolicitudes(rec)}${bloque('Nuevas', nuevas)}<div id="al-telefono"></div>${bloque(nuevas.length ? 'Anteriores' : 'Lo más reciente', antes)}
-    ${rec.length || grupos.length ? '' : htmlVacio('Aquí verás quién te da 💪, te comenta o acepta tu solicitud.', otros.length ? '<a class="boton primario" href="#/amigos">Ver a mis amigos</a>' : '<a class="boton primario" href="#/qr">Agregar un amigo</a>')}`;
+    ${rec.length || grupos.length ? '' : htmlVacio('Aquí verás a quién le gusta lo que publicas, quién te comenta y quién acepta tu solicitud.', otros.length ? '<a class="boton primario" href="#/amigos">Ver a mis amigos</a>' : '<a class="boton primario" href="#/qr">Agregar un amigo</a>')}`;
   activarSolicitudes(main, uid, rec, () => { if (main.isConnected) pantallaNovedades(main, ctx); avisarNovedades(); });
   ofrecerTelefono(main.querySelector('#al-telefono'), uid);
 
@@ -47,13 +48,13 @@ async function ofrecerTelefono(caja, uid) {
   if (estadoAvisos(uid, 'amigos') !== 'apagado' || localStorage.getItem(NO_GRACIAS)) return;
   const vapid = await claveAvisos();
   if (!vapid || !caja.isConnected) return;
-  caja.innerHTML = `<section class="tarjeta vidrio oferta-avisos">${ICONOS.campana}<div><b>Que te lleguen al teléfono</b><p class="suave chico">Cuando un amigo te dé 💪 o te comente, aunque tengas la app cerrada.</p>
+  caja.innerHTML = `<section class="tarjeta vidrio oferta-avisos">${ICONOS.campana}<div><b>Que te lleguen al teléfono</b><p class="suave chico">Cuando a un amigo le guste lo que publicas o te comente, aunque tengas la app cerrada.</p>
     <div class="fila"><button type="button" class="boton" id="ahora-no">Ahora no</button><button type="button" class="boton primario" id="ahora-si">Activar</button></div></div></section>`;
   caja.querySelector('#ahora-no').addEventListener('click', () => { localStorage.setItem(NO_GRACIAS, '1'); caja.innerHTML = ''; toast('Los puedes activar en Configuración › Avisos', 'info'); });
   caja.querySelector('#ahora-si').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await activarAvisos(uid, vapid, 'amigos'); caja.innerHTML = ''; toast('Listo, te avisaremos'); }));
 }
 
-/* ---------- Una publicación, abierta desde un aviso ---------- */
+/* ---------- Una publicación completa: al tocarla en la lista o desde un aviso ---------- */
 const esId = (x) => /^[\w-]{1,128}$/.test(x || '');
 export async function pantallaPublicacion(main, ctx) {
   const uid = ctx.usuario.uid, [de, id, ver] = ctx.params, yo = await conPerfil(main, ctx);
@@ -64,13 +65,16 @@ export async function pantallaPublicacion(main, ctx) {
     main.innerHTML = `<section class="tarjeta vidrio pila"><h2 style="margin:0">Ya no está disponible</h2><p class="suave" style="margin:0">Se quitó la publicación, o ya no son amigos.</p><a class="boton primario bloque" href="#/novedades">Ver novedades</a></section>`;
     return;
   }
-  main.innerHTML = '';
-  await pintarPublicaciones(main, [p], { [de]: autor }, { uid, username: yo.username }, () => { location.hash = '#/perfil'; }, { ver });
+  const quien = { uid, username: yo.username }, arriba = document.createElement('div'), ejs = document.createElement('div');
+  await pintarPublicaciones(arriba, [p], { [de]: { ...autor, uid: de } }, quien, () => { location.hash = '#/perfil'; }, { ver });
+  await pintarEjercicios(ejs, p, autor, quien, ctx.perfil);
+  main.replaceChildren(arriba, ejs);
+  ponerTitulo(main, p.rutina || 'Entrenamiento');
 }
 
 /* ---------- Avisos al teléfono ---------- */
 const TIPOS = [
-  ['amigos', 'Lo que hacen tus amigos', '💪, comentarios, respuestas y solicitudes'],
+  ['amigos', 'Lo que hacen tus amigos', 'Me gusta, comentarios, respuestas y solicitudes'],
   ['semana', 'Resumen de la semana', 'Los domingos en la noche']
 ];
 export async function pantallaAvisos(main, ctx) {

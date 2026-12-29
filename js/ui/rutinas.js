@@ -1,6 +1,6 @@
 // Rutinas, biblioteca de ejercicios y ejercicios propios.
 import { htmlCarga } from './carga.js';
-import { esc, conCarga, toast, explica } from '../util.js';
+import { esc, conCarga, toast, explica, ICONOS } from '../util.js';
 import { sinMovimiento, SUAVE } from '../transicion.js';
 import { ordenable } from './arrastrar.js';
 import { catalogo, rutinas, guardarRutina, borrarRutina, guardarEjercicio, biblioteca, valoresPorEquipo } from '../datos-entreno.js';
@@ -53,7 +53,7 @@ export async function elegirEjercicio(ctx, alElegir, { varios = true } = {}) {
   const elegidos = [];
   abrirModal(`
     <div class="picker-cab">
-      <div class="fila entre"><button class="enlace" data-cerrar>Cancelar</button><h2 style="margin:0">${varios ? 'Agregar ejercicios' : 'Elegir ejercicio'}</h2><button class="enlace" id="crear">Crear</button></div>
+      <div class="fila entre titulo-picker"><button type="button" class="boton redondo" data-cerrar aria-label="Cancelar">${ICONOS.cerrar}</button><h2>${varios ? 'Agregar ejercicios' : 'Elegir ejercicio'}</h2><button type="button" class="boton redondo" id="crear" aria-label="Crear ejercicio">${ICONOS.mas}</button></div>
       ${filtro.html}
     </div>
     <div class="picker-lista" id="lista"></div>
@@ -72,7 +72,7 @@ export async function elegirEjercicio(ctx, alElegir, { varios = true } = {}) {
       const y = caja.scrollTop;
       const f = lista.filter(filtro.pasa);
       caja.innerHTML = (filtro.vacio && usados.length ? `<h3>Usados hace poco</h3>${usados.map(fila).join('')}<h3>Todos</h3>` : '')
-        + (f.map(fila).join('') || '<p class="suave">Sin resultados. Cambia los filtros o toca Crear.</p>');
+        + (f.map(fila).join('') || '<p class="suave">Sin resultados. Cambia los filtros o créalo con el botón +.</p>');
       caja.scrollTop = y;
       moverVisibles(caja);
       d.querySelector('.picker-pie').hidden = !elegidos.length;

@@ -96,7 +96,7 @@ export function htmlSueno(perfil, dia) {
     : min ? `Anoche: ${formatoHM(min)}${dia.sueno?.calidad ? `, calidad ${dia.sueno.calidad}/5` : ''}` : 'Sin registro de anoche';
   return `<div class="renglon"><a class="renglon-texto" href="#/sueno"><b>Sueño <span class="suave" aria-hidden="true">›</span></b><small>${texto}</small></a>
       ${abierto ? '<button class="boton primario chico" id="desperte">Desperté</button>' : `<button class="boton chico" id="dormir" aria-label="Me voy a dormir">${ICONOS.luna} Dormir</button>`}</div>
-    ${abierto ? '<button class="enlace subrayado chico" id="cancelar-sueno" style="padding-top:0">Cancelar (lo toqué por error)</button>' : ''}`;
+    ${abierto ? '<button type="button" class="discreto" id="cancelar-sueno">Cancelar (lo toqué por error)</button>' : ''}`;
 }
 
 export function activarSueno(cont, ctx, alCambiar) {

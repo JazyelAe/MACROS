@@ -206,7 +206,7 @@ export async function terminar(uid, perfil) {
     guardarEjercicio(uid, ej.ejercicioId, actualizado);
   }
   r.records = recordsNuevos.reduce((n, x) => n + x.nuevos.length, 0);
-  if (recordsNuevos.length) r.recs = recordsNuevos.map((x) => x.id);   // para señalarlos si se publica
+  if (recordsNuevos.length) { r.recs = recordsNuevos.map((x) => x.id); r.recsDe = Object.fromEntries(recordsNuevos.map((x) => [x.id, x.nuevos])); }   // para señalarlos si se publica, y en qué serie
   actualizarEntreno(uid, id, { estado: 'terminado', fin, resumen: r });
   sumarAlDia(uid, sesion.fecha, id, r);   // el día guarda el resumen completo: los reportes solo leen días
   alTerminar(uid, perfil, sesion).catch((e) => console.warn('Perfil social sin actualizar:', e));

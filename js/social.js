@@ -1,5 +1,6 @@
 // Lo social que no toca la red: nombres de usuario, código QR, calendario por rutina, récords públicos y comparaciones.
 import { sumarDias, diaSemana, esFecha } from './fechas.js';
+import { epley } from './fuerza.js';
 
 /* ---------- Lo que llega de otras personas ---------- */
 // Las reglas de Firebase revisan quién escribe, qué campos y su tamaño, pero no cada dato de adentro. Aquí todo queda del tipo que la app
@@ -31,9 +32,11 @@ export function socialLimpio(s) {
 export function publicacionLimpia(p) {
   return {
     id: p.id, uid: p.uid, fecha: esFecha(p.fecha) ? p.fecha : '', rutina: frase(p.rutina, 60), texto: frase(p.texto, 300), minutos: cifra(p.minutos), series: cifra(p.series), volumenKg: cifra(p.volumenKg),
-    foto: p.foto === true, animos: lista(p.animos).filter((u) => typeof u === 'string'), ts: Number.isFinite(p.ts) ? p.ts : 0,
+    foto: p.foto === true, fotos: p.foto === true ? ([2, 3].includes(p.fotos) ? p.fotos : 1) : 0, animos: lista(p.animos).filter((u) => typeof u === 'string'), ts: Number.isFinite(p.ts) ? p.ts : 0,
     ejercicios: lista(p.ejercicios).filter((e) => e && typeof e === 'object').map((e) => ({
-      id: frase(e.id, 80), n: frase(e.n, 60), series: cifra(e.series), valor: cifra(e.valor), unidad: e.unidad === 'lb' ? 'lb' : 'kg', reps: cifra(e.reps), record: e.record === true
+      id: frase(e.id, 80), n: frase(e.n, 60), series: cifra(e.series), valor: cifra(e.valor), unidad: e.unidad === 'lb' ? 'lb' : 'kg', reps: cifra(e.reps), record: e.record === true,
+      ...(['s', 'min'].includes(e.tiempo) ? { tiempo: e.tiempo } : {}),
+      ...(Array.isArray(e.sets) ? { sets: e.sets.filter((s) => s && cifra(s.r)).slice(0, 40).map((s) => ({ v: cifra(s.v), r: s.r, ...(s.u === 'lb' ? { u: 'lb' } : {}), ...(s.rec === true ? { rec: true } : {}) })) } : {})   // las de antes solo traían la mejor
     }))
   };
 }
@@ -46,7 +49,7 @@ export function avisoLimpio(a) {
   return { id: a.id, tipo: a.tipo, uid: a.uid, username: frase(a.username, 20), ts: Number.isFinite(a.ts) ? a.ts : 0, visto: a.visto === true, ...(SIN_PUB.includes(a.tipo) ? {} : { pub: a.pub }),
     ...(typeof a.de === 'string' && a.de ? { de: a.de } : {}), rutina: frase(a.rutina, 60), texto: frase(a.texto, 120) };
 }
-/** Para mostrarlos, del más nuevo al más viejo: los 💪 de una misma publicación van juntos y lo demás, uno por uno. */
+/** Para mostrarlos, del más nuevo al más viejo: los Me gusta de una misma publicación van juntos y lo demás, uno por uno. */
 export function agruparAvisos(avisos) {
   const grupos = [], juntos = {};
   for (const a of [...avisos].sort((x, y) => y.ts - x.ts)) {
@@ -63,13 +66,13 @@ export const nombrar = (q) => (q.length < 3 ? q.map((x) => `@${x.username}`).joi
 /** Lo que hizo, para leerse después del nombre. */
 export function queHizo(g) {
   const donde = g.rutina ? ` en ${g.rutina}` : '';
-  if (g.tipo === 'animo') return `te ${g.quienes.length > 1 ? 'dieron' : 'dio'} 💪${donde}`;
+  if (g.tipo === 'animo') return `te ${g.quienes.length > 1 ? 'dieron' : 'dio'} Me gusta${donde}`;
   if (g.tipo === 'comentario') return donde ? `comentó${donde}` : 'comentó tu publicación';
   if (g.tipo === 'respuesta') return `${g.uid === g.de ? 'te respondió' : 'también comentó'}${donde}`;
   if (g.tipo === 'nombre') return `ahora es @${g.username}`;
   return 'aceptó tu solicitud';
 }
-/** A dónde lleva: la publicación con ese comentario o con quienes dieron 💪, o el perfil del amigo nuevo. */
+/** A dónde lleva: la publicación con ese comentario o con quienes le dieron Me gusta, o el perfil del amigo nuevo. */
 export const destinoAviso = (g, yo) => (SIN_PUB.includes(g.tipo) ? `#/persona/${encodeURIComponent(g.uid)}`
   : `#/publicacion/${encodeURIComponent(g.de || yo)}/${encodeURIComponent(g.pub)}/${g.tipo === 'animo' ? 'animos' : encodeURIComponent(g.id)}`);
 
@@ -96,6 +99,13 @@ export const textoQR = (codigo) => PREFIJO_QR + codigo;
 export function codigoDeQR(texto) {
   const m = new RegExp(`^${PREFIJO_QR}([A-Za-z0-9]{24})$`).exec(String(texto || '').trim());
   return m ? m[1] : null;
+}
+/** Enlace para agregarte: lleva tu código, y tu nombre solo para mostrarlo. `base`: dónde vive la app. */
+export const enlaceDe = (base, codigo, username) => `${base}#/amigo/${codigo}/${username}`;
+/** Lo que se pega puede ser el enlace solo, el mensaje completo o el texto del QR. → { codigo, username } o null. */
+export function invitacionDe(texto) {
+  const t = String(texto || ''), m = /#\/amigo\/([A-Za-z0-9]{24})(?:\/([a-z0-9._]{3,20}))?(?![A-Za-z0-9])/.exec(t), codigo = m?.[1] || codigoDeQR(t);
+  return codigo ? { codigo, username: (m?.[2] || '').replace(/\.+$/, '') } : null;
 }
 /** Id de una amistad: siempre el mismo para los dos. */
 export const idPar = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
@@ -183,18 +193,27 @@ export function duelo(a, b, medida) {
 }
 
 /* ---------- Publicaciones ---------- */
-/** Lo que se publica de un entrenamiento: nada de notas ni de datos del cuerpo. */
+/** Lo que se publica de un entrenamiento: cada ejercicio con sus series, sin las de aproximación. Nada de notas ni de datos del cuerpo. */
 export function publicacionDe(entreno, texto = '') {
-  const recs = entreno.resumen?.recs || [];
+  const recs = entreno.resumen?.recs || [], uno = (x) => epley(x.kg, x.reps) || 0;
   const ejercicios = Object.values(entreno.ejercicios || {}).sort((a, b) => a.orden - b.orden).map((e) => {
-    const s = Object.values(e.series || {}).filter((x) => x.hecha && x.tipo !== 'calentamiento' && x.reps > 0);
+    const s = Object.values(e.series || {}).filter((x) => x.hecha && x.tipo !== 'calentamiento' && x.reps > 0).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
     if (!s.length) return null;
     const m = s.reduce((x, y) => ((y.kg || 0) > (x.kg || 0) || ((y.kg || 0) === (x.kg || 0) && y.reps > x.reps) ? y : x));
-    return { id: e.ejercicioId, n: String(e.nombre).slice(0, 60), series: s.length, valor: m.valor || 0, unidad: m.unidad || 'kg', reps: m.reps, record: recs.includes(e.ejercicioId) };
+    const de = entreno.resumen?.recsDe?.[e.ejercicioId] || [], marca = de.includes('peso') ? m : de.includes('unoRM') ? s.reduce((x, y) => (uno(y) > uno(x) ? y : x)) : null;   // la serie que rompió el récord; el de volumen es de todas
+    return { id: e.ejercicioId, n: String(e.nombre).slice(0, 60), series: s.length, valor: m.valor || 0, unidad: m.unidad || 'kg', reps: m.reps, record: recs.includes(e.ejercicioId), ...(e.tiempo ? { tiempo: e.tiempo } : {}),
+      sets: s.slice(0, 40).map((x) => ({ v: x.valor || 0, r: x.reps, ...(x.unidad === 'lb' ? { u: 'lb' } : {}), ...(x === marca ? { rec: true } : {}) })) };
   }).filter(Boolean).slice(0, 30);
   const r = entreno.resumen || {};
   return { fecha: entreno.fecha, rutina: String(entreno.rutinaNombre || 'Entrenamiento').slice(0, 60), texto: texto.trim().slice(0, 300),
     minutos: r.minutos || 0, series: r.series || 0, volumenKg: Math.round(r.volumenKg || 0), ejercicios };
+}
+/** Cómo leer las series de un ejercicio publicado y qué dice cada una: { medida: 'kg × reps', series: [{ texto, rec }] }. */
+export function seriesDe(e) {
+  const l = e.sets?.length ? e.sets : [{ v: e.valor, r: e.reps, ...(e.unidad === 'lb' ? { u: 'lb' } : {}) }], con = l.some((s) => s.v), u = { s: 'segundos', min: 'minutos' }[e.tiempo] || (con ? 'reps' : 'repeticiones');
+  const unidades = new Set(l.filter((s) => s.v).map((s) => s.u || 'kg')), mezcla = unidades.size > 1;
+  return { completas: Boolean(e.sets?.length), medida: `${mezcla ? 'peso × ' : unidades.size ? `${[...unidades][0]} × ` : ''}${u}`,
+    series: l.map((s) => ({ texto: s.v ? `${s.v}${mezcla ? ` ${s.u || 'kg'}` : ''} × ${s.r}` : `${s.r}`, rec: s.rec === true })) };
 }
 export function hace(ts, ahora = Date.now()) {
   const m = Math.max(0, Math.floor((ahora - ts) / 60000));

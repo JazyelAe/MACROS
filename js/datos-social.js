@@ -6,8 +6,8 @@ import {
 import { db } from './servicios.js';
 import { leerConsulta } from './lectura.js';
 import { cambioSocial } from './datos.js';
-import { catalogo, entrenosEntre, rutinas } from './datos-entreno.js';
-import { recordsPublicos, idPar, socialLimpio, publicacionLimpia, avisoLimpio, agruparAvisos, usuarioFijoHasta, usuarioLibre } from './social.js';
+import { catalogo, entrenosEntre, leerEntreno, rutinas } from './datos-entreno.js';
+import { publicacionDe, recordsPublicos, idPar, socialLimpio, publicacionLimpia, avisoLimpio, agruparAvisos, usuarioFijoHasta, usuarioLibre } from './social.js';
 import { avisarAmigos } from './avisos.js';
 import { fechaLocal, sumarDias, fechaCompleta } from './fechas.js';
 import { diasDeRutinas, planAlDia, cargaDe, sumarCarga, mejoresHasta } from './racha.js';
@@ -194,12 +194,14 @@ const lista = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) 
 export const solicitudesRecibidas = async (uid) => lista(await getDocs(query(collection(db, 'solicitudes'), where('para', '==', uid))));
 export const solicitudesEnviadas = async (uid) => lista(await getDocs(query(collection(db, 'solicitudes'), where('de', '==', uid))));
 
-/** Con el código leído del QR. Devuelve {estado: 'enviada' | 'amigos' | 'repetida', username}. */
+/** De quién es un código. null = ya no sirve. */
+export const duenoDelCodigo = async (codigo) => { exigirRed(); return datos(await getDoc(doc(db, 'codigos', codigo))); };
+/** Con el código leído del QR o de un enlace. Devuelve {estado: 'enviada' | 'amigos' | 'repetida', username}. */
 export async function solicitar(uid, codigo) {
   exigirRed();
   const c = datos(await getDoc(doc(db, 'codigos', codigo)));
-  if (!c) throw new Error('Ese QR ya no sirve. Pídele que te enseñe el actual.');
-  if (c.uid === uid) throw new Error('Ese es tu propio QR.');
+  if (!c) throw new Error('Ese código ya no sirve. Pídele el actual.');
+  if (c.uid === uid) throw new Error('Ese es tu propio código.');
   const { username } = c;
   if ((await amigos(uid, { rapida: false })).includes(c.uid)) return { estado: 'repetida', username };
   const suya = (await solicitudesRecibidas(uid)).find((s) => s.de === c.uid);
@@ -241,11 +243,13 @@ export async function leerPublicacion(uid, id) {
   return s?.exists() ? publicacionLimpia({ ...s.data(), id, uid }) : null;
 }
 export const estaPublicado = async (uid, id) => (await getDoc(publicacion(uid, id))).exists();
-export async function publicar(uid, id, p, foto = null) {
+export const MAX_FOTOS = 3;
+const docFoto = (uid, id, n) => doc(db, 'social', uid, 'fotos', n > 1 ? `${id}_${n}` : id);   // la primera conserva el nombre de cuando solo cabía una
+export async function publicar(uid, id, p, fotos = []) {
   exigirRed();
   const b = writeBatch(db);
-  if (foto) b.set(doc(db, 'social', uid, 'fotos', id), { datos: foto });
-  b.set(publicacion(uid, id), { ...p, ...(foto ? { foto: true } : {}), animos: [], ts: Date.now() });
+  fotos.forEach((f, i) => b.set(docFoto(uid, id, i + 1), { datos: f }));
+  b.set(publicacion(uid, id), { ...p, ...(fotos.length ? { foto: true } : {}), ...(fotos.length > 1 ? { fotos: fotos.length } : {}), animos: [], ts: Date.now() });
   await b.commit();
 }
 async function borrarRefs(refs) {
@@ -254,11 +258,22 @@ async function borrarRefs(refs) {
 export async function despublicar(uid, id) {
   exigirRed();
   const c = await getDocs(comentarios(uid, id));
-  await borrarRefs([...c.docs.map((d) => d.ref), doc(db, 'social', uid, 'fotos', id), publicacion(uid, id)]);
+  await borrarRefs([...c.docs.map((d) => d.ref), ...Array.from({ length: MAX_FOTOS }, (_, i) => docFoto(uid, id, i + 1)), publicacion(uid, id)]);
+}
+/** Antes solo se publicaba la mejor serie de cada ejercicio: las tuyas se completan con tu historial, una sola vez por teléfono. */
+export async function completarPublicaciones(uid) {
+  const clave = `macros-series-publicadas-${uid}`;
+  if (!navigator.onLine || localStorage.getItem(clave) || !await leerSocial(uid)) return;
+  const faltan = (await getDocs(collection(db, 'social', uid, 'publicaciones'))).docs.filter((d) => (d.data().ejercicios || []).some((e) => !e.sets));
+  for (const d of faltan) {
+    const e = await leerEntreno(uid, d.id), ejercicios = e ? publicacionDe(e).ejercicios : [];
+    if (ejercicios.length) await updateDoc(d.ref, { ejercicios });   // el que se borró del historial se queda como estaba
+  }
+  localStorage.setItem(clave, '1');
 }
 /** La foto no cambia nunca: si ya se vio en este teléfono no se vuelve a bajar. */
-export async function fotoDe(uid, id) {
-  const r = doc(db, 'social', uid, 'fotos', id);
+export async function fotoDe(uid, id, n = 1) {
+  const r = docFoto(uid, id, n);
   const local = await getDocFromCache(r).catch(() => null);
   return (local?.exists() ? local : await getDoc(r)).data()?.datos || null;
 }

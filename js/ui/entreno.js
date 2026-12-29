@@ -10,7 +10,7 @@ import { fechaLocal, diaSemana, fechaCorta } from '../fechas.js';
 import { abrirCalculadora } from './calculadora.js';
 import { miniatura } from './ilustracion.js';
 import { calendarioPropio } from './calendario.js';
-import { abrirPublicar } from './publicacion.js';
+import { abrirPublicar } from './publicar.js';
 import { leerSocial, estaPublicado, sincronizarSocial } from '../datos-social.js';
 
 const DIAS = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -58,7 +58,7 @@ export async function pantallaEntreno(main, ctx) {
           ${libre ? `<button class="boton redondo" data-empezar="${esc(r.id)}" aria-label="Empezar ${esc(r.nombre)}">${ICONOS.empezar}</button>` : ''}</div>
         <div class="panel" id="rutina-${esc(r.id)}" data-id="${esc(r.id)}" hidden>${dibujos(ejs)}
           <p class="suave chico" style="margin:6px 0 0">${ejs.map((e) => esc(e.nombre)).join(', ')}</p>
-          <div class="fila entre"><a class="enlace subrayado chico" href="#/rutina/${esc(r.id)}">Editar rutina</a>
+          <div class="fila entre"><a class="discreto" href="#/rutina/${esc(r.id)}">Editar rutina</a>
             ${otras.length > 1 ? `<span class="fila mover" role="group" aria-label="Mover ${esc(r.nombre)}"><span class="suave chico" aria-hidden="true">Mover</span><button type="button" class="boton redondo" data-mover="-1" aria-label="Subir">↑</button><button type="button" class="boton redondo" data-mover="1" aria-label="Bajar">↓</button></span>` : ''}</div></div></div>`; }).join('')}
       ${!lista.length ? '<p class="suave" style="margin:14px 0">Aún no tienes rutinas. Crea la primera o sube la que ya tengas en PDF, Word o foto.</p>' : ''}
       ${libre ? `<div class="renglon"><span class="renglon-texto"><b>Entreno libre</b><small>Empieza vacío y agrega ejercicios</small></span>

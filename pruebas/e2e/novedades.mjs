@@ -37,7 +37,7 @@ try {
   }
   ok('Sin novedades la campana no lleva número', await a.locator('#globo').isHidden() && await a.locator('.campana').getAttribute('aria-label') === 'Novedades');
   await a.click('.campana');
-  await a.getByText('Aquí verás quién te da 💪').waitFor();
+  await a.getByText('Aquí verás a quién le gusta lo que publicas').waitFor();
   ok('Vacía: explica qué llega aquí y ofrece agregar a alguien', await a.getByRole('link', { name: 'Agregar un amigo' }).isVisible());
 
   const hoy = await fechaPagina(a), par = [ana, beto].sort();
@@ -47,8 +47,8 @@ try {
 
   /* ---------- Beto reacciona y comenta ---------- */
   await ir(b, 'amigos');
-  await b.getByRole('button', { name: 'Dar ánimo' }).click();
-  await b.getByRole('button', { name: 'Comentarios' }).click();
+  await b.getByRole('button', { name: 'Me gusta' }).click();
+  await b.getByRole('button', { name: 'Comentar' }).click();
   await b.getByLabel('Escribe un comentario').fill('¡Bien hecho! Mañana te alcanzo');
   await b.getByRole('button', { name: 'Enviar' }).click();
   await b.locator('.comentarios li', { hasText: '¡Bien hecho!' }).waitFor();
@@ -70,7 +70,7 @@ try {
   await a.click('.campana');
   await a.locator('.novedad.sin-ver').nth(1).waitFor();
   const filas = await Promise.all([0, 1].map((i) => linea(a.locator('.novedad').nth(i))));
-  ok('Cada novedad dice quién, qué hizo, dónde y qué escribió', filas.some((x) => x.includes('@beto comentó en Jalón') && x.includes('¡Bien hecho!')) && filas.some((x) => x.includes('@beto te dio 💪 en Jalón')), filas.join(' // '));
+  ok('Cada novedad dice quién, qué hizo, dónde y qué escribió', filas.some((x) => x.includes('@beto comentó en Jalón') && x.includes('¡Bien hecho!')) && filas.some((x) => x.includes('@beto te dio Me gusta en Jalón')), filas.join(' // '));
   ok('Se tocan sin batallar: 60 px de alto o más', (await a.locator('.novedad').evaluateAll((l) => l.map((x) => x.offsetHeight))).every((h) => h >= 60));
   ok('Con los avisos bloqueados en el teléfono no se ofrecen', await a.locator('.oferta-avisos').count() === 0);
   await capturar(a, carpeta, '111-novedades');
@@ -81,7 +81,7 @@ try {
   await a.locator('.comentarios .resaltado').waitFor();
   await a.waitForTimeout(900);
   ok('Tocar el comentario abre esa publicación con ese comentario resaltado y a la vista', await a.evaluate(() => location.hash) === `#/publicacion/${ana}/t1/${com.id}` && (await a.locator('.resaltado').innerText()).includes('¡Bien hecho!') && await aLaVista(a));
-  ok('La publicación sale completa: los 5 ejercicios y la caja para contestar', await a.locator('.ejs > div:not([hidden])').count() === 5 && await a.getByLabel('Escribe un comentario').isVisible());
+  ok('La publicación sale completa: los 5 ejercicios y la caja para contestar', await a.locator('.ej-pub').count() === 5 && await a.getByLabel('Escribe un comentario').isVisible());
   await capturar(a, carpeta, '112-comentario');
 
   await a.getByLabel('Escribe un comentario').fill('Gracias, aquí te espero');
@@ -90,9 +90,9 @@ try {
   await a.locator('#volver').click();
   await a.getByText('Lo más reciente').waitFor();
   ok('Volver regresa a Novedades, ya sin señalar', await a.evaluate(() => location.hash) === '#/novedades' && await a.locator('.novedad.sin-ver').count() === 0);
-  await a.locator('.novedad', { hasText: '💪' }).click();
+  await a.locator('.novedad', { hasText: 'Me gusta' }).click();
   await a.locator('.quienes.resaltado').waitFor();
-  ok('Tocar el 💪 muestra quién lo dio', await a.locator('.quienes').innerText() === '💪 de @beto');
+  ok('Tocar un Me gusta muestra de quién es', await a.locator('.quienes').innerText() === '@beto');
   await a.waitForTimeout(700);
   await capturar(a, carpeta, '113-animo');
 
@@ -163,7 +163,7 @@ try {
   await ir(a, 'novedades');
   await a.locator('.oferta-avisos').waitFor();
   const juntas = await linea(a.locator('.novedad').first());
-  ok('Los 💪 de una misma publicación van juntos', juntas.includes('@caro y @dani te dieron 💪 en Jalón') && await a.locator('.novedad.sin-ver').count() === 1, juntas);
+  ok('Los Me gusta de una misma publicación van juntos', juntas.includes('@caro y @dani te dieron Me gusta en Jalón') && await a.locator('.novedad.sin-ver').count() === 1, juntas);
   await a.waitForTimeout(300);
   await capturar(a, carpeta, '114-oferta');
   await a.getByRole('button', { name: 'Activar', exact: true }).click();

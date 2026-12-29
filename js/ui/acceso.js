@@ -27,6 +27,20 @@ export function pantallaInstalar(main, alContinuar) {
   main.querySelector('#seguir').addEventListener('click', alContinuar);
 }
 
+/** Alguien abrió el enlace de un amigo en Safari: la app instalada no se abre sola, así que se copia aquí y se pega allá. `de`: { codigo, username }. */
+export function pantallaInvitado(main, de, alContinuar) {
+  main.innerHTML = `${marca}
+    <section class="tarjeta vidrio tarjeta-qr"><div><b class="usuario-qr">${de.username ? `@${esc(de.username)}` : 'Un amigo'}</b><span class="suave invita">te invita a ser su amigo en Macros</span></div>
+      <ol class="pasos-enlace"><li><i>1</i>Copia el enlace</li><li><i>2</i>Abre Macros desde su ícono y ve a Perfil › Mi código</li><li><i>3</i>Toca Pegar un enlace</li></ol>
+      <button type="button" class="boton primario bloque" id="copiar-enlace">${ICONOS.enlace}Copiar enlace</button>
+      <button type="button" class="boton bloque" id="seguir">Entrar aquí con mi cuenta</button></section>
+    <p class="suave chico centro">¿Aún no tienes Macros? Pídele a quien te invitó un código de acceso.</p>`;
+  main.querySelector('#copiar-enlace').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.href); toast('Copiado. Ahora abre Macros.'); } catch { toast('No se pudo copiar. Cópialo de la barra de Safari.', 'error', 5000); }
+  });
+  main.querySelector('#seguir').addEventListener('click', alContinuar);
+}
+
 export function pantallaAcceso(main) {
   let modo = 'entrar';
   const mensaje = sessionStorage.getItem('macros-mensaje');   // lo dejó la página antes de recargarse

@@ -74,7 +74,7 @@ export async function pantallaComida(main, ctx) {
             ${items.map(([iid, it]) => `<div class="item-comida"><button class="resultado" style="border:0;padding:0" data-item="${esc(cid)}|${esc(iid)}">
               <span class="nombre"><b>${esc(it.nombre)}</b><span class="suave chico">${r0(it.gramos)} g, P ${r1(it.p)}, C ${r1(it.c)}, G ${r1(it.g)}</span></span>
               <span>${r0(it.kcal)}</span></button></div>`).join('') || '<p class="suave chico">Sin alimentos.</p>'}
-            <button class="enlace subrayado chico" data-editar-comida="${esc(cid)}">Editar comida</button>
+            <button type="button" class="discreto" data-editar-comida="${esc(cid)}">Editar comida</button>
           </div></div>`;
       }).join('') || `<p class="suave" style="margin:14px 0">Aún no hay comidas ${fecha === hoy ? 'hoy' : 'este día'}.</p>`}
       <button class="renglon enlace-renglon" id="repetir"><span>Repetir una comida anterior</span><span class="suave" aria-hidden="true">›</span></button>
@@ -394,7 +394,7 @@ export function modalAlimento(ctx, previo, alGuardar, aviso = '') {
 export async function pantallaAlimentos(main, ctx) {
   const uid = ctx.usuario.uid;
   const [propios, recetas] = await Promise.all([misAlimentos(uid), misRecetas(uid)]);
-  main.innerHTML = !propios.length && !recetas.length ? htmlVacio('Guarda lo que comes seguido y agrégalo después en un toque.', '<button type="button" class="boton primario" id="nuevo">Crear un alimento</button><a class="enlace subrayado" href="#/receta/nueva">o una receta</a>') : `
+  main.innerHTML = !propios.length && !recetas.length ? htmlVacio('Guarda lo que comes seguido y agrégalo después en un toque.', '<button type="button" class="boton primario" id="nuevo">Crear un alimento</button><a class="discreto" href="#/receta/nueva">o una receta</a>') : `
     <section class="tarjeta vidrio">
       <div class="fila entre"><h2 style="margin:0">Recetas</h2><a class="boton chico" href="#/receta/nueva">+ Receta</a></div>
       <ul class="lista">${recetas.map((r) => `<li><a class="elegir" href="#/receta/${esc(r.docId)}"><span>${esc(r.nombre)}</span>

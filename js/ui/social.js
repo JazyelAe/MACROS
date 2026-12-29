@@ -1,4 +1,4 @@
-// Tu perfil, el de tus amigos, el feed, el QR y las solicitudes.
+// Tu perfil, el de tus amigos, la lista de publicaciones, tu código (QR y enlace) y las solicitudes.
 import { esc, conCarga, toast, mensajeError, plural, ICONOS } from '../util.js';
 import { confirmar } from './modal.js';
 import { htmlCarga } from './carga.js';
@@ -11,10 +11,10 @@ import { conAro, tarjetaRacha, tarjetaMes, vitrina } from './racha.js';
 import { biblioteca, rutinas, catalogo } from '../datos-entreno.js';
 import { fechaLocal, fechaCorta, fechaCompleta } from '../fechas.js';
 import { recortar, verFoto } from './recorte.js';
-import { normalizarUsuario, errorUsuario, sugerirUsuario, usuarioFijoHasta, DIAS_USUARIO, textoQR, codigoDeQR, vitrinaDe } from '../social.js';
+import { normalizarUsuario, errorUsuario, sugerirUsuario, usuarioFijoHasta, DIAS_USUARIO, textoQR, codigoDeQR, enlaceDe, invitacionDe, vitrinaDe } from '../social.js';
 import {
   leerSocial, leerPrivado, guardarSocial, consultarUsuario, sincronizarSocial, amigos, personas, publicaciones, solicitudesRecibidas, solicitudesEnviadas,
-  solicitar, aceptar, guardarVitrina, marcarVistosDe, quitarSolicitud, quitarAmigo, cambiarCodigo
+  solicitar, duenoDelCodigo, aceptar, guardarVitrina, marcarVistosDe, quitarSolicitud, quitarAmigo, cambiarCodigo
 } from '../datos-social.js';
 
 const avisarNovedades = () => dispatchEvent(new CustomEvent('macros-novedades'));
@@ -39,7 +39,7 @@ export async function pantallaPerfil(main, ctx) {
   main.innerHTML = `
     <div class="fila entre cab-perfil"><h2>@${esc(s.username)}</h2><div class="fila">${campana(ctx.novedades)}${engrane}</div></div>
     <div id="cabecera"></div>
-    <div class="acciones-perfil dos"><a class="boton" href="#/editar-perfil">Editar perfil</a><a class="boton primario" href="#/qr">Mi QR</a></div>
+    <div class="acciones-perfil dos"><a class="boton" href="#/editar-perfil">Editar perfil</a><a class="boton primario" href="#/qr">Mi código</a></div>
     <div id="logros"></div>${htmlPestanas(uid)}<div id="contenido"></div>`;
   let cuantos = null;
   const pintar = () => {
@@ -189,9 +189,16 @@ function formulario(main, ctx, s, alGuardar) {
     });
   });
 }
+const INVITACION = 'macros-invitacion';
 function crear(main, ctx) {
   main.innerHTML = `<div class="fila entre cab-perfil"><h2>${esc(ctx.perfil.nombre)}</h2>${engrane}</div>`;
-  formulario(main, ctx, null, () => { toast('Tu perfil está listo'); main.innerHTML = ''; scrollTo(0, 0); pantallaPerfil(main, ctx); });
+  formulario(main, ctx, null, () => {
+    toast('Tu perfil está listo');
+    const pendiente = sessionStorage.getItem(INVITACION);   // llegó por el enlace de alguien: sigue donde iba
+    sessionStorage.removeItem(INVITACION);
+    if (pendiente) { location.hash = pendiente; return; }
+    main.innerHTML = ''; scrollTo(0, 0); pantallaPerfil(main, ctx);
+  });
 }
 /** Las demás pantallas sociales necesitan que ya tengas perfil. */
 export async function conPerfil(main, ctx) {
@@ -207,30 +214,67 @@ export async function pantallaEditarPerfil(main, ctx) {
   formulario(main, ctx, s, () => { toast('Guardado'); location.hash = '#/perfil'; });
 }
 
-/* ---------- QR ---------- */
+/* ---------- Tu código: QR y enlace ---------- */
+const miEnlace = (codigo, s) => enlaceDe(location.origin + location.pathname.replace(/index\.html$/, ''), codigo, s.username);
+const copiar = (texto) => navigator.clipboard.writeText(texto).then(() => true, () => false);
 export async function pantallaQR(main, ctx) {
   const uid = ctx.usuario.uid, s = await conPerfil(main, ctx);
   if (!s) return;
   let { codigo } = await leerPrivado(uid);
   main.innerHTML = `<section class="tarjeta vidrio tarjeta-qr">${avatar(s, 60)}<b class="usuario-qr">@${esc(s.username)}</b><div id="qr">${await dibujarQR(textoQR(codigo))}</div>
-      <span class="suave">Que lo escanee desde su Macros: Perfil › Mi QR › Escanear.</span>
-      <button type="button" class="boton primario bloque" id="escanear">Escanear el de un amigo</button><button type="button" class="boton bloque" id="cambiar">Cambiar mi código</button></section>
-    <p class="suave chico centro">Te llega una solicitud y tú decides si la aceptas.</p>`;
+      <div class="acciones-qr"><button type="button" id="compartir"><i>${ICONOS.enviar}</i>Compartir</button><button type="button" id="copiar"><i>${ICONOS.enlace}</i>Copiar enlace</button><button type="button" id="escanear"><i>${ICONOS.escanear}</i>Escanear</button></div>
+      <div class="fila discretos"><button type="button" class="discreto" id="pegar">Pegar un enlace</button><button type="button" class="discreto" id="cambiar">Cambiar mi código</button></div></section>
+    <p class="suave chico centro">Quien use tu código o tu enlace te manda una solicitud, y tú decides si la aceptas.</p>`;
   main.querySelector('#escanear').addEventListener('click', () => escanearAmigo(uid));
+  const alPortapapeles = async () => { if (await copiar(miEnlace(codigo, s))) toast('Enlace copiado'); else toast('No se pudo copiar. Usa Compartir.', 'error'); };
+  main.querySelector('#copiar').addEventListener('click', alPortapapeles);
+  main.querySelector('#compartir').addEventListener('click', async () => {
+    if (!navigator.share) { alPortapapeles(); return; }
+    try { await navigator.share({ text: `Agrégame en Macros, soy @${s.username}`, url: miEnlace(codigo, s) }); } catch (e) { if (e.name !== 'AbortError') alPortapapeles(); }
+  });
+  main.querySelector('#pegar').addEventListener('click', pegarEnlace);
   main.querySelector('#cambiar').addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
-    if (!await confirmar({ titulo: '¿Cambiar tu código?', texto: 'El QR anterior deja de servir. Tus amigos actuales se quedan.', si: 'Cambiar' })) return;
+    if (!await confirmar({ titulo: '¿Cambiar tu código?', texto: 'El QR y el enlace anteriores dejan de servir. Tus amigos actuales se quedan.', si: 'Cambiar' })) return;
     conCarga(b, async () => { codigo = await cambiarCodigo(uid); main.querySelector('#qr').innerHTML = await dibujarQR(textoQR(codigo)); toast('Código nuevo listo'); });
   });
 }
-function escanearAmigo(uid) {
-  abrirEscaner(async (codigo) => {
-    try {
-      const { estado: e, username } = await solicitar(uid, codigo);
-      toast(e === 'enviada' ? `Solicitud enviada a @${username}` : e === 'amigos' ? `Tú y @${username} ya son amigos` : `@${username} ya está en tus amigos`, 'info', 4500);
-      if (location.hash === '#/amigos') dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/amigos';
-    } catch (e) { toast(mensajeError(e), 'error', 5000); }
-  }, { validarQR: codigoDeQR });
+async function pedirAmistad(uid, codigo) {
+  const { estado: e, username } = await solicitar(uid, codigo);
+  toast(e === 'enviada' ? `Solicitud enviada a @${username}` : e === 'amigos' ? `Tú y @${username} ya son amigos` : `@${username} ya está en tus amigos`, 'info', 4500);
+  if (location.hash === '#/amigos') dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/amigos';
+}
+const escanearAmigo = (uid) => abrirEscaner((codigo) => pedirAmistad(uid, codigo).catch((e) => toast(mensajeError(e), 'error', 5000)), { validarQR: (t) => codigoDeQR(t) || invitacionDe(t)?.codigo || null });
+const irAInvitacion = (i) => { location.hash = `#/amigo/${i.codigo}${i.username ? `/${i.username}` : ''}`; };
+/** En el iPhone, un enlace abre Safari y no la app instalada: ahí se copia y aquí se pega. Si el teléfono no deja leer lo copiado, se pega a mano. */
+async function pegarEnlace() {
+  const i = invitacionDe(await navigator.clipboard?.readText?.().catch(() => ''));
+  if (i) { irAInvitacion(i); return; }
+  abrirModal(`<h2>Pega el enlace de tu amigo</h2><form id="form-enlace"><div class="campo"><label for="enlace-amigo">Enlace</label><input id="enlace-amigo" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://…" aria-describedby="mal-enlace"></div>
+    <p class="error-texto chico" id="mal-enlace" role="alert" hidden>Ese no es un enlace de Macros. Cópialo completo del mensaje.</p>
+    <button type="submit" class="boton primario bloque">Continuar</button><button type="button" class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button></form>`, (d, cerrar) => {
+    d.querySelector('form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const x = invitacionDe(d.querySelector('#enlace-amigo').value);
+      if (x) { cerrar(); irAInvitacion(x); } else d.querySelector('#mal-enlace').hidden = false;
+    });
+  }, 'hoja');
+}
+/** A donde lleva el enlace de alguien: se confirma antes de mandarle la solicitud. */
+export async function pantallaInvitacionAmigo(main, ctx) {
+  const uid = ctx.usuario.uid, [codigo = ''] = ctx.params;
+  sessionStorage.setItem(INVITACION, location.hash);
+  if (!await conPerfil(main, ctx)) { toast('Crea tu perfil y sigues con la invitación', 'info', 4500); return; }
+  sessionStorage.removeItem(INVITACION);
+  const de = /^[A-Za-z0-9]{24}$/.test(codigo) ? await duenoDelCodigo(codigo) : null;
+  if (!de || de.uid === uid) {
+    main.innerHTML = `<section class="tarjeta vidrio pila"><h2 style="margin:0">${de ? 'Es tu propio enlace' : 'Este enlace ya no sirve'}</h2><p class="suave" style="margin:0">${de ? 'Mándaselo a quien quieras agregar.' : 'Pídele a tu amigo que te mande el actual.'}</p><a class="boton primario bloque" href="#/qr">Ver mi código</a></section>`;
+    return;
+  }
+  main.innerHTML = `<section class="tarjeta vidrio tarjeta-qr">${avatar({ nombre: de.username }, 76)}<div><b class="usuario-qr">@${esc(de.username)}</b><span class="suave invita">te invita a ser su amigo en Macros</span></div>
+    <button type="button" class="boton primario bloque" id="pedir">Enviar solicitud</button><a class="boton bloque" href="#/amigos">Ahora no</a></section>
+    <p class="suave chico centro">Cuando la acepte, los dos verán el perfil del otro: calendario, récords y lo que publiquen.</p>`;
+  main.querySelector('#pedir').addEventListener('click', (ev) => conCarga(ev.currentTarget, () => pedirAmistad(uid, codigo)));
 }
 
 /* ---------- Amigos y feed ---------- */
@@ -265,7 +309,7 @@ export async function pantallaAmigos(main, ctx) {
     const porPersona = await Promise.all(gente.map((p) => publicaciones(p.uid, cuantas, uid).catch(vacia)));
     const todas = porPersona.flat().sort((a, b) => b.ts - a.ts), lista = todas.slice(0, cuantas);
     if (!lista.length) {
-      feed.innerHTML = `<section class="tarjeta vidrio"><p class="suave" style="margin:0">${otros.length ? 'Todavía nadie publica. Al terminar un entrenamiento toca Publicar.' : 'Aquí verás lo que publiquen tus amigos. Para agregar al primero, escanea su QR.'}</p></section>`;
+      feed.innerHTML = `<section class="tarjeta vidrio"><p class="suave" style="margin:0">${otros.length ? 'Todavía nadie publica. Al terminar un entrenamiento toca Publicar.' : 'Aquí verás lo que publiquen tus amigos. Para agregar al primero, mándale tu enlace o escanea su código.'}</p></section>`;
       return;
     }
     await pintarPublicaciones(feed, lista, mapa, { uid, username: s.username });

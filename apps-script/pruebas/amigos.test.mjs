@@ -21,15 +21,15 @@ test('comentario: dice quién, dónde y qué, y lleva a ese comentario', () => {
   assert.deepEqual(datos(e), [{ titulo: '@beto comentó en Jalón', cuerpo: '“¡Bien hecho!”', n: '1', ir: '#/publicacion/ana/p1/c9', tag: 'macros-p1' }]);
   assert.equal(e.avisos[0].webpush.headers.Urgency, 'high');
 });
-test('💪: se juntan por publicación y el número cuenta lo que se ve en la app', () => {
+test('Me gusta: se juntan por publicación y el número cuenta lo que se ve en la app', () => {
   const { e, beto, caro, buzon, avisar } = listo();
   buzon('animo_p1_beto', { tipo: 'animo', texto: undefined });
   avisar('animo_p1_beto', {}, beto);
   buzon('animo_p1_caro', { tipo: 'animo', uid: 'caro', username: 'caro', texto: undefined, ts: 200 }); buzon('c1', { ts: 50 }); buzon('c0', { ts: 40, visto: true });
   avisar('animo_p1_caro', {}, caro);
   assert.deepEqual(datos(e).map((d) => [d.titulo, d.cuerpo, d.n, d.ir, d.tag]), [
-    ['@beto te dio 💪', 'En tu entrenamiento Jalón.', '1', '#/publicacion/ana/p1/animos', 'macros-p1-animo'],
-    ['@caro y 1 más te dieron 💪', 'En tu entrenamiento Jalón.', '2', '#/publicacion/ana/p1/animos', 'macros-p1-animo']]);
+    ['@beto te dio Me gusta', 'En tu entrenamiento Jalón.', '1', '#/publicacion/ana/p1/animos', 'macros-p1-animo'],
+    ['@caro y 1 más te dieron Me gusta', 'En tu entrenamiento Jalón.', '2', '#/publicacion/ana/p1/animos', 'macros-p1-animo']]);
 });
 test('respuesta, solicitud y amistad llevan a su lugar', () => {
   const { e, buzon, avisar } = listo();

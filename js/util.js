@@ -63,6 +63,12 @@ export function mensajeError(e) {
   return e?.message || 'Ocurrió un error.';
 }
 
+/** El encabezado con el nombre de lo que se ve («Torso A») y no el de la pantalla. `cont` puede estar todavía en el bastidor (js/app.js). */
+export function ponerTitulo(cont, texto) {
+  cont.dataset.titulo = texto;
+  if (cont.closest('#app')) { const t = document.getElementById('titulo-pantalla'); t.textContent = texto; t.classList.toggle('largo', texto.length > 13); }
+}
+
 const trazo = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const ICONOS = {
   empezar: trazo('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'),
@@ -73,6 +79,14 @@ export const ICONOS = {
   mas: trazo('<path d="M12 5v14M5 12h14"/>'),
   listo: trazo('<path d="M5 13l4 4L19 7"/>'),
   abrir: trazo('<path d="M6 9l6 6 6-6"/>'),
+  sigue: trazo('<path d="M9 5l7 7-7 7"/>'),
+  cerrar: trazo('<path d="M6 6l12 12M18 6L6 18"/>'),
+  camara: trazo('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/>'),
+  enviar: trazo('<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'),
+  enlace: trazo('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/>'),
+  escanear: trazo('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/>'),
+  gusta: trazo('<path class="relleno" d="M7.5 10.5l3.7-7.3c1.5 0 2.7 1.2 2.7 2.7v3.6h4.9c1.2 0 2.1 1.1 1.9 2.3l-1.2 7c-.2 1-1 1.7-2 1.7H7.5z"/><path d="M7.5 10.5H4.2c-.6 0-1 .4-1 1v8c0 .6.4 1 1 1h3.3"/>'),
+  comentario: trazo('<path d="M20.5 11.5c0 4.4-3.8 7.8-8.5 7.8-1.3 0-2.5-.2-3.6-.7L3.5 20l1.5-4c-1-1.3-1.5-2.8-1.5-4.5C3.5 7.1 7.3 3.7 12 3.7s8.5 3.4 8.5 7.8z"/>'),
   luna: trazo('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   subir: trazo('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'),
   documento: trazo('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/>'),

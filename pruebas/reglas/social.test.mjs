@@ -168,6 +168,15 @@ test('publicaciones, fotos y reacciones', async () => {
   await no(updateDoc(doc(b, p), { texto: 'x' }));
   await si(updateDoc(doc(b, p), { animos: arrayRemove('beto') }));
   await no(updateDoc(doc(db('caro'), p), { animos: arrayUnion('caro') }));
+  // Hasta tres fotos, y completar las series de una publicación de antes: solo su dueño y solo los ejercicios
+  for (const n of [2, 3]) await si(setDoc(doc(a, `social/ana/publicaciones/f${n}`), pub({ fotos: n })));
+  for (const n of [1, 4, 2.5, '3']) await no(setDoc(doc(a, 'social/ana/publicaciones/f9'), pub({ fotos: n })));
+  await no(setDoc(doc(a, 'social/ana/publicaciones/f9'), pub({ foto: false, fotos: 2 })));
+  await si(updateDoc(doc(a, p), { ejercicios: [{ id: 'b-1', sets: [{ v: 60, r: 10 }] }] }));
+  await no(updateDoc(doc(b, p), { ejercicios: [] }));
+  await no(updateDoc(doc(a, p), { ejercicios: [], texto: 'otro' }));
+  await no(updateDoc(doc(a, p), { ejercicios: 'x' }));
+  await no(updateDoc(doc(a, p), { ejercicios: Array.from({ length: 31 }, () => ({})) }));
   await no(deleteDoc(doc(b, p)));
   await si(deleteDoc(doc(a, p)));
 });

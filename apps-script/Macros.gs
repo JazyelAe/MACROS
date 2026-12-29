@@ -27,7 +27,7 @@
  *   {accion:'rutina',            idToken, texto | imagenes} → {ok, r, quedan}   (lee una rutina subida)
  *   {accion:'activarAvisos' | 'quitarAvisos' | 'probarAviso', idToken, token, tipos?:['semana','amigos','descanso']} → {ok}
  *   {accion:'avisarDescanso',    idToken, token, id, fin, ahora} → {ok, enviado}   (espera y avisa a la hora; con `cancela: id` deja de esperar)
- *   {accion:'avisarAmigos',      idToken, para:[uid], id, solicitud?} → {ok}   (💪, comentario o solicitud ya guardados)
+ *   {accion:'avisarAmigos',      idToken, para:[uid], id, solicitud?} → {ok}   (Me gusta, comentario o solicitud ya guardados)
  *   {accion:'crearClaveWidget' | 'borrarClaveWidget', idToken} → {ok, clave?}   (una por persona: la nueva invalida la anterior)
  *   {accion:'borrarAsistente',   idToken}                 → {ok}   (al eliminar la cuenta)
  * GET ?w=CLAVE → {ok, kcal, kcalMeta, p, …}   Lo leen los widgets. Solo números del día: ni nombre, ni peso, ni qué comió.
@@ -757,7 +757,7 @@ function accion_avisarDescanso(d) {
 /* ---------- Lo que hacen los amigos ---------- */
 const AVISOS_DIA = 40, BUZON = 20;   // avisos al teléfono por persona y día · cuántos del buzón se miran
 
-/** Alguien dio 💪, comentó o mandó una solicitud: les llega al teléfono a quienes lo activaron. El texto sale de lo que quedó guardado con las reglas
+/** Alguien dio Me gusta, comentó o mandó una solicitud: les llega al teléfono a quienes lo activaron. El texto sale de lo que quedó guardado con las reglas
  *  de la base, no de lo que mande la app. La respuesta no dice a quién le llegó. */
 function accion_avisarAmigos(d) {
   const u = verificarMiembro_(d.idToken), id = String(d.id || '');
@@ -770,7 +770,7 @@ function accion_avisarAmigos(d) {
 }
 function avisarA_(uid, de, id, solicitud) {
   const cache = CacheService.getScriptCache(), una = 'am-' + hash_(uid + '|' + id).slice(0, 40), dia = 'amd-' + hash_(uid + hoy_()).slice(0, 40);
-  if (cache.get(una) || Number(cache.get(dia) || 0) >= AVISOS_DIA) return;   // quitar y volver a dar 💪 no vuelve a sonar
+  if (cache.get(una) || Number(cache.get(dia) || 0) >= AVISOS_DIA) return;   // quitar y volver a dar Me gusta no vuelve a sonar
   const doc = leerDocConVersion_(rutaAsistente_(uid)), tels = (doc && doc.datos.amigos) || [];
   if (!tels.length) return;
   const a = solicitud ? avisoSolicitud_(uid, de, id) : avisoAmigo_(uid, de, id);
@@ -801,7 +801,7 @@ function avisoAmigo_(uid, de, id) {
   if (/^[\w-]{1,64}$/.test(String(a.pub || ''))) base.ir = `#/publicacion/${encodeURIComponent(a.de || uid)}/${a.pub}/${a.tipo === 'animo' ? 'animos' : a.id}`;
   if (a.tipo === 'animo') {
     const mas = nuevos.filter((x) => x.tipo === 'animo' && x.pub === a.pub && x.uid !== de).length;
-    return Object.assign(base, { titulo: mas ? `${quien} y ${mas} más te dieron 💪` : `${quien} te dio 💪`, cuerpo: a.rutina ? `En tu entrenamiento ${a.rutina}.` : 'En tu publicación.', tag: base.tag + '-animo' });
+    return Object.assign(base, { titulo: mas ? `${quien} y ${mas} más te dieron Me gusta` : `${quien} te dio Me gusta`, cuerpo: a.rutina ? `En tu entrenamiento ${a.rutina}.` : 'En tu publicación.', tag: base.tag + '-animo' });
   }
   if (a.tipo === 'comentario') return Object.assign(base, { titulo: `${quien} comentó${donde}`, cuerpo: cita || 'Toca para verlo.' });
   if (a.tipo === 'respuesta') return Object.assign(base, { titulo: `${quien} ${a.de === de ? 'te respondió' : 'también comentó'}${donde}`, cuerpo: cita || 'Toca para verlo.' });

@@ -365,6 +365,10 @@ service cloud.firestore {
         allow read: if puedeVer(uid);
         allow delete: if dueno(uid);
         allow create: if dueno(uid) && id.size() <= 64 && publicacionValida(request.resource.data);
+        // Completar las series de una publicación de antes: solo su dueño y solo los ejercicios.
+        allow update: if dueno(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ejercicios'])
+          && request.resource.data.ejercicios is list && request.resource.data.ejercicios.size() <= 30;
         // Reaccionar: cada quien solo se agrega o se quita a sí mismo.
         allow update: if puedeVer(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['animos'])
@@ -413,7 +417,7 @@ service cloud.firestore {
           && a.ts is number;
     }
     function publicacionValida(p) {
-      return p.keys().hasOnly(['fecha', 'rutina', 'texto', 'minutos', 'series', 'volumenKg', 'ejercicios', 'foto', 'animos', 'ts'])
+      return p.keys().hasOnly(['fecha', 'rutina', 'texto', 'minutos', 'series', 'volumenKg', 'ejercicios', 'foto', 'fotos', 'animos', 'ts'])
           && p.keys().hasAll(['fecha', 'rutina', 'ejercicios', 'animos', 'ts'])
           && fechaValida(p.fecha) && textoCorto(p.rutina, 60)
           && (!('texto' in p) || textoCorto(p.texto, 300))
@@ -421,6 +425,7 @@ service cloud.firestore {
           && (!('series' in p) || p.series is number)
           && (!('volumenKg' in p) || p.volumenKg is number)
           && (!('foto' in p) || p.foto is bool)
+          && (!('fotos' in p) || (p.foto == true && p.fotos is int && p.fotos >= 2 && p.fotos <= 3))
           && p.ejercicios is list && p.ejercicios.size() <= 30
           && p.animos is list && p.animos.size() == 0
           && p.ts is number;
