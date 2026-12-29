@@ -48,6 +48,12 @@ export const esIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const instalada = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
+/** Pide al teléfono que no borre lo guardado cuando le falte espacio. En la app instalada no pregunta nada. */
+export async function conservarDatos() {
+  if (!instalada() || !navigator.storage?.persist) return false;
+  return await navigator.storage.persisted() || navigator.storage.persist();
+}
+
 /* ---------- Wake Lock (pantalla encendida) ---------- */
 let candado = null;
 let quererCandado = false;

@@ -55,7 +55,7 @@ export function pantallaConfiguracion(main, ctx) {
     <p class="grupo">Cuenta</p>
     <nav class="tarjeta vidrio menu">
       <a href="#/datos">Nombre y estatura <span>${esc(p.nombre)} ›</span></a>
-      ${ctx.claims.admin ? '<a href="#/admin">Invitaciones (admin) <span>›</span></a>' : ''}
+      ${ctx.claims.admin ? '<a href="#/admin">Invitaciones y acceso (admin) <span>›</span></a>' : ''}
       <a href="#/cuenta">Sesión y cuenta <span>cerrar, eliminar ›</span></a>
     </nav>
     <p class="suave chico centro">Macros, versión ${esc(VERSION_APP)}</p>`;

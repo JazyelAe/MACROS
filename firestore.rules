@@ -261,6 +261,13 @@ service cloud.firestore {
         && request.resource.data.modificado == request.time;
     }
 
+    // ---------- Copias de los martes ----------
+    // Las hace el servidor. Su dueño las lee para restaurarlas; desde la app nadie las cambia ni las borra, ni siquiera él.
+    match /respaldos/{uid} {
+      allow get: if dueno(uid);
+      match /partes/{id} { allow get: if dueno(uid); }
+    }
+
     // ---------- Social ----------
     function yo() { return request.auth.uid; }
     function miembro() { return request.auth != null && request.auth.token.miembro == true; }

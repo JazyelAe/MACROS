@@ -9,7 +9,7 @@ import { escribirDia, leerDias, leerSeguro, borrar } from './datos-dias.js';
 import { fechaLocal, sumarDias } from './fechas.js';
 import { tendencia } from './nutricion.js';
 import { periodosFaltantes, rangoPeriodo, agregarDias, combinar } from './reportes.js';
-import { armarRespaldo, aJSON, revivir, planRestaurar, datosParaRestaurar } from './respaldo.js';
+import { armarRespaldo, aJSON, revivir, planRestaurar, datosParaRestaurar, copiasLimpias, abrirCopia } from './respaldo.js';
 
 const col = (uid, n) => collection(db, 'users', uid, n);
 const ref = (uid, n, id) => doc(db, 'users', uid, n, id);
@@ -166,6 +166,14 @@ export async function leerTodo(uid) {
 export async function crearRespaldo(uid) {
   const { perfil, colecciones } = await leerTodo(uid);
   return armarRespaldo(perfil, colecciones);
+}
+
+/* Copias de los martes: las hace el servidor (apps-script/Macros.gs) y aquí solo se leen. */
+export const leerCopias = async (uid) => copiasLimpias((await getDoc(doc(db, 'respaldos', uid))).data());
+export async function bajarCopia(uid, c) {
+  const partes = await Promise.all(Array.from({ length: c.partes }, (_, i) => getDoc(doc(db, 'respaldos', uid, 'partes', `${c.fecha}_${i}`))));
+  if (partes.some((p) => !p.exists())) throw new Error('Esa copia ya no está. Abre otra vez esta pantalla.');
+  return abrirCopia(partes.map((p) => p.data().d.toUint8Array()));
 }
 
 export async function prepararRestauracion(uid, respaldo) {

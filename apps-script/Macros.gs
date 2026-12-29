@@ -6,6 +6,8 @@
  *    exigen ese claim para leer o escribir cualquier dato.
  *  - Asistente: pasa el texto a la IA (Groq) y devuelve lo que entendió. La clave se queda aquí; la app nunca la ve.
  *  - Avisos: un resumen a la semana, lo que hacen los amigos y el fin del descanso, al teléfono, aunque la app esté cerrada.
+ *  - Personas: el administrador ve quién tiene acceso, se lo quita y se lo devuelve.
+ *  - Respaldo: cada martes a las 3 a. m. guarda una copia de los datos de cada persona, que se restaura desde la app.
  *  - Widgets: con una clave secreta de cada persona devuelve los números del día, para el teléfono y el reloj.
  *
  * Configuración (Propiedades del script; NUNCA en el repositorio):
@@ -14,7 +16,7 @@
  *   ADMIN_EMAIL       correo de la cuenta que será administradora (solo para hacerAdminInicial)
  *   GROQ_API_KEY      clave de console.groq.com (opcional: sin ella el asistente avisa que falta activarlo)
  *   VAPID_PUBLICA     Firebase → Configuración → Cloud Messaging → Certificados push web (opcional: sin ella no hay avisos)
- * Para los avisos semanales, ejecuta una vez instalarAvisosSemanales.
+ * Para los avisos semanales, ejecuta una vez instalarAvisosSemanales. Para los respaldos de los martes, instalarRespaldos.
  * Implementar → Aplicación web · Ejecutar como: Yo · Acceso: Cualquier usuario.
  *
  * Acciones (POST con JSON como text/plain, para evitar el preflight CORS):
@@ -22,6 +24,8 @@
  *   {accion:'crearInvitacion',   idToken, dias?}          → {ok, codigo, caduca}        (admin)
  *   {accion:'listarInvitaciones', idToken}                → {ok, invitaciones:[...]}    (admin)
  *   {accion:'revocarInvitacion', idToken, id}             → {ok}                        (admin)
+ *   {accion:'listarMiembros',    idToken}                 → {ok, personas:[...]}       (admin)
+ *   {accion:'quitarAcceso' | 'devolverAcceso', idToken, uid} → {ok}                     (admin)
  *   {accion:'estadoAsistente',   idToken}                 → {ok, ia, vapid, quedan}     (miembro)
  *   {accion:'asistente',         idToken, mensajes, catalogo, contexto} → {ok, r, quedan}
  *   {accion:'rutina',            idToken, texto | imagenes} → {ok, r, quedan}   (lee una rutina subida)
@@ -59,6 +63,9 @@ function doPost(e) {
       crearInvitacion: accion_crearInvitacion,
       listarInvitaciones: accion_listarInvitaciones,
       revocarInvitacion: accion_revocarInvitacion,
+      listarMiembros: accion_listarMiembros,
+      quitarAcceso: accion_quitarAcceso,
+      devolverAcceso: accion_devolverAcceso,
       estadoAsistente: accion_estadoAsistente,
       asistente: accion_asistente,
       rutina: accion_rutina,
@@ -128,6 +135,7 @@ function accion_aceptarInvitacion(d) {
     actualizarDoc_('invitaciones/' + id, { usada: false, usadaPor: null, usadaEn: null });   // se devuelve el código
     throw error;
   }
+  try { devolverAmigos_(usuario.localId); } catch (error) { console.error(String((error && error.stack) || error)); }   // si se le había quitado el acceso; el canje ya vale
   return { ok: true, miembro: true };
 }
 
@@ -158,6 +166,91 @@ function accion_revocarInvitacion(d) {
   if (inv.datos.usada) throw new Error('Ya se usó; no se puede revocar');
   borrarDoc_('invitaciones/' + d.id);
   return { ok: true };
+}
+
+/* ---------- Personas con acceso ---------- */
+// accesos/{uid}: {quitado, amigos:[uid]}. Existe solo mientras a alguien se le quitó el acceso y guarda a sus amigos para devolvérselos.
+// Las reglas no dejan leerlo desde la app.
+
+/** Quienes tienen acceso y a quienes se les quitó. El correo va tapado y solo si no hay otra forma de reconocer a la persona. */
+function accion_listarMiembros(d) {
+  const yo = verificarAdmin_(d.idToken), por = (l) => l.reduce((o, x) => { o[x.id] = x; return o; }, {});
+  const sin = por(consultar_('accesos', { limite: 300 })), perfiles = por(consultar_('users', { limite: 300, campos: ['nombre'] })), sociales = por(consultar_('social', { limite: 300, campos: ['username', 'nombre'] }));
+  const personas = cuentas_().filter((u) => claimsDe_(u).miembro === true || sin[u.localId]).map((u) => {
+    const id = u.localId, s = sociales[id] || {}, p = perfiles[id] || {}, c = claimsDe_(u);
+    return { uid: id, nombre: s.nombre || p.nombre || '', username: s.username || '', correo: s.username ? '' : tapar_(u.email), admin: c.admin === true, yo: id === yo.localId, quitado: c.miembro === true ? null : sin[id].quitado };
+  });
+  return { ok: true, personas };
+}
+const tapar_ = (correo) => String(correo || '').replace(/^(.{1,2})[^@]*(@.*)$/, '$1…$2');
+
+function uidDe_(d) {
+  if (!/^[\w-]{1,128}$/.test(String(d.uid || ''))) throw new Error('Persona inválida');
+  return String(d.uid);
+}
+function cuentaPorId_(uid) {
+  const r = peticion_(`https://identitytoolkit.googleapis.com/v1/projects/${proyecto_()}/accounts:lookup`, { method: 'post', headers: auth_(), payload: JSON.stringify({ localId: [uid] }) });
+  if (r.getResponseCode() !== 200) throw interno_('No se pudo leer la cuenta');
+  return (JSON.parse(r.getContentText()).users || [])[0] || null;
+}
+/** Todas las cuentas del proyecto. */
+function cuentas_() {
+  const l = [];
+  let sigue = '';
+  do {
+    const r = peticion_(`https://identitytoolkit.googleapis.com/v1/projects/${proyecto_()}/accounts:batchGet?maxResults=500${sigue ? '&nextPageToken=' + encodeURIComponent(sigue) : ''}`, { headers: auth_() });
+    if (r.getResponseCode() !== 200) throw interno_('No se pudieron leer las cuentas');
+    const j = JSON.parse(r.getContentText());
+    (j.users || []).forEach((u) => l.push(u));
+    sigue = (j.users || []).length ? j.nextPageToken || '' : '';
+  } while (sigue);
+  return l;
+}
+const amistad_ = (a, b) => 'amistades/' + [a, b].sort().join('_');
+
+/** Quita el acceso sin borrar nada suyo. Repetirla termina lo que haya quedado a medias. */
+function accion_quitarAcceso(d) {
+  const yo = verificarAdmin_(d.idToken), uid = uidDe_(d);
+  if (uid === yo.localId) throw new Error('No puedes quitarte el acceso a ti.');
+  const cuenta = cuentaPorId_(uid);
+  if (!cuenta) throw new Error('Esa cuenta ya no existe');
+  const claims = claimsDe_(cuenta);
+  if (claims.admin === true) throw new Error('A un administrador no se le puede quitar el acceso desde aquí.');
+  // Primero se anotan sus amigos y se cierra la puerta; después se separa a los amigos: así, si algo falla, nadie se pierde de la lista.
+  const juntos = consultar_('amistades', { donde: ['uids', 'ARRAY_CONTAINS', uid], limite: 200 }), antes = leerDocConVersion_('accesos/' + uid);
+  const amigos = juntos.map((a) => a.uids.filter((u) => u !== uid)[0]).concat((antes && antes.datos.amigos) || []).filter((u, i, l) => u && l.indexOf(u) === i);
+  if (antes) actualizarDoc_('accesos/' + uid, { amigos }); else crearDoc_('accesos/' + uid, { quitado: new Date(), amigos });
+  delete claims.miembro;
+  ponerClaims_(uid, claims);
+  juntos.forEach((a) => borrarDoc_('amistades/' + a.id));
+  ['de', 'para'].forEach((c) => consultar_('solicitudes', { donde: [c, 'EQUAL', uid], limite: 200 }).forEach((x) => borrarDoc_('solicitudes/' + x.id)));
+  // Sus teléfonos dejan de recibir avisos y sus widgets se apagan.
+  let clave = null;
+  if (leerDocConVersion_(rutaAsistente_(uid))) conAsistente_(uid, (x) => { clave = x.widget || null; return { avisos: [], amigos: [], descanso: [], widget: null }; });
+  if (clave) olvidarClave_(clave);
+  return { ok: true };
+}
+
+function accion_devolverAcceso(d) {
+  verificarAdmin_(d.idToken);
+  const uid = uidDe_(d), cuenta = cuentaPorId_(uid);
+  if (!cuenta) throw new Error('Esa cuenta ya no existe');
+  if (!leerDocConVersion_('accesos/' + uid)) throw new Error('A esa persona no se le había quitado el acceso');
+  ponerClaims_(uid, Object.assign({}, claimsDe_(cuenta), { miembro: true }));
+  devolverAmigos_(uid);
+  return { ok: true };
+}
+/** Vuelve a juntar a quien regresa con los amigos que tenía. Si uno de ellos tampoco tiene acceso, se queda anotado para cuando vuelva. */
+function devolverAmigos_(uid) {
+  const a = leerDocConVersion_('accesos/' + uid);
+  if (!a) return;
+  (a.datos.amigos || []).forEach((otro) => {
+    const suyo = leerDocConVersion_('accesos/' + otro);
+    if (suyo) { actualizarDoc_('accesos/' + otro, { amigos: (suyo.datos.amigos || []).filter((u) => u !== uid).concat(uid) }); return; }
+    const c = cuentaPorId_(otro);
+    if (c && claimsDe_(c).miembro === true && !leerDocConVersion_(amistad_(uid, otro))) crearDoc_(amistad_(uid, otro), { uids: [uid, otro].sort(), ts: Date.now() });
+  });
+  borrarDoc_('accesos/' + uid);
 }
 
 /**
@@ -307,6 +400,7 @@ function aFirestore_(v) {
   if (typeof v === 'boolean') return { booleanValue: v };
   if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
   if (typeof v === 'string') return { stringValue: v };
+  if (typeof v.bytes === 'string') return { bytesValue: v.bytes };   // {bytes: base64}
   if (Array.isArray(v)) return { arrayValue: { values: v.map(aFirestore_) } };
   return { mapValue: { fields: aCampos_(v) } };
 }
@@ -359,6 +453,8 @@ function borrarDoc_(ruta) {
 
 function consultar_(coleccion, o) {
   const consulta = { from: [{ collectionId: coleccion }], limit: o.limite || 50 };
+  if (o.campos) consulta.select = { fields: o.campos.map((c) => ({ fieldPath: c })) };
+  if (o.donde) consulta.where = { fieldFilter: { field: { fieldPath: o.donde[0] }, op: o.donde[1], value: aFirestore_(o.donde[2]) } };
   if (o.orden) consulta.orderBy = [{ field: { fieldPath: o.orden }, direction: 'DESCENDING' }];
   const r = peticion_(`https://firestore.googleapis.com/v1/projects/${proyecto_()}/databases/(default)/documents:runQuery`, {
     method: 'post', headers: auth_(), payload: JSON.stringify({ structuredQuery: consulta })
@@ -589,9 +685,10 @@ function accion_rutina(d) {
   }
 }
 
-/** Al eliminar la cuenta: borra el conteo y los teléfonos registrados. */
+/** Al eliminar la cuenta: borra el conteo, los teléfonos registrados y sus copias de respaldo. */
 function accion_borrarAsistente(d) {
   const u = verificarToken_(d.idToken), doc = leerDocConVersion_(rutaAsistente_(u.localId));
+  borrarCopias_(u.localId);
   if (doc && doc.datos.widget) olvidarClave_(doc.datos.widget);
   if (doc) borrarDoc_(rutaAsistente_(u.localId));
   return { ok: true };
@@ -894,4 +991,95 @@ function estancado_(m, antes, ahora, hoy) {
   const semanas = (Date.parse(m.fechaFin) - Date.parse(m.fechaIni)) / (7 * 86400000);
   const paso = (m.objetivo - m.inicio) / semanas;
   return (ahora - antes) * Math.sign(paso) < Math.abs(paso) * 2 * 0.25;
+}
+
+/* ======================= RESPALDO DE LOS MARTES ======================= */
+// respaldos/{uid}: {copias:[{fecha, ts, registros, partes}], huella, revisado} y respaldos/{uid}/partes/{fecha}_{n}: {d: bytes}. Es el mismo archivo que
+// se descarga en la app (js/respaldo.js), comprimido con gzip. Lo lee solo su dueño y desde la app nadie lo puede cambiar ni borrar.
+const COPIAS_MAX = 8, PARTE_MAX = 900000, RESPALDO_MAX = 280000;   // semanas que se conservan · bytes por documento (caben 1 048 576) · ms antes de que Google corte a los 6 min
+const COLECCIONES_RESPALDO = ['entrenos', 'rutinas', 'ejercicios', 'dias', 'alimentos', 'recetas', 'favoritos', 'metas', 'reportes'];   // las de js/datos.js
+
+/** Ejecutar UNA VEZ a mano: programa la copia de los martes. Repetirla no duplica nada. */
+function instalarRespaldos() {
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'respaldosSemanales').forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('respaldosSemanales').timeBased().onWeekDay(ScriptApp.WeekDay.TUESDAY).atHour(3).nearMinute(0).create();
+  Logger.log('Listo: la copia se hace los martes a las 3 a. m., con 15 minutos de margen.');
+}
+
+/** La llama el disparador; también se puede ejecutar a mano. Si a alguien le falla, los demás siguen. */
+function respaldosSemanales() {
+  const empezo = Date.now(), cuentas = cuentas_(), hay = {}, de = consultar_('respaldos', { limite: 300 });
+  cuentas.forEach((u) => { hay[u.localId] = true; });
+  de.filter((x) => !hay[x.id]).forEach((x) => { try { borrarCopias_(x.id); } catch (e) { console.error(String(e)); } });   // cuentas que ya no existen
+  const visto = (uid) => { const x = de.filter((y) => y.id === uid)[0]; return x ? x.revisado || 0 : 0; };
+  const cola = cuentas.filter((u) => claimsDe_(u).miembro === true).map((u) => u.localId).sort((a, b) => visto(a) - visto(b));   // primero quien lleva más tiempo sin copia
+  const n = { nuevas: 0, iguales: 0, fallas: 0, faltaron: 0 };
+  cola.forEach((uid) => {
+    if (Date.now() - empezo > RESPALDO_MAX) { n.faltaron++; return; }
+    try { const r = respaldar_(uid); if (r) n[r]++; } catch (e) { n.fallas++; console.error('Respaldo: ' + String((e && e.stack) || e)); }
+  });
+  Logger.log(`Copias nuevas ${n.nuevas}, sin cambios ${n.iguales}, fallas ${n.fallas}, pendientes ${n.faltaron}.`);
+  return n;
+}
+
+/** Copia los datos de una persona. Si nada cambió desde la última, no hace otra: así las 8 que se guardan son distintas. */
+function respaldar_(uid) {
+  const perfil = leerCrudo_('users/' + uid), colecciones = {};
+  let registros = 0;
+  COLECCIONES_RESPALDO.forEach((c) => { colecciones[c] = listar_('users/' + uid + '/' + c); registros += Object.keys(colecciones[c]).length; });
+  if (!perfil) return null;   // todavía no llena su perfil: no hay nada que copiar
+  const ahora = Date.now(), fecha = hoy_(), ruta = 'respaldos/' + uid, doc = leerDocConVersion_(ruta), antes = (doc && doc.datos.copias) || [], huella = hash_(JSON.stringify([perfil, colecciones]));
+  if (doc && doc.datos.huella === huella) { actualizarDoc_(ruta, { revisado: ahora }); return 'iguales'; }
+  const archivo = JSON.stringify({ formato: 'macros-respaldo', version: 1, exportado: new Date(ahora).toISOString(), perfil, colecciones });
+  const bytes = Utilities.gzip(Utilities.newBlob(archivo, 'application/json')).getBytes(), partes = Math.ceil(bytes.length / PARTE_MAX);
+  for (let i = 0; i < partes; i++) ponerDoc_(`${ruta}/partes/${fecha}_${i}`, { d: { bytes: Utilities.base64Encode(bytes.slice(i * PARTE_MAX, (i + 1) * PARTE_MAX)) } });
+  const copias = [{ fecha, ts: ahora, registros, partes }].concat(antes.filter((x) => x.fecha !== fecha)), quedan = copias.slice(0, COPIAS_MAX);
+  ponerDoc_(ruta, { copias: quedan, huella, revisado: ahora });   // la lista se guarda cuando la copia ya está completa
+  copias.slice(COPIAS_MAX).concat(antes.filter((x) => x.fecha === fecha && x.partes > partes)).forEach((x) => {
+    for (let i = x.fecha === fecha ? partes : 0; i < x.partes; i++) borrarDoc_(`${ruta}/partes/${x.fecha}_${i}`);
+  });
+  return 'nuevas';
+}
+function borrarCopias_(uid) {
+  const doc = leerDocConVersion_('respaldos/' + uid);
+  if (!doc) return;
+  (doc.datos.copias || []).forEach((x) => { for (let i = 0; i < x.partes; i++) borrarDoc_(`respaldos/${uid}/partes/${x.fecha}_${i}`); });
+  borrarDoc_('respaldos/' + uid);
+}
+
+/** Como lo escribe la app en su archivo: las fechas de Firestore van como {__ts: ms}. */
+function aRespaldo_(v) {
+  if ('timestampValue' in v) return { __ts: Date.parse(v.timestampValue) };
+  if ('mapValue' in v) return camposRespaldo_(v.mapValue.fields);
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(aRespaldo_);
+  return aValor_(v);
+}
+function camposRespaldo_(campos) {
+  const o = {};
+  Object.keys(campos || {}).sort().forEach((k) => { o[k] = aRespaldo_(campos[k]); });   // en orden, para que la huella solo cambie si cambian los datos
+  return o;
+}
+function leerCrudo_(ruta) {
+  const r = peticion_(urlDoc_(ruta), { headers: auth_() });
+  if (r.getResponseCode() === 404) return null;
+  if (r.getResponseCode() !== 200) throw interno_('No se pudo leer ' + ruta);
+  return camposRespaldo_(JSON.parse(r.getContentText()).fields);
+}
+/** {id: datos} de una colección completa. */
+function listar_(ruta) {
+  const o = {};
+  let sigue = '';
+  do {
+    const r = peticion_(`${urlDoc_(ruta)}?pageSize=300${sigue ? '&pageToken=' + encodeURIComponent(sigue) : ''}`, { headers: auth_() });
+    if (r.getResponseCode() !== 200) throw interno_('No se pudo leer ' + ruta);
+    const j = JSON.parse(r.getContentText());
+    (j.documents || []).forEach((x) => { o[decodeURIComponent(x.name.split('/').pop())] = camposRespaldo_(x.fields); });
+    sigue = j.nextPageToken || '';
+  } while (sigue);
+  return o;
+}
+/** Escribe el documento completo, exista o no. */
+function ponerDoc_(ruta, datos) {
+  const r = peticion_(urlDoc_(ruta), { method: 'patch', headers: auth_(), payload: JSON.stringify({ fields: aCampos_(datos) }) });
+  if (r.getResponseCode() !== 200) throw interno_('No se pudo guardar ' + ruta);
 }

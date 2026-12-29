@@ -101,8 +101,8 @@ async function avisos(cont, ctx) {
   for (const r of revisiones) lista.push({ id: r.m.id, tema: 'metas', html: `<section data-revision="${esc(r.m.id)}"><h3>${esc(r.m.nombre || TIPOS_META[r.m.tipo])}: vas ${esc(r.estado.estado)}</h3>
     <p class="suave chico">Esperado ${r.estado.esperado}, tendencia ${Math.round((r.estado.esperado + r.estado.diferencia) * 100) / 100}. Plan: ${pasoSemanal(r.m)} por semana.</p>
     ${htmlPropuestas(r.props, ctx)}</section>` });
-  if (respaldo) lista.push({ id: 'respaldo', tema: 'respaldo', html: `<section><h3>Respaldo semanal</h3><div class="renglon">
-    <span>${ctx.perfil.ultimoRespaldo ? 'Hace más de una semana del último.' : 'Aún no has descargado uno.'}</span><a class="boton chico" href="#/respaldo" data-cerrar>Hacerlo</a></div></section>` });
+  if (respaldo) lista.push({ id: 'respaldo', tema: 'respaldo', html: `<section><h3>Descarga un respaldo</h3><div class="renglon">
+    <span>${ctx.perfil.ultimoRespaldo ? 'Hace más de un mes del último.' : 'Aún no has descargado uno.'}</span><a class="boton chico" href="#/respaldo" data-cerrar>Hacerlo</a></div></section>` });
 
   const pintar = () => {
     const n = lista.length;

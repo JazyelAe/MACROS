@@ -190,7 +190,7 @@ try {
   ok('De uno que nunca has hecho lo dice, en vez de una gráfica vacía', await est.locator('.graf-ej').count() === 0);
   await b.locator('dialog [data-cerrar]').click(); await b.locator('.saliendo').waitFor({ state: 'detached' });
   await b.locator('.foto-pub.entera').first().waitFor();
-  ok('Ahí las fotos se ven enteras, sin recortar', await b.locator('.foto-pub.entera img').first().evaluate((i) => getComputedStyle(i).objectFit) === 'contain');
+  ok('Ahí las fotos se ven enteras, sin recortar', await b.locator('.foto-pub.entera img:not(.relleno-foto)').first().evaluate((i) => getComputedStyle(i).objectFit) === 'contain');
 
   /* ---------- La publicación de antes se completa sola ---------- */
   await ir(b, `publicacion/${caro}/t2`);
@@ -234,18 +234,40 @@ try {
   await b.keyboard.press('Tab');
   ok('Con teclado sí se ve en qué botón vas', (await marco())[1] === 'solid', (await marco()).join());
 
-  /* ---------- Claro, letra grande y pantalla chica ---------- */
+  /* ---------- Fotos horizontales ---------- */
   await b.locator('dialog [data-cerrar]').click();
+  const lisa = (w, h, color) => b.evaluate(([w, h, color]) => { const l = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = l.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); return l.toDataURL('image/jpeg'); }, [w, h, color]);
+  await escribirFS(`social/${caro}/publicaciones/t4`, { fecha: hoy, rutina: 'Horizontal', texto: '', minutos: 62, series: 15, volumenKg: 6035, animos: [], ts: Date.now() - 1000, foto: true, fotos: 2, ejercicios: pe });
+  await escribirFS(`social/${caro}/fotos/t4`, { datos: await lisa(800, 500, '#b33') }); await escribirFS(`social/${caro}/fotos/t4_2`, { datos: await lisa(500, 800, '#33b') });
+  const caja = () => b.locator('.laminas').first().evaluate((l) => { const [x, y] = [...l.children].map((c) => c.getBoundingClientRect()); return [Math.round(x.width / x.height * 100) / 100, Math.round(x.height) === Math.round(y.height)]; });
+  await ir(b, `publicacion/${caro}/t4`); await b.locator('.entera img').first().waitFor();
+  ok('El hueco toma la forma de la foto horizontal: sin franjas', Boolean(await hasta(async () => (await caja()).join() === '1.6,true')), (await caja()).join());
+  await b.waitForTimeout(400); await capturar(b, carpeta, 'amigos-13-horizontal');
+  await b.locator('.laminas').first().evaluate((l) => l.scrollTo({ left: l.clientWidth, behavior: 'instant' }));
+  await b.locator('[data-foto="2"] .relleno-foto').waitFor({ state: 'attached' }); await b.waitForTimeout(500);
+  const lados = await b.locator('[data-foto="2"]').evaluate((c) => { const [r, i] = [...c.querySelectorAll('img')]; return [getComputedStyle(i).objectFit, getComputedStyle(r).filter.includes('blur'), r.getAttribute('aria-hidden')]; });
+  ok('A la vertical que la acompaña la rellena ella misma, borrosa', lados.join() === 'contain,true,true', lados.join());
+  await capturar(b, carpeta, 'amigos-14-mezcla');
+  await ir(b, 'amigos'); await b.locator('.publicacion', { hasText: 'Horizontal' }).locator('[data-foto="1"] img').waitFor(); await b.waitForTimeout(300);
+  await b.evaluate(() => { [...document.querySelectorAll('.publicacion')].find((x) => x.textContent.includes('Horizontal')).querySelector('[data-foto="1"]').click(); });
+  await b.locator('.entera').first().waitFor();
+  ok('Desde la lista ya abre con su tamaño: nada brinca', (await caja())[0] === 1.6, (await caja()).join());
+
+  /* ---------- Claro, letra grande y pantalla chica ---------- */
   await escribirFS(`social/${caro}/publicaciones/t3`, { fecha: hoy, rutina: 'Torso A con un nombre bastante largo de rutina', texto: 'Hola', minutos: 62, series: 15, volumenKg: 126035, animos: [beto], ts: Date.now(), foto: true, ejercicios: pe });
   await escribirFS(`social/${caro}/fotos/t3`, { datos: await b.evaluate(() => { const l = Object.assign(document.createElement('canvas'), { width: 400, height: 300 }), g = l.getContext('2d'); g.fillStyle = '#b33'; g.fillRect(0, 0, 400, 300); return l.toDataURL('image/jpeg'); }) });
   await b.evaluate(() => { window.macrosApariencia.cambiar({ tema: 'claro', letra: 20 }); });
   await b.setViewportSize({ width: 320, height: 568 });
-  for (const [h, espera] of [['amigos', '.foto-pub img'], [`publicacion/${caro}/t3`, '.ej-pub'], ['qr', 'svg.qr'], [`amigo/${codigo}`, '#pedir']]) {
+  await escribirFS(`users/${beto}/rutinas/r1`, { nombre: 'Torso A', dias: [1, 2, 3, 4, 5, 6, 7], orden: 0, ejercicios: EJ.slice(0, 5).concat(EJ.slice(0, 1)).map(([id, nombre], i) => ({ ejercicioId: id, nombre, orden: i, series: 3 })) });   // con seis dibujos en fila, que antes ensanchaban la pantalla
+  for (const [h, espera] of [['amigos', '.foto-pub img'], [`publicacion/${caro}/t3`, '.ej-pub'], ['qr', 'svg.qr'], [`amigo/${codigo}`, '#pedir'], ['entreno', '.tira-ej']]) {
     await ir(b, h);
     await b.locator(espera).first().waitFor();
     await b.waitForTimeout(600);
     await capturar(b, carpeta, `amigos-claro-${h.split('/')[0]}`);
   }
+
+  const orilla = await b.locator('.tira-ej').first().evaluate((t) => { const c = t.closest('.tarjeta').getBoundingClientRect(), r = (e) => Math.round(c.right - e.getBoundingClientRect().right); return [r(t.lastElementChild), r(t.closest('.tarjeta').querySelector('.etiqueta')), t.children.length]; });
+  ok('En 320 px los dibujos y «Hoy» caben dentro de la tarjeta de la rutina', orilla[0] >= 12 && orilla[1] >= 12 && orilla[2] >= 5, orilla.join());
 
   /* ---------- El enlace en Safari de un iPhone ---------- */
   const s = await telefono();

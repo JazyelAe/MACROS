@@ -25,6 +25,7 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 11 | Pantalla de carga con el press de banca, burbuja del entrenamiento en curso y cambio de nombre de usuario cada 15 días | ✅ |
 | 12 | Fluidez: 27 mejoras de movimiento, gestos y orden ([estudio](docs/ESTUDIO-UX.md)) | ✅ |
 | 13 | Los 254 ejercicios con cada músculo a la vista y encendido al trabajar, sobre negro o blanco según el tema; timbre al terminar el descanso; resumen del año con música | ✅ |
+| 14 | Respaldo automático de los martes y control de quién tiene acceso | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
@@ -188,7 +189,9 @@ git push
 1. Instala la app en el iPhone (sección de arriba) y **crea tu cuenta** con el correo de `ADMIN_EMAIL`. Te pedirá un código: déjala en esa pantalla.
 2. En Apps Script elige `hacerAdminInicial` → **Ejecutar**.
 3. En la app toca **"Ya me dieron acceso: comprobar"**. Entrarás como admin.
-4. Para invitar a alguien: **Perfil → Configuración → Invitaciones (admin) → Crear código**. El código se muestra una sola vez.
+4. Para invitar a alguien: **Perfil → Configuración → Invitaciones y acceso (admin) → Crear código**. El código se muestra una sola vez.
+5. Para sacar a alguien: en la misma pantalla, **Personas con acceso → Quitar**. Al abrir la app ya no entra (si la tiene abierta, puede tardar hasta una hora), sus amigos dejan de verle y se apagan sus avisos y widgets. Sus datos no se borran: con **Devolver**, o con un código nuevo, regresa con los mismos amigos.
+6. En Apps Script elige `instalarRespaldos` → **Ejecutar**, una sola vez: programa la copia de los martes a las 3 a. m. Para no esperar al martes, ejecuta también `respaldosSemanales`.
 
 ### 6. Activar el asistente y los avisos (opcional)
 1. **Clave de la IA**: entra a <https://console.groq.com>, crea tu cuenta (plan gratis, sin tarjeta) y en **API Keys → Create API Key** copia la clave.
@@ -230,6 +233,7 @@ node pruebas/e2e/alertas.mjs docs/capturas # preguntas de la app y barra de vidr
 node pruebas/e2e/musculos.mjs docs/capturas # músculos de la semana, racha y récords del perfil
 node pruebas/e2e/social.mjs docs/capturas   # dos personas: QR con cámara simulada, feed, comparar y borrado
 node pruebas/e2e/amigos.mjs docs/capturas   # publicación con fotos, entrenamiento completo, estadística, enlace y publicaciones de antes
+node pruebas/e2e/acceso.mjs docs/capturas    # quitar y devolver el acceso, y la copia de los martes, con el servidor de verdad contra los emuladores
 node pruebas/e2e/asistente.mjs docs/capturas # chat con servidor simulado, confirmaciones, plan y Mi semana
 node pruebas/e2e/estudios.mjs docs/capturas  # estudios en PDF, Word y foto
 node pruebas/e2e/rutinas.mjs docs/capturas   # subir rutina: archivos reales y servidor de IA simulado
@@ -263,7 +267,8 @@ node pruebas/e2e/pesita.mjs                   # la pesita siempre a la vista: so
 - **Módulo nuevo**: agrégalo a `APP_SHELL` en `sw.js`.
 
 ## Respaldo
-Perfil → Configuración → **Respaldo** (Hoy te lo recuerda si pasa más de una semana):
+Perfil → Configuración → **Respaldo**:
+- **Copias automáticas**: cada martes a las 3 a. m. (con unos 15 minutos de margen) el servidor guarda una copia de los datos de cada persona, aunque no abra la app. Se conservan las últimas 8 y, si nada cambió, no se repite. *Restaurar* enseña primero qué se recupera. Viven en la misma base de Firebase: protegen de un borrado o un error, no de perder la cuenta de Google. Para eso es el archivo de abajo, que *Hoy* te recuerda una vez al mes.
 - **Respaldo completo (JSON)**: todo (perfil, entrenos, rutinas, días, alimentos, recetas, metas, reportes). En el iPhone se abre *Compartir* → **Guardar en Archivos** (por ejemplo, iCloud Drive).
 - **Tablas (CSV)**: diario, comidas y series, para Excel o Numbers (con acentos correctos).
 - **Restaurar**: elige el JSON; primero ves cuántos datos se recuperan, se reemplazan o ya son iguales. No duplica (cada dato conserva su identificador) y no borra lo que no esté en el respaldo. Sirve también para pasar tus datos a otra cuenta.
@@ -310,6 +315,7 @@ Lo que no se puede probar en un navegador de computadora:
 37. **Enlace**: *Mi código → Compartir* y mándalo por WhatsApp a otro iPhone con Macros. Al tocarlo abre Safari con los pasos: *Copiar enlace*, abre Macros y *Pegar un enlace* (el iPhone pide permiso para pegar). Debe salir la invitación con su nombre.
 38. **Fotos y series de un amigo**: en *Amigos* desliza la foto con el dedo: debe quedarse en cada lámina, sin mover la página ni regresar de pantalla. Abre el entrenamiento, despliega dos ejercicios y toca *Mi estadística*.
 39. **Sin marco blanco**: *Rutina → Agregar ejercicios*, *Registrar* y cualquier otra ventana: al abrir, ningún botón debe salir con un cuadro alrededor.
+40. **Copia de los martes**: después de un martes, *Configuración → Respaldo* debe enseñar la copia con su fecha. Toca *Restaurar* y revisa la tabla; si todo sale en *Iguales*, no hay nada que recuperar.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

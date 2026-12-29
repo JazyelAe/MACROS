@@ -2,7 +2,7 @@
 import test, { before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp, deleteField, arrayUnion } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, deleteField, arrayUnion } from 'firebase/firestore';
 
 let entorno;
 before(async () => {
@@ -96,4 +96,18 @@ test('nadie más accede: alimentos, metas, reportes', async () => {
   await assertFails(getDoc(doc(db('beto'), 'users/ana/metas/m1')));
   await assertFails(setDoc(doc(db('beto'), 'users/ana/alimentos/a1'), { nombre: 'x', por100g: { kcal: 1, p: 1, c: 1, g: 1 }, fuente: 'propio', modificado: ts() }));
   await assertFails(getDoc(doc(db('ana', {}), 'users/ana/metas/m1')));
+});
+
+test('copias de los martes: las lee solo su dueño y desde la app nadie las toca; quién perdió el acceso tampoco se puede leer', async () => {
+  await entorno.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'respaldos/ana'), { copias: [] }); await setDoc(doc(c.firestore(), 'respaldos/ana/partes/2026-01-06_0'), { d: 'x' });
+    await setDoc(doc(c.firestore(), 'accesos/ana'), { amigos: ['beto'] });
+  });
+  const a = db('ana');
+  await assertSucceeds(getDoc(doc(a, 'respaldos/ana'))); await assertSucceeds(getDoc(doc(a, 'respaldos/ana/partes/2026-01-06_0')));
+  for (const ruta of ['respaldos/ana', 'respaldos/ana/partes/2026-01-06_0']) {
+    await assertFails(setDoc(doc(a, ruta), { copias: [] })); await assertFails(updateDoc(doc(a, ruta), { copias: [] })); await assertFails(deleteDoc(doc(a, ruta)));
+    await assertFails(getDoc(doc(db('beto'), ruta))); await assertFails(getDoc(doc(db('ana', {}), ruta)));
+  }
+  await assertFails(getDoc(doc(a, 'accesos/ana'))); await assertFails(getDoc(doc(db('jefa', { miembro: true, admin: true }), 'accesos/ana')));
 });

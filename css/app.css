@@ -458,8 +458,8 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 .rutina-ver { display: grid; gap: 10px; color: var(--texto); text-decoration: none; margin-bottom: 14px; }
 .rutina-nombre { font-size: var(--t-l); font-weight: 700; }
 .rutina-lista { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
-.tira-ej { display: flex; gap: 8px; }
-.tira-ej .mini-ej { width: 52px; height: 52px; }
+.tira-ej { display: flex; gap: 8px; overflow: hidden; }   /* en pantallas muy chicas los dibujos se encogen en vez de salirse */
+.tira-ej .mini-ej { flex: 0 1 52px; min-width: 0; height: auto; aspect-ratio: 1; }
 .sugerencia {
   display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 12px;
   text-align: left; font: inherit; font-size: 0.9375rem; color: var(--texto); background: var(--ok-fondo); border: 1px solid var(--ok-borde); border-radius: var(--radio-chico);
@@ -802,13 +802,15 @@ summary.chico, .chico > summary { padding-block: 13px; margin-block: -13px; curs
 /* Fotos: se deslizan de lado, y la segunda lámina es la lista de ejercicios */
 .publicacion { overflow: hidden; }
 .carrete { position: relative; margin: 12px -16px 0; } .laminas { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; outline-offset: -3px; }
-.lamina-pub { position: relative; flex: none; width: 100%; min-width: 0; aspect-ratio: 4 / 5; overflow: hidden; scroll-snap-align: center; scroll-snap-stop: always; background: var(--superficie-2); color: #fff; }
-.lamina-pub.foto-pub > img { display: block; width: 100%; height: 100%; object-fit: cover; animation: encender 0.2s; } .lamina-pub.entera { background: #000; } .lamina-pub.entera > img { object-fit: contain; }
+.lamina-pub { position: relative; flex: none; width: 100%; min-width: 0; aspect-ratio: var(--forma, 0.8); overflow: hidden; scroll-snap-align: center; scroll-snap-stop: always; background: var(--superficie-2); color: #fff; }
+.lamina-pub.foto-pub > img { display: block; width: 100%; height: 100%; object-fit: cover; animation: encender 0.2s; } .lamina-pub.entera > img { position: relative; object-fit: contain; }
+/* Las fotos toman la forma de la primera; a la que sea distinta le rellena los lados ella misma, borrosa. */
+.lamina-pub.entera > img.relleno-foto { position: absolute; inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-fit: cover; filter: blur(18px) brightness(0.6); }
 .lamina-lista { display: flex; flex-direction: column; padding: 2px 16px 10px; background: var(--elegido); overflow-y: auto; } .lamina-lista .abre-entreno { flex: 1; display: flex; flex-direction: column; } .lamina-lista .lineas { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; } .lamina-lista .linea-pub { padding: 5px 0; } .lamina-lista .cab-entreno { padding-right: 46px; } .lamina-lista .cab-entreno svg { display: none; }
 .sobre-foto { position: absolute; inset: auto 0 0; padding: 74px 16px 16px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.84)); color: #fff; overflow-wrap: anywhere; } .sobre-foto > b { font-size: 1.35rem; line-height: 1.2; letter-spacing: -0.01em; } .sobre-foto .tres-numeros { margin: 8px 0 0; color: rgba(255, 255, 255, 0.82); text-align: left; } .sobre-foto .tres-numeros b { color: #fff; font-size: clamp(1rem, 5vw, 1.2rem); }
 .cuantas { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 99px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: var(--t-s); font-weight: 600; pointer-events: none; }
 .puntos { display: flex; justify-content: center; gap: 6px; padding-top: 10px; } .puntos i { width: 7px; height: 7px; border-radius: 50%; background: var(--borde-control); opacity: 0.55; transition: opacity 0.2s, scale 0.2s, background-color 0.2s; } .puntos i.si { background: var(--texto); opacity: 1; scale: 1.15; }
-.foto-pub.sola { margin: 12px -16px 0; min-height: 200px; background: #000; } .foto-pub.sola img { display: block; width: 100%; max-height: 560px; object-fit: contain; }
+.foto-pub.sola { margin: 12px -16px 0; min-height: 120px; background: var(--superficie-2); } .foto-pub.sola img { display: block; width: 100%; max-height: 560px; object-fit: contain; }
 /* Me gusta y Comentar: entre dos rayas de lado a lado y cargados a la izquierda */
 .pie-pub { margin: 12px -16px 0; } .publicacion:not(:has(.comentarios:not([hidden]))) .pie-pub { margin-bottom: -4px; }
 .cuenta { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; min-height: 36px; padding: 0 16px; color: var(--texto-suave); font-size: max(12px, 0.88rem); } .cuenta .discreto { min-height: 36px; font-size: inherit; font-weight: 400; }

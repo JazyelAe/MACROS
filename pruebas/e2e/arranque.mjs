@@ -80,7 +80,7 @@ try {
   await p.evaluate(() => { location.hash = '#/hoy'; });
   await abrir(); await p.waitForTimeout(2600);
   await p.evaluate(() => { location.hash = '#/configuracion'; });
-  await p.getByText('Invitaciones (admin)').waitFor();
+  await p.getByText('Invitaciones y acceso (admin)').waitFor();
   ok('Un permiso nuevo se reconoce sin volver a entrar', true);
 
   await cuenta({ localId: uid, customAttributes: '{}' });

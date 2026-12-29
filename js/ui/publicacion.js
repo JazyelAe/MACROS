@@ -36,9 +36,9 @@ const conFotos = (p, ej) => {
 /** Completa: las fotos enteras y los números grandes. Los ejercicios van aparte, debajo. */
 const completa = (p) => {
   const fotos = Array.from({ length: p.fotos }, (_, i) => `<div class="lamina-pub foto-pub entera" data-foto="${i + 1}"></div>`);
-  return (fotos.length > 1 ? carrete(fotos, 'Fotos') : fotos.length ? '<div class="foto-pub sola" data-foto="1"></div>' : '') + tresNumeros(p);
+  return (fotos.length > 1 ? carrete(fotos, 'Fotos', FORMAS.get(`${p.uid}/${p.id}`)) : fotos.length ? '<div class="foto-pub sola" data-foto="1"></div>' : '') + tresNumeros(p);
 };
-const carrete = (l, nombre) => `<div class="carrete"><div class="laminas" tabindex="0" role="group" aria-label="${nombre}: desliza para ver ${l.length}">${l.join('')}</div><span class="cuantas" aria-hidden="true">1/${l.length}</span><div class="puntos" aria-hidden="true">${l.map((_, i) => `<i${i ? '' : ' class="si"'}></i>`).join('')}</div></div>`;
+const carrete = (l, nombre, forma) => `<div class="carrete"><div class="laminas"${forma ? ` style="--forma:${forma}"` : ''} tabindex="0" role="group" aria-label="${nombre}: desliza para ver ${l.length}">${l.join('')}</div><span class="cuantas" aria-hidden="true">1/${l.length}</span><div class="puntos" aria-hidden="true">${l.map((_, i) => `<i${i ? '' : ' class="si"'}></i>`).join('')}</div></div>`;
 
 const pie = (p, yo, abiertos) => `<div class="pie-pub"><div class="cuenta" hidden><span class="quienes" hidden>${ICONOS.gusta}<span></span></span><button type="button" class="discreto" data-leer hidden></button></div>
   <div class="acciones-pub"><button type="button" data-animo aria-pressed="${p.animos.includes(yo.uid)}">${ICONOS.gusta}Me gusta</button><button type="button" data-comentar aria-expanded="${abiertos}">${ICONOS.comentario}Comentar</button></div></div>`;
@@ -49,6 +49,22 @@ async function quienesDieron(uids, yo) {
   const l = [...nombres.filter(Boolean), ...(uids.includes(yo.uid) ? ['tú'] : [])], mas = uids.length - l.length;
   if (mas) l.push(l.length ? `${mas} más` : `${mas} ${mas === 1 ? 'persona' : 'personas'}`);
   return l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l.join('');
+}
+
+const FORMAS = new Map();   // de cada publicación, la proporción de su primera foto: al abrirla completa el hueco ya sale de su tamaño
+const formaDe = (img) => Math.min(1.91, Math.max(0.8, img.naturalWidth / img.naturalHeight));   // de vertical 4:5 a panorámica
+/** En la publicación completa, el carrete toma la forma de la primera foto. */
+async function darForma(hueco, p, n) {
+  const img = hueco.firstElementChild, laminas = hueco.classList.contains('entera') && hueco.closest('.laminas');
+  try { await img.decode(); } catch { return; }
+  if (n === 1) {
+    const suya = formaDe(img);
+    FORMAS.set(`${p.uid}/${p.id}`, suya);
+    if (FORMAS.size > 200) FORMAS.delete(FORMAS.keys().next().value);
+    if (laminas) laminas.style.setProperty('--forma', suya);
+  }
+  if (!laminas) return;
+  hueco.insertAdjacentHTML('afterbegin', `<img class="relleno-foto" src="${img.src}" alt="" aria-hidden="true">`);
 }
 
 /** Pinta una lista de publicaciones. `personas`: {uid: perfil social}; `yo`: {uid, username}. Con `detalle` es una sola y completa; `detalle.ver` es lo
@@ -81,7 +97,11 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, d
     hueco.dataset.puesta = '1';
     let foto;
     try { foto = imagenSegura(await fotoDe(p.uid, p.id, n)); } catch { delete hueco.dataset.puesta; return; }   // sin conexión: se intenta otra vez al deslizar
-    if (foto) { hueco.insertAdjacentHTML('afterbegin', `<img src="${foto}" alt="Foto de ${esc(personas[p.uid]?.nombre || 'la publicación')}">`); return; }
+    if (foto) {
+      hueco.insertAdjacentHTML('afterbegin', `<img src="${foto}" alt="Foto de ${esc(personas[p.uid]?.nombre || 'la publicación')}">`);
+      await darForma(hueco, p, n);
+      return;
+    }
     if (n === 1) art.querySelector('.cuerpo-pub').innerHTML = detalle ? tresNumeros(p) : sinFotos(p, ej);   // la foto ya no existe
   }
   cont.querySelectorAll('.laminas').forEach((l) => {

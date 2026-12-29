@@ -36,6 +36,13 @@ revisa que la sesión sea de este proyecto antes de consultar a Google y no mues
 - **Aviso al salir de un entrenamiento.** Lo pone el propio teléfono y no pasa por ningún servidor. Dice la rutina, el ejercicio y la serie; en la pantalla
   bloqueada lo puede leer quien tenga el teléfono en la mano. Se apaga en *Avisos*.
 
+## Nuevo en la versión 30
+
+- **Quitar el acceso.** Antes solo se podía cancelar un código sin usar. Ahora el administrador saca a quien ya entró: pierde el permiso y a sus amigos, y no se borra
+  nada suyo. Una app modificada con la sesión abierta podría seguir leyendo sus propios datos hasta una hora, pero ya no los de sus amigos.
+- **Copia de los martes.** Está en la base, cerrada para todos menos para su dueño, que solo puede leerla. Ni con su sesión abierta se puede borrar desde la app.
+- **Lista de personas.** El administrador ve nombre y usuario; el correo, tapado y solo de quien no tiene perfil.
+
 ## Contra la lista OWASP Top 10
 
 [OWASP Top 10:2025](https://owasp.org/Top10/2025/) es la lista de riesgos web más usada.

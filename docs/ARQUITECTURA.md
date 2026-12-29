@@ -136,6 +136,9 @@ amistades/{a_b}                     uids; la crea quien recibió la solicitud y 
 users/{uid}/privado/social          codigo, sexo, relativa (nadie más lo ve)
 users/{uid}/privado/widget          fecha, hoy, meta, semana, racha: lo que enseñan sus widgets
 widgets/{sha256 de la clave}        uid, creada (solo el servidor)
+accesos/{uid}                       quitado, amigos:[uid] (solo el servidor; existe mientras alguien no tiene acceso)
+respaldos/{uid}                     copias:[{fecha,ts,registros,partes}] (≤8), huella, revisado; lo escribe el servidor y lo lee su dueño
+  /partes/{fecha}_{n}               d: bytes (gzip del archivo de respaldo, en tramos de 900 KB)
 users/{uid}/huellas/{publicación}   dónde comenté o reaccioné, para borrarlo con la cuenta
 ```
 
@@ -168,6 +171,8 @@ match /{ruta=**}                    { allow read, write: if false; }   // todo l
 3. La app fuerza `getIdToken(true)` para recibir el claim.
 4. El primer admin se marca ejecutando una función manual desde el editor de Apps Script (correo en Propiedades del script).
 - Peticiones POST `text/plain` para evitar CORS preflight (patrón de AlertaVecinal).
+
+**Quitar el acceso** (`quitarAcceso`, solo admin): anota a sus amigos en `accesos/{uid}`, quita el claim `miembro`, borra sus amistades y solicitudes, vacía sus teléfonos y apaga su widget. Ese orden permite repetirla si algo falla a la mitad: mientras el claim no cambia, nadie pierde amigos. No toca `users/` ni `social/`. El servidor lo nota de inmediato; las reglas, cuando caduca el token que ya tenía (hasta una hora). La app pide uno nuevo cada vez que se abre, así que ahí se nota enseguida. `devolverAcceso`, o canjear otro código, vuelve a crear las amistades; si uno de los amigos tampoco tiene acceso, queda anotado en la lista de ese amigo.
 
 ## 6. Flujo offline y sincronización
 - Firestore con `persistentLocalCache` (IndexedDB). Su **cola de escrituras pendientes sobrevive** si iOS cierra la app y se envía al reconectar.
@@ -303,3 +308,14 @@ Se cambia una vez cada 15 días y lo cuidan las reglas, no la pantalla. En un so
 - **Publicaciones de antes de la v29**: solo traían la mejor serie. `completarPublicaciones` corre una vez por teléfono, a los 12 s de abrir, y las llena con el historial de su dueño; la regla solo le deja cambiar `ejercicios`.
 - **Enlace para agregarse**: `…/#/amigo/{código}/{usuario}`. Lleva el mismo código del QR y no agrega a nadie: abre una pantalla que manda la solicitud. El usuario va solo para mostrarlo antes de entrar; ya adentro se lee de `codigos/`. En Safari del iPhone, `pantallaInvitado` explica cómo copiarlo y pegarlo en la app instalada, porque iOS no abre enlaces en ella.
 - **Marco blanco al abrir una ventana**: `showModal()` enfoca el primer botón y, si antes no había nada enfocado (en el iPhone, casi siempre), el navegador le pinta el marco del teclado. `abrirModal` lleva el foco al título, y el marco solo se pinta con `data-teclado` en `<html>`, que se pone al usar teclado y se quita al tocar.
+- **Forma de las fotos**: en la completa, el carrete toma la proporción de la primera foto (`--forma`, de 4:5 a 1.91:1). La lista ya la midió, así que el hueco sale de su tamaño. A la foto de otra proporción le rellena los lados ella misma, borrosa.
+
+## 23. Copia de los martes
+- **Quién la hace**: `respaldosSemanales` en Apps Script, con un disparador de los martes a las 3 a. m. (`instalarRespaldos`). La app no participa: funciona aunque nadie la abra.
+- **Qué guarda**: el mismo JSON que descarga la app (perfil y las colecciones de `SUBCOLECCIONES`), comprimido. Una prueba cuida que las dos listas sean iguales y otra comprueba que la copia y el archivo descargado tengan el mismo contenido. Lo social no va, igual que en el archivo.
+- **Cuántas**: 8. La huella SHA-256 evita guardar dos iguales, así que quien deja de usar la app conserva sus copias buenas. La lista se actualiza cuando la copia ya está completa.
+- **Quién la ve**: su dueño, y solo para leerla. Las reglas no dejan cambiarla ni borrarla desde la app: un error o una sesión robada no se la llevan. Se borra con la cuenta (`borrarAsistente`) y, si eso falló, el martes siguiente.
+- **Restaurar**: la app baja los tramos, los descomprime con `DecompressionStream` y sigue el mismo camino que un archivo (vista previa y después guardar).
+- **Costo**: una lectura por documento y persona a la semana, de las 50,000 gratis al día. Los respaldos administrados de Firestore piden facturación, por eso no se usan.
+- **Límite**: está en la misma base. No protege de perder el proyecto o la cuenta de Google; para eso es el archivo descargable.
+- La app instalada también le pide al teléfono que no borre lo guardado cuando le falte espacio (`conservarDatos`, `navigator.storage.persist`).

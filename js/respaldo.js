@@ -115,4 +115,14 @@ export function tablasCSV(colecciones) {
   };
 }
 
-export const necesitaRecordatorio = (ultimoRespaldoMs, ahora = Date.now()) => !ultimoRespaldoMs || ahora - ultimoRespaldoMs > 7 * 86400000;
+/** El archivo que se descarga: una vez al mes basta, porque cada martes el servidor guarda una copia. */
+export const necesitaRecordatorio = (ultimoRespaldoMs, ahora = Date.now()) => !ultimoRespaldoMs || ahora - ultimoRespaldoMs > 30 * 86400000;
+
+/** La lista de copias de los martes tal como se puede mostrar, de la más nueva a la más vieja. */
+export const copiasLimpias = (d) => (Array.isArray(d?.copias) ? d.copias : []).filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c?.fecha) && Number.isFinite(c.ts) && c.partes >= 1 && c.partes <= 50)
+  .map((c) => ({ fecha: c.fecha, ts: c.ts, registros: Number(c.registros) || 0, partes: Math.floor(c.partes) })).sort((a, b) => b.ts - a.ts);
+/** Une las partes de una copia y la descomprime (gzip). */
+export async function abrirCopia(partes) {
+  if (typeof DecompressionStream !== 'function') throw new Error('Este teléfono necesita una versión más nueva de su sistema para abrir la copia.');
+  return new Response(new Blob(partes).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}

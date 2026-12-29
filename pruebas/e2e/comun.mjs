@@ -118,7 +118,8 @@ export async function terminar(navegador, errores) {
 
 /** Captura de pantalla que además verifica que nada desborde a lo ancho (en el iPhone eso mueve toda la app). */
 export async function capturar(p, carpeta, nombre) {
-  const anchos = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, vista: innerWidth }));
+  // Si algo se sale, el teléfono ensancha la ventana (innerWidth crece con lo desbordado): se compara con el ancho pedido.
+  const anchos = await p.evaluate((w) => ({ doc: Math.max(document.documentElement.scrollWidth, innerWidth), vista: w }), p.viewportSize()?.width ?? await p.evaluate(() => innerWidth));
   ok(`Sin desborde horizontal en ${nombre}`, anchos.doc <= anchos.vista, anchos.doc > anchos.vista ? `${anchos.doc} > ${anchos.vista}` : "");
   await p.screenshot({ path: `${carpeta}/${nombre}.png` });
 }

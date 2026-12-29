@@ -106,5 +106,6 @@ test('CSV: comillas, comas y tablas', () => {
   assert.match(lineas[1], /^2026-12-14,2000,150,200,60,3000,2500,420,,70,,,1,5000,$/);
   assert.equal(t.comidas.split('\n').length, 6);
   assert.equal(necesitaRecordatorio(null), true);
-  assert.equal(necesitaRecordatorio(Date.now() - 86400000), false);
+  assert.equal(necesitaRecordatorio(Date.now() - 20 * 86400000), false);
+  assert.equal(necesitaRecordatorio(Date.now() - 31 * 86400000), true);
 });

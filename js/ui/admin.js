@@ -1,5 +1,5 @@
-// Administración de invitaciones (solo admin). Los códigos los crea y valida Apps Script.
-import { esc, conCarga, toast, mensajeError } from '../util.js';
+// Invitaciones y personas con acceso (solo admin). Los códigos y los permisos los pone y comprueba Apps Script.
+import { esc, conCarga, toast, mensajeError, plural } from '../util.js';
 import { confirmar } from './modal.js';
 import { backend } from '../auth.js';
 import { fechaLocal } from '../fechas.js';
@@ -20,6 +20,10 @@ export function pantallaAdmin(main, ctx) {
     <section class="tarjeta vidrio">
       <div class="fila entre"><h2 style="margin:0">Invitaciones</h2><button class="boton chico" id="recargar">Actualizar</button></div>
       <ul class="lista" id="lista"><li class="suave">Cargando…</li></ul>
+    </section>
+    <section class="tarjeta vidrio">
+      <h2 id="cuantas-personas">Personas con acceso</h2>
+      <div class="renglones" id="personas"><p class="suave" style="margin:0">Cargando…</p></div>
     </section>
     <section class="tarjeta vidrio pila">
       <h2>Resumen del año</h2>
@@ -55,4 +59,29 @@ export function pantallaAdmin(main, ctx) {
     cargar();
   }));
   cargar();
+
+  /* ---------- Personas ---------- */
+  const caja = main.querySelector('#personas');
+  const comoSeLlama = (p) => (p.username ? `@${p.username}` : p.nombre || p.correo || 'esta persona');
+  const personas = async () => {
+    try {
+      const l = (await backend('listarMiembros')).personas.sort((a, b) => Boolean(a.quitado) - Boolean(b.quitado) || b.yo - a.yo || comoSeLlama(a).localeCompare(comoSeLlama(b)));
+      main.querySelector('#cuantas-personas').textContent = plural(l.filter((p) => !p.quitado).length, 'persona con acceso', 'personas con acceso');
+      caja.innerHTML = l.map((p) => {
+        const quien = comoSeLlama(p), abajo = [p.nombre && p.username ? `@${p.username}` : p.nombre ? p.correo : '', p.quitado ? `sin acceso desde el ${fecha(p.quitado)}` : p.yo ? 'tú, administrador' : p.admin ? 'administrador' : ''].filter(Boolean).join(', ').replace(/^[a-zú]/, (l) => l.toUpperCase());
+        const boton = p.quitado ? `<button type="button" class="boton chico" data-devolver="${esc(p.uid)}" aria-label="Devolver el acceso a ${esc(quien)}">Devolver</button>` : p.yo || p.admin ? '' : `<button type="button" class="boton chico peligro" data-quitar="${esc(p.uid)}" aria-label="Quitar el acceso a ${esc(quien)}">Quitar</button>`;
+        return `<div class="renglon" data-quien="${esc(quien)}"><span class="renglon-texto"><b>${esc(p.nombre || quien)}</b>${abajo ? `<small>${esc(abajo)}</small>` : ''}</span>${boton}</div>`;
+      }).join('');
+    } catch (e) { caja.innerHTML = `<p class="error-texto" style="margin:0">${esc(mensajeError(e))}</p>`; }
+  };
+  caja.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    const quien = b.closest('.renglon').dataset.quien;
+    if (b.dataset.quitar) {
+      if (!await confirmar({ titulo: `¿Quitarle el acceso a ${quien}?`, texto: 'Ya no podrá entrar a Macros. Sus amigos dejan de ver su perfil y se apagan sus avisos y widgets. Sus datos no se borran: puedes devolverle el acceso cuando quieras.', si: 'Quitar acceso', peligro: true })) return;
+      conCarga(b, async () => { await backend('quitarAcceso', { uid: b.dataset.quitar }); toast(`${quien} ya no tiene acceso. Si tiene la app abierta, puede tardar hasta una hora en cerrarse.`, 'info', 6000); await personas(); });
+    } else conCarga(b, async () => { await backend('devolverAcceso', { uid: b.dataset.devolver }); toast(`${quien} ya puede entrar otra vez, con los mismos amigos.`, 'ok', 5000); await personas(); });
+  });
+  personas();
 }

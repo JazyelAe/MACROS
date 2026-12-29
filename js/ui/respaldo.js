@@ -1,8 +1,8 @@
-// Respaldo: descargar JSON (completo, restaurable) y CSV (para hojas de cálculo); restaurar con vista previa.
-import { esc, toast, conCarga, plural, explica, ICONOS } from '../util.js';
-import { fechaLocal } from '../fechas.js';
+// Respaldo: copias de los martes, descargar JSON (completo, restaurable) y CSV (para hojas de cálculo); restaurar con vista previa.
+import { esc, toast, conCarga, mensajeError, plural, explica, ICONOS } from '../util.js';
+import { fechaLocal, fechaCompleta } from '../fechas.js';
 import { actualizarPerfil } from '../datos.js';
-import { crearRespaldo, prepararRestauracion, restaurar } from '../datos-progreso.js';
+import { crearRespaldo, prepararRestauracion, restaurar, leerCopias, bajarCopia } from '../datos-progreso.js';
 import { leerRespaldo, tablasCSV } from '../respaldo.js';
 import { olvidarMemoria } from '../datos-comida.js';
 import { abrirModal } from './modal.js';
@@ -50,14 +50,20 @@ export function pantallaRespaldo(main, ctx) {
   const ultimo = ctx.perfil.ultimoRespaldo;
   main.innerHTML = `
     <section class="tarjeta vidrio pila">
-      <h2>Descargar respaldo</h2>
-      <p class="suave chico">${ultimo ? `Último respaldo: ${esc(new Date(ultimo).toLocaleString('es-MX'))}.` : 'Aún no has hecho un respaldo.'}</p>
-      <button class="boton primario bloque" id="json">Respaldo completo (JSON)</button>
-      <button class="boton bloque" id="csv">Tablas para Excel/Numbers (CSV)</button>
-      ${explica('Tus datos ya están en internet y en este teléfono; el respaldo es una copia tuya, por si acaso. En iPhone se abre <b>Compartir</b>: elige «Guardar en Archivos», por ejemplo en iCloud Drive.', '¿Dónde se guarda?')}
+      <h2>Copias automáticas</h2>
+      <p class="suave chico">Cada martes a las 3 de la mañana se guarda una copia de tus datos, aunque no abras la app. Se conservan las últimas 8.</p>
+      <div id="copias"><p class="suave chico" style="margin:0">Buscando tus copias…</p></div>
+      <div id="vista-copia"></div>
     </section>
     <section class="tarjeta vidrio pila">
-      <h2>Restaurar</h2>
+      <h2>Descargar respaldo</h2>
+      <p class="suave chico">${ultimo ? `Último respaldo: ${esc(new Date(ultimo).toLocaleString('es-MX'))}` : 'Aún no has hecho un respaldo.'}</p>
+      <button class="boton primario bloque" id="json">Respaldo completo (JSON)</button>
+      <button class="boton bloque" id="csv">Tablas para Excel/Numbers (CSV)</button>
+      ${explica('Las copias automáticas viven en la misma base que tus datos; este archivo es tuyo y sirve aunque esa base falle. Con uno al mes basta. En iPhone se abre <b>Compartir</b>: elige «Guardar en Archivos», por ejemplo en iCloud Drive.', '¿Dónde se guarda?')}
+    </section>
+    <section class="tarjeta vidrio pila">
+      <h2>Restaurar un archivo</h2>
       <p class="suave chico">Primero verás qué se va a recuperar. Nada se duplica.</p>
       <input id="archivo" class="fuera-de-vista" type="file" accept="application/json,.json" aria-label="Archivo de respaldo">
       <label class="boton bloque" for="archivo">${ICONOS.subir} Elegir respaldo</label>
@@ -76,19 +82,12 @@ export function pantallaRespaldo(main, ctx) {
     // BOM: Excel abre bien los acentos.
     await guardarArchivos(Object.entries(t).map(([nombre, texto]) => [`macros-${nombre}-${fechaLocal()}.csv`, '\ufeff' + texto, 'text/csv']));
   }));
-  main.querySelector('#archivo').addEventListener('change', async (ev) => {
-    const vista = main.querySelector('#vista');
-    const f = ev.target.files[0], nombre = main.querySelector('#archivo-nombre');
-    if (!f) return;
-    nombre.textContent = f.name; nombre.hidden = false;
-    let respaldo, plan;
-    try {
-      respaldo = leerRespaldo(await f.text());
-      plan = await prepararRestauracion(uid, respaldo);
-    } catch (e) { vista.innerHTML = `<p class="error-texto">${esc(e.message)}</p>`; return; }
+  /** Qué se va a recuperar, y el botón para hacerlo. Igual para un archivo y para una copia de los martes. */
+  const vistaPrevia = async (vista, texto) => {
+    const respaldo = leerRespaldo(texto), plan = await prepararRestauracion(uid, respaldo);
     const filas = Object.entries(plan.colecciones).filter(([, p]) => p.nuevos.length + p.cambian.length + p.iguales.length);
     vista.innerHTML = `
-      <p>Respaldo del <b>${esc(new Date(respaldo.exportado).toLocaleString('es-MX'))}</b>.</p>
+      <p>Respaldo del <b>${esc(new Date(respaldo.exportado).toLocaleString('es-MX'))}</b></p>
       <table class="tabla"><thead><tr><th>Datos</th><th class="num">Se recuperan</th><th class="num">Se reemplazan</th><th class="num">Iguales</th></tr></thead><tbody>
       ${filas.map(([n, p]) => `<tr><td>${esc(NOMBRES[n] || n)}</td><td class="num">${p.nuevos.length}</td><td class="num">${p.cambian.length}</td><td class="num">${p.iguales.length}</td></tr>`).join('')}
       </tbody></table>
@@ -101,5 +100,23 @@ export function pantallaRespaldo(main, ctx) {
       vista.innerHTML = `<p class="ok-texto">Listo: ${plural(guardados, 'documento restaurado', 'documentos restaurados')}.</p>${fallidos ? `<p class="error-texto">${fallidos === 1 ? '1 documento no se pudo guardar porque traía datos inválidos.' : `${fallidos} documentos no se pudieron guardar porque traían datos inválidos.`}</p>` : ''}`;
       toast('Respaldo restaurado');
     }));
+  };
+  main.querySelector('#archivo').addEventListener('change', async (ev) => {
+    const vista = main.querySelector('#vista'), f = ev.target.files[0], nombre = main.querySelector('#archivo-nombre');
+    if (!f) return;
+    nombre.textContent = f.name; nombre.hidden = false;
+    try { await vistaPrevia(vista, await f.text()); } catch (e) { vista.innerHTML = `<p class="error-texto">${esc(e.message)}</p>`; }
+  });
+
+  const lista = main.querySelector('#copias'), vistaCopia = main.querySelector('#vista-copia');
+  let copias = [];
+  leerCopias(uid).then((l) => {
+    copias = l;
+    lista.innerHTML = l.length ? `<div class="renglones">${l.map((c, i) => `<div class="renglon"><span class="renglon-texto"><b>${esc(fechaCompleta(c.ts))}</b><small>${plural(c.registros, 'registro', 'registros')}</small></span><button type="button" class="boton chico" data-copia="${i}" aria-label="Restaurar la copia del ${esc(fechaCompleta(c.ts))}">Restaurar</button></div>`).join('')}</div>`
+      : '<p class="suave chico" style="margin:0">Todavía no hay ninguna. La primera se hace el próximo martes.</p>';
+  }).catch((e) => { lista.innerHTML = `<p class="suave chico" style="margin:0">${navigator.onLine && e.code !== 'unavailable' ? esc(mensajeError(e)) : 'Con internet verás aquí tus copias.'}</p>`; });
+  lista.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-copia]');
+    if (b) conCarga(b, async () => { vistaCopia.innerHTML = ''; await vistaPrevia(vistaCopia, await bajarCopia(uid, copias[b.dataset.copia])); vistaCopia.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
   });
 }

@@ -3,6 +3,7 @@
 // Firebase Auth y Firestore EN MEMORIA (solo las rutas REST que usa Macros.gs).
 import { readFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import vm from 'node:vm';
 
 const PROYECTO = 'demo-macros';
@@ -25,7 +26,7 @@ export function crearEntorno() {
   const cache = new Map();
   let reloj = 1;
   const ahora = () => new Date(Date.UTC(2026, 0, 1) + reloj++ * 1000).toISOString();
-  let fallarClaims = false, sinRed = false;
+  let fallarClaims = false, sinRed = false, fallaRuta = null;
   const groq = [], avisos = [], disparadores = [];   // peticiones recibidas
   let responderIA = () => resp(500), responderAviso = () => 200, hoy = '2026-03-08';
 
@@ -43,7 +44,12 @@ export function crearEntorno() {
     }
     if (url === `https://identitytoolkit.googleapis.com/v1/projects/${PROYECTO}/accounts:lookup`) {
       if (!servicio) return resp(401);
-      return resp(200, { users: [...usuarios.values()].filter((u) => cuerpo.email.includes(u.email)) });
+      return resp(200, { users: [...usuarios.values()].filter((u) => (cuerpo.localId ? cuerpo.localId.includes(u.localId) : cuerpo.email.includes(u.email))) });
+    }
+    if (url.startsWith(`https://identitytoolkit.googleapis.com/v1/projects/${PROYECTO}/accounts:batchGet?`)) {   // de dos en dos, para probar las páginas
+      if (!servicio) return resp(401);
+      const l = [...usuarios.values()], desde = Number(new URL(url).searchParams.get('nextPageToken') || 0);
+      return resp(200, { users: l.slice(desde, desde + 2), ...(desde + 2 < l.length ? { nextPageToken: String(desde + 2) } : {}) });
     }
     if (url === `https://identitytoolkit.googleapis.com/v1/projects/${PROYECTO}/accounts:update`) {
       if (!servicio) return resp(401);
@@ -76,13 +82,21 @@ export function crearEntorno() {
         const c = q.orderBy[0].field.fieldPath;
         lista.sort((a, b) => (b[1].fields[c].timestampValue > a[1].fields[c].timestampValue ? 1 : -1));
       }
-      return resp(200, lista.slice(0, q.limit).map(([r, d]) => ({ document: { name: `${FS}/${r}`, fields: d.fields } })));
+      lista = lista.filter(([r]) => r.split('/').length === 2);
+      if (q.where) { const { field, op, value } = q.where.fieldFilter; lista = lista.filter(([, d]) => { const v = d.fields[field.fieldPath]; return op === 'ARRAY_CONTAINS' ? (v?.arrayValue?.values || []).some((x) => x.stringValue === value.stringValue) : v?.stringValue === value.stringValue; }); }
+      const solo = (f) => (q.select ? Object.fromEntries(q.select.fields.filter((c) => f[c.fieldPath]).map((c) => [c.fieldPath, f[c.fieldPath]])) : f);
+      return resp(200, lista.slice(0, q.limit).map(([r, d]) => ({ document: { name: `${FS}/${r}`, fields: solo(d.fields) } })));
     }
     if (url.startsWith(FS + '/')) {
       if (!servicio) return resp(403);
       const [ruta, query = ''] = url.slice(FS.length + 1).split('?');
       const params = new URLSearchParams(query);
       const actual = docs.get(ruta);
+      if (metodo === 'get' && ruta.split('/').length % 2) {   // una colección, de tres en tres
+        const l = [...docs.entries()].filter(([r]) => r.startsWith(ruta + '/') && r.split('/').length === ruta.split('/').length + 1), desde = Number(params.get('pageToken') || 0);
+        return resp(200, { documents: l.slice(desde, desde + 3).map(([r, d]) => ({ name: r, fields: d.fields })), ...(desde + 3 < l.length ? { nextPageToken: String(desde + 3) } : {}) });
+      }
+      if (fallaRuta && fallaRuta(ruta, metodo)) return resp(503);
       if (metodo === 'get') return actual ? resp(200, { name: ruta, fields: actual.fields, updateTime: actual.updateTime }) : resp(404);
       if (metodo === 'delete') { docs.delete(ruta); return resp(200); }
       if (metodo === 'patch') {
@@ -111,10 +125,10 @@ export function crearEntorno() {
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) || null }) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     ScriptApp: {
-      WeekDay: { SUNDAY: 'domingo' },
+      WeekDay: { SUNDAY: 'domingo', TUESDAY: 'martes' },
       getProjectTriggers: () => [...disparadores],
       deleteTrigger: (t) => disparadores.splice(disparadores.indexOf(t), 1),
-      newTrigger: (f) => { const t = { getHandlerFunction: () => f, timeBased: () => t, onWeekDay: (d) => { t.dia = d; return t; }, atHour: (h) => { t.hora = h; return t; }, create: () => disparadores.push(t) }; return t; }
+      newTrigger: (f) => { const t = { getHandlerFunction: () => f, timeBased: () => t, onWeekDay: (d) => { t.dia = d; return t; }, atHour: (h) => { t.hora = h; return t; }, nearMinute: (m) => { t.minuto = m; return t; }, create: () => disparadores.push(t) }; return t; }
     },
     Utilities: {
       sleep: (ms) => { reposo.ahora += ms; reposo.total += ms; reposo.alDormir?.(reposo.ahora); },
@@ -123,7 +137,9 @@ export function crearEntorno() {
       computeDigest: (alg, texto) => firmados(createHash(alg).update(String(texto), 'utf8').digest()),
       getUuid: () => randomUUID(),
       base64DecodeWebSafe: (t) => firmados(Buffer.from(t, 'base64url')),
-      newBlob: (b) => ({ getDataAsString: () => Buffer.from(b).toString('utf8') }),
+      newBlob: (b) => ({ getDataAsString: () => Buffer.from(b).toString('utf8'), getBytes: () => firmados(Buffer.from(b)) }),
+      gzip: (b) => ({ getBytes: () => firmados(gzipSync(Buffer.from(b.getBytes()))) }),
+      base64Encode: (b) => Buffer.from(b).toString('base64'),
       base64EncodeWebSafe: (x) => Buffer.from(typeof x === 'string' ? x : Buffer.from(x)).toString('base64url'),
       computeRsaSha256Signature: () => [1, 2, 3]
     },
@@ -140,6 +156,7 @@ export function crearEntorno() {
     leer: (ruta) => (docs.has(ruta) ? JSON.parse(JSON.stringify(contexto.aObjeto_(docs.get(ruta).fields))) : null),
     set fallarClaims(v) { fallarClaims = v; },
     set sinRed(v) { sinRed = v; },
+    set fallaRuta(f) { fallaRuta = f; },
     get llamadas() { return llamadas; },
     usuario(uid, email, claims) {
       usuarios.set(uid, { localId: uid, email, customAttributes: claims ? JSON.stringify(claims) : undefined });

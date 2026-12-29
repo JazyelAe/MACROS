@@ -1,7 +1,7 @@
 // Arranque y navegación de Macros.
 import { listo } from './servicios.js';
 import { $, esc, toast, mensajeError, ICONOS } from './util.js';
-import { registrarSW, esIOS, instalada } from './pwa.js';
+import { registrarSW, esIOS, instalada, conservarDatos } from './pwa.js';
 import { alCambiarSesion, claims as leerClaims, comprobarCuenta, saliendo } from './auth.js';
 import { abrirPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync, selloDeCambios } from './datos.js';
 import { pantallaSinConfig, pantallaInstalar, pantallaInvitado, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
@@ -95,7 +95,7 @@ const RUTAS = {
   datos: { titulo: 'Nombre y estatura', pantalla: pantallaDatos, pestanaDe: 'perfil' },
   cuenta: { titulo: 'Sesión y cuenta', pantalla: pantallaCuenta, pestanaDe: 'perfil' },
   apariencia: { titulo: 'Apariencia', pantalla: pantallaApariencia, pestanaDe: 'perfil' },
-  admin: { titulo: 'Invitaciones', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
+  admin: { titulo: 'Invitaciones y acceso', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
 };
 
 const ctx = { usuario: null, claims: {}, perfil: null, params: [], novedades: 0 };
@@ -125,6 +125,7 @@ function modoApp() {
   setTimeout(() => { if (ctx.usuario) rutinas(ctx.usuario.uid, { rapida: true }).then((l) => guardarMovimientos(l.flatMap((r) => (r.ejercicios || []).map((e) => e.ejercicioId)))).catch((e) => console.warn('Movimientos:', e)); }, 9000);
   setTimeout(() => { if (ctx.usuario) refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message)); }, 4000);
   setTimeout(() => { if (ctx.usuario) completarPublicaciones(ctx.usuario.uid).catch((e) => console.warn('Series por publicar:', e.code || e)); }, 12000);
+  setTimeout(() => conservarDatos().catch((e) => console.warn('Espacio:', e)), 6000);
   alDiaWidget(7000);
   abrirDesdeAviso();
   if (anioDelResumen(fechaLocal())) setTimeout(trasCarga, 1500, () => ofrecerResumen(ctx, () => visita.ruta === 'hoy').catch((e) => console.warn('Resumen del año:', e)));
@@ -469,8 +470,8 @@ $('#estado-sync').addEventListener('click', () => {
 /* ---------- Permisos de la cuenta (miembro, admin) ---------- */
 // Se abre con los últimos conocidos y se comprueban enseguida: quien decide qué se puede leer es siempre el servidor.
 const claveClaims = (uid) => 'macros-claims-' + uid;
-async function obtenerClaims(usuario) {
-  const c = await leerClaims(), r = { miembro: c.miembro === true, admin: c.admin === true };
+async function obtenerClaims(usuario, forzar = false) {
+  const c = await leerClaims(forzar), r = { miembro: c.miembro === true, admin: c.admin === true };
   localStorage.setItem(claveClaims(usuario.uid), JSON.stringify(r));
   return r;
 }
@@ -479,7 +480,7 @@ const claimsGuardados = (uid) => { try { const c = JSON.parse(localStorage.getIt
 /** Con la app ya a la vista: ¿la cuenta y sus permisos siguen igual? */
 async function revisarCuenta(usuario) {
   await comprobarCuenta();
-  const c = await obtenerClaims(usuario).catch(() => null);
+  const c = await obtenerClaims(usuario, true).catch(() => null);   // con un token nuevo: si le quitaron el acceso, se nota al abrir y no una hora después
   if (!c || ctx.usuario !== usuario) return;
   if (!c.miembro) { alEntrar(usuario); return; }
   ctx.claims = c;
