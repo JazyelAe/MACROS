@@ -69,7 +69,8 @@ service cloud.firestore {
     }
     function perfilValido(p) {
       return p.keys().hasOnly(['nombre', 'estaturaCm', 'unidades', 'entreno', 'zona', 'creado', 'modificado',
-                               'metasMacro', 'agua', 'sueno', 'suenoAbierto', 'ultimoPeso', 'reportes', 'adaptativo', 'ultimoRespaldo'])
+                               'metasMacro', 'agua', 'sueno', 'suenoAbierto', 'ultimoPeso', 'reportes', 'adaptativo', 'ultimoRespaldo',
+                               'privacidad', 'trastes', 'tarjetaMm'])
           && (!('metasMacro' in p) || metasMacroValidas(p.metasMacro))
           && (!('agua' in p) || aguaAjustesValidos(p.agua))
           && (!('sueno' in p) || (p.sueno is map && p.sueno.keys().hasOnly(['necesidadMin']) && num(p.sueno.necesidadMin, 240, 720)))
@@ -79,6 +80,9 @@ service cloud.firestore {
                                      && (!('sucios' in p.reportes) || (p.reportes.sucios is list && p.reportes.sucios.size() <= 300))))
           && (!('adaptativo' in p) || p.adaptativo is map)
           && (!('ultimoRespaldo' in p) || p.ultimoRespaldo is number)
+          && (!('privacidad' in p) || (p.privacidad is map && p.privacidad.keys().hasOnly(['v', 'ts']) && p.privacidad.v is int && p.privacidad.ts is timestamp))
+          && (!('trastes' in p) || (p.trastes is list && p.trastes.size() <= 12))
+          && (!('tarjetaMm' in p) || num(p.tarjetaMm, 60, 100))
           && p.keys().hasAll(['nombre', 'zona', 'creado', 'modificado'])
           && textoCorto(p.nombre, 40) && p.nombre.size() > 0
           && p.zona == 'America/Mexico_City'
@@ -92,9 +96,12 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, delete: if dueno(uid);
       allow create: if dueno(uid) && perfilValido(request.resource.data)
-                    && request.resource.data.creado == request.time;
+                    && request.resource.data.creado == request.time
+                    && request.resource.data.get('privacidad', {}).get('ts', null) == request.time;   // sin aceptar el aviso de privacidad no se crea nada
+      // Cuándo se aceptó el aviso no se puede inventar ni borrar: se queda igual o se acepta otra vez, ahora.
       allow update: if dueno(uid) && perfilValido(request.resource.data)
-                    && request.resource.data.creado == resource.data.creado;
+                    && request.resource.data.creado == resource.data.creado
+                    && (request.resource.data.get('privacidad', null) == resource.data.get('privacidad', null) || request.resource.data.get('privacidad', {}).get('ts', null) == request.time);
     }
 
     // ---------- Entrenamiento ----------
@@ -169,10 +176,11 @@ service cloud.firestore {
           && (!('siestas' in s) || (s.siestas is map && s.siestas.size() <= 10));
     }
     function diaValido(d, fecha) {
-      return d.keys().hasOnly(['fecha', 'entreno', 'comidas', 'agua', 'sueno', 'peso', 'cardio', 'modificado'])
+      return d.keys().hasOnly(['fecha', 'entreno', 'comidas', 'porAclarar', 'agua', 'sueno', 'peso', 'cardio', 'modificado'])
           && d.fecha == fecha
           && (!('entreno' in d) || (d.entreno is map && d.entreno.size() <= 10))
           && (!('comidas' in d) || (d.comidas is map && d.comidas.size() <= 30))
+          && (!('porAclarar' in d) || (d.porAclarar is map && d.porAclarar.size() <= 10))   // leídas de una foto, sin confirmar: todavía no cuentan
           && (!('agua' in d) || (d.agua is map && d.agua.keys().hasOnly(['tomas', 'metaMl'])
                                  && (!('tomas' in d.agua) || (d.agua.tomas is map && d.agua.tomas.size() <= 100))
                                  && (!('metaMl' in d.agua) || d.agua.metaMl == null || num(d.agua.metaMl, 0, 10000))))
@@ -219,13 +227,14 @@ service cloud.firestore {
       allow create, update: if dueno(uid) && id.size() <= 64 && recetaValida(request.resource.data);
     }
     function usoValido(f) {
-      return f.keys().hasOnly(['ref', 'tipo', 'nombre', 'por100g', 'porcionG', 'porcionNombre', 'fav', 'usos', 'ultimoUso', 'ultimaG', 'modificado'])
+      return f.keys().hasOnly(['ref', 'tipo', 'nombre', 'por100g', 'porcionG', 'porcionNombre', 'fav', 'usos', 'ultimoUso', 'ultimaG', 'porcion', 'modificado'])
           && textoCorto(f.ref, 80) && f.tipo in ['base', 'propio', 'receta'] && textoCorto(f.nombre, 60)
           && macros100Validos(f.por100g)
           && (!('fav' in f) || f.fav is bool)
           && (!('usos' in f) || num(f.usos, 0, 1000000))
           && (!('ultimoUso' in f) || f.ultimoUso is number)
           && (!('ultimaG' in f) || num(f.ultimaG, 0, 5000))
+          && (!('porcion' in f) || (f.porcion is map && f.porcion.keys().hasOnly(['n', 's', 's2', 'fn', 'fs'])))
           && f.modificado == request.time;
     }
     match /users/{uid}/favoritos/{id} {
@@ -286,6 +295,17 @@ service cloud.firestore {
         && request.resource.data.codigo is string && request.resource.data.codigo.size() == 24
         && (!('relativa' in request.resource.data) || request.resource.data.relativa is bool)
         && (!('sexo' in request.resource.data) || request.resource.data.sexo in ['h', 'm']);
+    }
+    // A quién bloqueó: solo lo sabe esa persona. A quien está aquí no se le dice.
+    match /users/{uid}/privado/bloqueos {
+      allow read, delete: if dueno(uid);
+      allow create, update: if dueno(uid)
+        && request.resource.data.keys().hasOnly(['personas'])
+        && request.resource.data.personas is map && request.resource.data.personas.size() <= 200;
+    }
+    function bloqueo(quien, a) {
+      return exists(/databases/$(database)/documents/users/$(quien)/privado/bloqueos)
+          && a in get(/databases/$(database)/documents/users/$(quien)/privado/bloqueos).data.personas;
     }
     // Resumen del día para sus widgets: lo escribe su app y lo lee el servidor con la clave secreta de la persona.
     match /users/{uid}/privado/widget {
@@ -453,6 +473,7 @@ service cloud.firestore {
           && get(ruta('social', yo())).data.nombre == s.nombre
           && (!('foto' in s) || get(ruta('social', yo())).data.foto == s.foto)
           && !exists(ruta('amistades', par(s.de, s.para)))
+          && !bloqueo(s.para, s.de) && !bloqueo(s.de, s.para)
           && s.ts is number;
     }
     // Amistad: la crea quien recibió la solicitud, que se borra en el mismo paso: si alguno la termina, el otro no puede volver sin una nueva.
@@ -468,6 +489,15 @@ service cloud.firestore {
         && gastaSolicitud((request.resource.data.uids[0] == yo() ? request.resource.data.uids[1] : request.resource.data.uids[0]) + '_' + yo());
     }
     function gastaSolicitud(id) { return exists(ruta('solicitudes', id)) && !existsAfter(ruta('solicitudes', id)); }
+
+    // Quién responde por los datos, para el aviso de privacidad. Lo ve cualquiera, porque se lee antes de crear la cuenta; lo escribe solo el administrador.
+    match /publico/aviso {
+      allow get: if true;
+      allow create, update: if miembro() && request.auth.token.admin == true
+        && request.resource.data.keys().hasOnly(['responsable', 'contacto', 'domicilio', 'modificado'])
+        && textoCorto(request.resource.data.responsable, 120) && textoCorto(request.resource.data.contacto, 120) && textoCorto(request.resource.data.domicilio, 200)
+        && request.resource.data.modificado == request.time;
+    }
 
     // Todo lo demás: cerrado.
     match /{ruta=**} {

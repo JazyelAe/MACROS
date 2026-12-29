@@ -12,6 +12,7 @@ import { leerMedidas } from './progreso.js';
 import { elegirEstudio } from './estudio.js';
 import { abrirAsistente } from './chat.js';
 import { resumenAvisos } from './novedades.js';
+import { puedeFoto } from '../datos-asistente.js';
 
 const TEMAS = { auto: 'Automático', claro: 'Claro', oscuro: 'Oscuro' };
 
@@ -42,6 +43,7 @@ export function pantallaConfiguracion(main, ctx) {
     <nav class="tarjeta vidrio menu">
       <a href="#/metas/diarias">Metas <span>macros, agua, sueño ›</span></a>
       <a href="#/ajustes">Entrenamiento <span>descansos, progresión ›</span></a>
+      ${puedeFoto() ? '<a href="#/tarjeta">Foto de comida <span>tarjeta y trastes ›</span></a>' : ''}
       <a href="#/unidades">Unidades <span>${resumenUnidades(p)} ›</span></a>
     </nav>
     <p class="grupo">App</p>
@@ -56,6 +58,8 @@ export function pantallaConfiguracion(main, ctx) {
     <nav class="tarjeta vidrio menu">
       <a href="#/datos">Nombre y estatura <span>${esc(p.nombre)} ›</span></a>
       ${ctx.claims.admin ? '<a href="#/admin">Invitaciones y acceso (admin) <span>›</span></a>' : ''}
+      <a href="#/bloqueados">Personas bloqueadas <span>›</span></a>
+      <a href="#/privacidad">Aviso de privacidad <span>›</span></a>
       <a href="#/cuenta">Sesión y cuenta <span>cerrar, eliminar ›</span></a>
     </nav>
     <p class="suave chico centro">Macros, versión ${esc(VERSION_APP)}</p>`;

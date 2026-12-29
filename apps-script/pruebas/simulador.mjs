@@ -128,7 +128,7 @@ export function crearEntorno() {
       WeekDay: { SUNDAY: 'domingo', TUESDAY: 'martes' },
       getProjectTriggers: () => [...disparadores],
       deleteTrigger: (t) => disparadores.splice(disparadores.indexOf(t), 1),
-      newTrigger: (f) => { const t = { getHandlerFunction: () => f, timeBased: () => t, onWeekDay: (d) => { t.dia = d; return t; }, atHour: (h) => { t.hora = h; return t; }, nearMinute: (m) => { t.minuto = m; return t; }, create: () => disparadores.push(t) }; return t; }
+      newTrigger: (f) => { const t = { getHandlerFunction: () => f, timeBased: () => t, onWeekDay: (d) => { t.dia = d; return t; }, everyDays: (n) => { t.cada = n; return t; }, atHour: (h) => { t.hora = h; return t; }, nearMinute: (m) => { t.minuto = m; return t; }, create: () => disparadores.push(t) }; return t; }
     },
     Utilities: {
       sleep: (ms) => { reposo.ahora += ms; reposo.total += ms; reposo.alDormir?.(reposo.ahora); },

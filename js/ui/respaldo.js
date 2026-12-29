@@ -14,7 +14,7 @@ const NOMBRES = { entrenos: 'Entrenamientos', rutinas: 'Rutinas', ejercicios: 'E
  * Guarda archivos: en iPhone abre UNA hoja de Compartir con todos (Guardar en Archivos), porque iOS
  * solo permite compartir una vez por toque; si no se puede compartir, los descarga.
  */
-async function guardarArchivos(lista) {
+export async function guardarArchivos(lista) {
   const archivos = lista.map(([nombre, texto, tipo]) => new File([texto], nombre, { type: tipo }));
   if (navigator.canShare?.({ files: archivos })) {
     try { await navigator.share({ files: archivos }); return true; } catch (e) {

@@ -7,6 +7,7 @@ import { montarCalendario, calendarioPropio } from './calendario.js';
 import { avatar, imagenSegura, pintarPublicaciones } from './publicacion.js';
 import { miniatura, verEjercicio } from './ilustracion.js';
 import { abrirModal } from './modal.js';
+import { botonOpciones, abrirOpciones, aAmigos } from './bloqueo.js';
 import { conAro, tarjetaRacha, tarjetaMes, vitrina } from './racha.js';
 import { biblioteca, rutinas, catalogo } from '../datos-entreno.js';
 import { fechaLocal, fechaCorta, fechaCompleta } from '../fechas.js';
@@ -278,12 +279,13 @@ export async function pantallaInvitacionAmigo(main, ctx) {
 }
 
 /* ---------- Solicitudes (la lista de amigos está en js/ui/amigos.js) ---------- */
-export const htmlSolicitudes = (rec) => (rec.length ? `<section class="tarjeta vidrio renglones" id="recibidas"><h2 class="cab-lista">Quieren ser tus amigos</h2>${rec.map((r) => `<div class="solicitud" data-id="${esc(r.id)}"><div class="renglon">${avatar(r)}<span class="renglon-texto"><b>${esc(r.nombre)}</b><small>@${esc(r.username)}</small></span></div>
+export const htmlSolicitudes = (rec) => (rec.length ? `<section class="tarjeta vidrio renglones" id="recibidas"><h2 class="cab-lista">Quieren ser tus amigos</h2>${rec.map((r) => `<div class="solicitud" data-id="${esc(r.id)}"><div class="renglon">${avatar(r)}<span class="renglon-texto"><b>${esc(r.nombre)}</b><small>@${esc(r.username)}</small></span>${botonOpciones('data-opciones', `@${r.username}`)}</div>
       <div class="fila"><button type="button" class="boton" data-no>Rechazar</button><button type="button" class="boton primario" data-si>Aceptar</button></div></div>`).join('')}</section>` : '');
 export function activarSolicitudes(main, uid, rec, alResponder) {
   main.querySelector('#recibidas')?.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'), r = rec.find((x) => x.id === b?.closest('[data-id]').dataset.id);
-    if (r) conCarga(b, async () => { if ('si' in b.dataset) { await aceptar(uid, r); toast(`Tú y @${r.username} ya son amigos`); } else await quitarSolicitud(r.id); alResponder(); });
+    if (r && 'opciones' in b.dataset) abrirOpciones(uid, { uid: r.de, username: r.username }, { tipo: 'persona', uid: r.de }, alResponder);
+    else if (r) conCarga(b, async () => { if ('si' in b.dataset) { await aceptar(uid, r); toast(`Tú y @${r.username} ya son amigos`); } else await quitarSolicitud(r.id); alResponder(); });
   });
 }
 export async function pantallaPersona(main, ctx) {
@@ -293,7 +295,7 @@ export async function pantallaPersona(main, ctx) {
   const s = (await amigos(uid, { rapida: !navigator.onLine })).includes(id) ? await leerSocial(id, { fresco: navigator.onLine }).catch(() => null) : null;
   if (s && navigator.onLine) marcarVistosDe(uid, id).then((n) => { if (n) avisarNovedades(); }).catch((e) => console.warn('Avisos:', e.code || e));
   if (!s) { main.innerHTML = '<section class="tarjeta vidrio"><p class="suave" style="margin:0">Este perfil solo lo ven sus amigos.</p></section>'; return; }
-  main.innerHTML = `<div class="cab-perfil"><h2>@${esc(s.username)}</h2></div>${cabecera({ ...s, uid: id })}
+  main.innerHTML = `<div class="fila entre cab-perfil"><h2>@${esc(s.username)}</h2>${botonOpciones('id="opciones"', `@${s.username}`)}</div>${cabecera({ ...s, uid: id })}
     <a class="boton primario bloque acciones-perfil" href="#/comparar/${esc(id)}">Comparar contigo</a>${vitrina(s, await porId())}${tarjetaRacha(s)}${tarjetaMes(s)}${htmlPestanas(id)}<div id="contenido"></div>
     <button type="button" class="enlace error-texto chico centro-bloque" id="quitar">Quitar de mis amigos</button>`;
   const orden = [...new Set(Object.keys(s.cal || {}).sort().map((f) => s.cal[f]))];
@@ -302,6 +304,7 @@ export async function pantallaPersona(main, ctx) {
     vacio: `@${s.username} aún no publica nada.`
   }, { uid, username: yo.username });
   main.querySelector('[data-ver-foto]')?.addEventListener('click', () => verFoto(s));
+  main.querySelector('#opciones').addEventListener('click', () => abrirOpciones(uid, { uid: id, username: s.username }, { tipo: 'persona', uid: id }, aAmigos));
   main.querySelector('#quitar').addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
     if (!await confirmar({ titulo: `¿Quitar a @${s.username}?`, texto: 'Dejan de ver el perfil del otro. No se le avisa.', si: 'Quitar', peligro: true })) return;

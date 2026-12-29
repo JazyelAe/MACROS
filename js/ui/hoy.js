@@ -18,14 +18,17 @@ import { htmlCarga } from './carga.js';
 import { revisionesPendientes, htmlPropuestas, activarPropuestas, aplicarKcal } from './metas-ui.js';
 import { TIPOS_META, pasoSemanal } from '../metas.js';
 import { htmlAnual, activarAnual } from './resumen.js';
+import { puedeFoto } from '../datos-asistente.js';
+import { porAclarar } from '../datos-foto.js';
+import { htmlPorAclarar, activarFoto } from './foto-comida.js';
 
 export async function pantallaHoy(main, ctx) {
   const uid = ctx.usuario.uid;
   const hoy = fechaLocal();
   if (!main.firstChild) main.innerHTML = htmlCarga('Preparando tu día');
-  const [lista, dia] = await Promise.all([
+  const [lista, dia, faltan] = await Promise.all([
     activa.sesion ? [] : rutinas(uid, { rapida: true }).catch(() => []),
-    leerDia(uid, hoy, { rapida: true })
+    leerDia(uid, hoy, { rapida: true }), porAclarar(uid).catch(() => [])
   ]);
   const deHoy = lista.filter((r) => r.dias?.includes(diaSemana(hoy)));
   const hayEntreno = Boolean(activa.sesion) || deHoy.length > 0 || Object.keys(dia.entreno || {}).length > 0;
@@ -43,11 +46,13 @@ export async function pantallaHoy(main, ctx) {
       : `<section class="tarjeta vidrio">
         <h2>${lista.length ? 'Hoy no hay rutina asignada' : 'Crea tu primera rutina'}</h2>
         <a class="boton bloque" href="#/entreno">Ir a Entreno</a></section>`) : ''}
+    ${htmlPorAclarar(faltan)}
     <section class="tarjeta vidrio" id="tarjeta-macros">
       <a class="cab-enlace" href="#/comida"><b>Macros</b><span class="suave" aria-hidden="true">›</span></a>
       ${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}
-      <div class="fila">
+      <div class="fila ${puedeFoto() ? 'tres-botones' : ''}">
         <a class="boton primario" style="flex:1" href="#/agregar/${hoy}/nueva">+ Comida</a>
+        ${puedeFoto() ? `<button type="button" class="boton" style="flex:1" data-foto-comida>${ICONOS.camara} Foto</button>` : ''}
         <a class="boton" style="flex:1" id="escanear-hoy" href="#/agregar/${hoy}/nueva/escanear">${ICONOS.codigo} Escanear</a>
       </div>
     </section>
@@ -61,6 +66,7 @@ export async function pantallaHoy(main, ctx) {
     <div id="avisos"></div>`;
 
   main.querySelectorAll('[data-empezar]').forEach((b) => b.addEventListener('click', () => empezar(ctx, deHoy.find((r) => r.id === b.dataset.empezar))));
+  activarFoto(main);
   main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, () => pantallaHoy(main, ctx)));
   activarAnual(main, ctx).catch((e) => console.warn('Resumen del año:', e));
 

@@ -1,19 +1,23 @@
 // Asistente: botón flotante, ventana con el chat y "Mi semana". La IA interpreta; la app calcula; nada se guarda sin confirmar.
-import { esc, toast, plural, mensajeError } from '../util.js';
+import { esc, toast, plural, mensajeError, ICONOS } from '../util.js';
 import { pesa } from './pesa.js';
 import { abrirModal } from './modal.js';
 import { contextoMetas } from './progreso.js';
 import { activa } from '../sesion-estado.js';
 import { pintarSemana, pendientes, marcarVisto, numerosSemana } from './mi-semana.js';
 import { fechaLocal, horaLocal, fechaCorta, sumarDias } from '../fechas.js';
-import { totalesDia, progreso, sumar, buscarAlimentos } from '../nutricion.js';
-import { baseAlimentos, misAlimentos, misRecetas } from '../datos-comida.js';
+import { totalesDia, progreso, sumar, buscarAlimentos, nombreComida } from '../nutricion.js';
+import { baseAlimentos, misAlimentos, misRecetas, usosDe } from '../datos-comida.js';
 import { leerDia, leerDias } from '../datos-dias.js';
 import { listarMetas } from '../datos-progreso.js';
 import { catalogoTexto, contextoTexto, entrenoTexto, prepararComidas, prepararCambios, prepararEtapas, horasHabituales, totalComida, existente, renglon } from '../interprete.js';
-import { estadoGuardado, leerEstado, preguntar, guardarComidas, guardarCambios, guardarEtapas } from '../datos-asistente.js';
+import { estadoGuardado, leerEstado, preguntar, leerFotoConIA, puedeFoto, guardarComidas, guardarCambios, guardarEtapas } from '../datos-asistente.js';
+import { prepararFoto, rangoDe, contestar, contestarSolas, faltanRespuestas, aPendiente, dePendiente, nombresTexto, trastesTexto } from '../porcion.js';
+import { porAclarar, ponerPendiente, quitarPendiente, confirmarFoto, guardarFoto, fotoGuardada, limpiarFotos } from '../datos-foto.js';
+import { abrirFoto } from './foto-comida.js';
+import { imagenSegura } from './publicacion.js';
 import { nuevoId } from '../ids.js';
-import { numeroIcono } from '../avisos.js';
+import { numeroIcono, estadoAvisos, activarAvisos } from '../avisos.js';
 import { pintarRapido } from './entreno-rapido.js';
 
 const r0 = Math.round, miles = (x) => r0(x).toLocaleString('es-MX');
@@ -26,7 +30,7 @@ const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').match
 let ctx = null, alGuardar = () => {};
 let boton = null, ventana = null;
 let mensajes = [];            // {de:'yo'|'ia', texto, tarjeta?, error?}: dura mientras la app esté abierta
-let corrige = null, pensando = false, cambio = false, consultado = false;
+let corrige = null, pensando = false, cambio = false, consultado = false, sinAclarar = 0;
 
 /* ---------- Botón ---------- */
 // Vive en el borde derecho, en todas las pantallas y también al entrenar. Nunca se esconde solo: deslizarlo a la derecha lo guarda y deja una
@@ -91,7 +95,9 @@ export function montarAsistente(contexto, refrescar) {
     aplicarLado();
   }
   contar();
+  limpiarFotos().catch(() => {});
 }
+addEventListener('macros-por-aclarar', () => { if (ctx) porAclarar(ctx.usuario.uid).then((l) => { sinAclarar = l.length; pintarNumero(); }).catch(() => {}); });
 /** Se ve en toda la app, menos antes de entrar y cuando la burbuja del entrenamiento ocupa su lugar. */
 export function mostrarBoton(si) {
   visible = si;
@@ -102,13 +108,17 @@ export function mostrarBoton(si) {
 export function cerrarSesionAsistente() { mostrarBoton(false); numeroIcono('semana', 0); mensajes = []; ctx = null; ventana?.close(); ventana?.remove(); ventana = null; }
 
 async function contar() {
-  const n = await pendientes(ctx).then((l) => l.length).catch((e) => { console.warn('Mi semana:', e.code || e); return 0; });
+  const [n, l] = await Promise.all([pendientes(ctx).then((x) => x.length).catch((e) => { console.warn('Mi semana:', e.code || e); return 0; }), porAclarar(ctx.usuario.uid).catch(() => [])]);
+  sinAclarar = l.length;
   pintarNumero(n);
 }
-function pintarNumero(n) {
+let deSemana = 0;
+function pintarNumero(semana = deSemana) {
+  deSemana = semana;
+  const n = semana + sinAclarar;
   numeroIcono('semana', n);
-  for (const i of document.querySelectorAll('.numero-ia')) { i.textContent = n || ''; i.hidden = !n; }
-  const cuantas = n ? `, ${n} ${n === 1 ? 'novedad' : 'novedades'} en tu semana` : '';
+  for (const i of document.querySelectorAll('.numero-ia')) { const x = i.closest('.ia-seg') ? semana : n; i.textContent = x || ''; i.hidden = !x; }
+  const cuantas = [semana && `${semana} ${semana === 1 ? 'novedad' : 'novedades'} en tu semana`, sinAclarar && `${plural(sinAclarar, 'comida', 'comidas')} por aclarar`].filter(Boolean).map((x) => `, ${x}`).join('');
   boton?.setAttribute('aria-label', `Asistente${cuantas}`);
   asa?.setAttribute('aria-label', `Sacar el asistente${cuantas}`);
   lado?.classList.toggle('con-novedad', n > 0);
@@ -127,7 +137,7 @@ export function abrirAsistente(vista = 'chat') {
     : `${pesa(30)}<b>Asistente</b><div class="ia-seg" role="group" aria-label="Qué ver"><button type="button" data-vista="chat">Chat</button><button type="button" data-vista="semana">Mi semana<i class="numero-ia" hidden></i></button></div>`}
       <button type="button" class="ia-x" aria-label="Cerrar">${X}</button></header>
     <div class="ia-lista" id="ia-chat" role="log" aria-live="polite"></div><div class="ia-lista" id="ia-semana" hidden></div>${entrena ? '<div class="ia-rapido" id="ia-entreno" hidden><div class="r-panel"></div></div>' : ''}
-    <form class="ia-escribir"><textarea rows="1" maxlength="1200" aria-label="Mensaje" enterkeyhint="send" placeholder="Escribe lo que comiste…"></textarea><button type="submit" aria-label="Enviar">${ENVIAR}</button></form></div>`;
+    <form class="ia-escribir">${puedeFoto() ? `<button type="button" class="ia-camara" aria-label="Foto de tu comida">${ICONOS.camara}</button>` : ''}<textarea rows="1" maxlength="1200" aria-label="Mensaje" enterkeyhint="send" placeholder="Escribe lo que comiste…"></textarea><button type="submit" aria-label="Enviar">${ENVIAR}</button></form></div>`;
   document.body.append(d);
   cambio = false;
   d.querySelector('.ia-x').addEventListener('click', cerrar);
@@ -136,6 +146,7 @@ export function abrirAsistente(vista = 'chat') {
   if (entrena) deslizarModo(d.querySelector('.desliza'));
   else d.querySelector('.ia-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-vista]'); if (b) ver(b.dataset.vista); });
   d.addEventListener('click', alTocar);
+  d.querySelector('.ia-camara')?.addEventListener('click', fotoDeComida);
   arrastrarParaCerrar(d);
   const caja = d.querySelector('textarea');
   caja.placeholder = PLACEHOLDER();
@@ -150,6 +161,7 @@ export function abrirAsistente(vista = 'chat') {
   pintarChat();
   ver(vista);
   contar();
+  if (vista === 'chat') traerPendientes().catch((e) => console.warn('Por aclarar:', e.code || e));
   if (!consultado) revisarServidor();
 }
 
@@ -245,7 +257,7 @@ function pintarChat() {
   l.innerHTML = mensajes.map(htmlMensaje).join('') + (pensando ? '<div class="globo-ia pensando" aria-label="Pensando"><i></i><i></i><i></i></div>' : '');
   alFinal();
 }
-const htmlMensaje = (m, i) => (m.de === 'yo' ? `<div class="globo-yo">${esc(m.texto)}</div>`
+const htmlMensaje = (m, i) => (m.de === 'yo' ? `<div class="globo-yo${m.foto ? ' con-foto' : ''}">${m.foto ? `<img src="${imagenSegura(m.foto)}" alt="Foto de tu comida">` : ''}${m.texto ? `<span>${esc(m.texto)}</span>` : ''}</div>`
   : `${m.texto ? `<div class="globo-ia${m.error ? ' con-error' : ''}">${esc(m.texto)}</div>` : ''}${m.tarjeta ? `<section class="tarjeta-ia" data-n="${i}">${TARJETAS[m.tarjeta.tipo](m.tarjeta)}</section>` : ''}`);
 function repintar(i) {
   const s = ventana?.querySelector(`[data-n="${i}"]`);
@@ -259,7 +271,7 @@ function bienvenida(l) {
   l.innerHTML = `<div class="ia-hola">${pesa(96)}<b>Hola, ${esc(ctx.perfil.nombre)}</b><span>${entrena ? 'Pregúntame de tu entrenamiento o cuéntame qué comiste.' : 'Cuéntame qué comiste, como te salga. Yo lo desgloso y tú confirmas.'}</span></div>
     <div class="globo-ia" id="ia-dato" hidden></div>
     ${apagado() ? `<div class="globo-ia">El chat todavía no está activado en el servidor${ctx.claims.admin ? ': falta la clave de Groq en Apps Script' : ''}. Mientras, registra desde Comida. Mi semana ya funciona.</div>`
-    : `<div class="ia-sugerencias">${entrena ? `${sug('¿Subo el peso en la siguiente serie?')}${sug('¿Cuánto descanso ahora?')}${sug('¿Con qué cambio este ejercicio?')}` : ''}<button type="button" data-sug="comida">Registrar comida</button>${entrena ? '' : `${sug(`¿Qué ${comidaDeAhora()} con lo que me falta?`)}<button type="button" data-sug="peso">Me pesé hoy</button>${sug('¿Cómo voy con mi meta?')}`}</div>
+    : `<div class="ia-sugerencias">${entrena ? `${sug('¿Subo el peso en la siguiente serie?')}${sug('¿Cuánto descanso ahora?')}${sug('¿Con qué cambio este ejercicio?')}` : ''}${puedeFoto() ? `<button type="button" data-sug="foto">Foto de mi comida</button>` : ''}<button type="button" data-sug="comida">Registrar comida</button>${entrena ? '' : `${sug(`¿Qué ${comidaDeAhora()} con lo que me falta?`)}<button type="button" data-sug="peso">Me pesé hoy</button>${sug('¿Cómo voy con mi meta?')}`}</div>
     <p class="ia-nota">Tu mensaje y un resumen de tu día${entrena ? ' y de este entrenamiento' : ''} se envían a una IA (Groq) para responderte. No es consejo médico.</p>`}`;
   if (entrena) return;
   leerDia(ctx.usuario.uid, fechaLocal(), { rapida: true }).then((dia) => {
@@ -290,12 +302,13 @@ async function enviar(texto) {
   const sesion = ctx.usuario.uid;
   try {
     const datos = await reunir();
-    const hilo = mensajes.slice(-6).map((m) => ({ de: m.de, texto: m.texto + (m.tarjeta ? `\n[${resumirTarjeta(m.tarjeta)}]` : '') }));
+    const hilo = mensajes.slice(-6).map((m) => ({ de: m.de, texto: (m.foto ? '[Mandó una foto de su comida] ' : '') + m.texto + (m.tarjeta ? `\n[${resumirTarjeta(m.tarjeta)}]` : '') }));
     const { r, quedan } = await conTiempo(preguntar(hilo, datos.catalogo, datos.contexto), 45000);
     if (ctx?.usuario?.uid !== sesion) return;
     localStorage.removeItem(BORRADOR);
     const nuevos = interpretar(r, datos);
-    if (previa && nuevos.some((m) => m.tarjeta) && mensajes[previa.i]?.tarjeta?.estado === 'pendiente') mensajes[previa.i].tarjeta.estado = 'cancelada';
+    const era = previa && nuevos.some((m) => m.tarjeta) ? mensajes[previa.i]?.tarjeta : null;
+    if (era?.estado === 'pendiente') { era.estado = 'cancelada'; if (era.tipo === 'foto') quitarPendiente(sesion, era.dia, era.id); }
     if (quedan <= 5) nuevos[nuevos.length - 1].texto += `${nuevos[nuevos.length - 1].texto ? ' ' : ''}(Te ${quedan === 1 ? 'queda 1 mensaje' : `quedan ${quedan} mensajes`} hoy.)`;
     mensajes.push(...nuevos);
   } catch (e) {
@@ -352,8 +365,9 @@ function interpretar(r, datos) {
   return res.filter((m) => m.texto || m.tarjeta);
 }
 const resumirTarjeta = (t) => {
-  const e = { pendiente: 'por confirmar', listo: 'guardado', cancelada: 'descartado' }[t.estado];
-  if (t.tipo === 'comidas') return `Tabla ${e}: ${t.comidas.map((c) => `${c.nombre} ${c.fecha} ${c.hora}: ${c.renglones.map((r) => `${r.item.nombre} ${r.item.gramos} g`).join(', ')}`).join('; ')}`.slice(0, 900);
+  const e = { pendiente: 'por confirmar', listo: 'guardado', cancelada: 'descartado', despues: 'por aclarar' }[t.estado];
+  if (t.tipo === 'sinleer') return 'Foto sin leer';
+  if (t.tipo === 'comidas' || t.tipo === 'foto') return `Tabla ${e}: ${t.comidas.map((c) => `${c.nombre} ${c.fecha} ${c.hora}: ${c.renglones.map((r) => `${r.item.nombre} ${r.item.gramos} g`).join(', ')}`).join('; ')}`.slice(0, 900);
   if (t.tipo === 'cambios') return `Cambios ${e}: ${t.filas.map((f) => `${f.etiqueta} ${f.despues}`).join(', ')}`;
   return `Plan ${e}: ${t.etapas.map((x) => `${x.nombre} ${plural(x.semanas, 'semana', 'semanas')} a ${x.objetivo} kg`).join(', ')}`;
 };
@@ -363,10 +377,11 @@ const fin = (t, hecho) => (t.estado === 'listo' ? `<div class="ia-hecho">${OK}<b
 const horaBoton = (c, k, t, dia = true) => `<button type="button" class="ia-hora" data-a="hora" data-c="${k}" ${t.estado === 'pendiente' ? '' : 'disabled'} aria-label="${esc(c.nombre)} a las ${c.hora}: cambiar">${RELOJ}${c.hora.replace(/^0/, '')}${c.horaAprox ? ' <em>aprox.</em>' : !dia ? '' : ` <span>${c.fecha === fechaLocal() ? 'hoy' : esc(fechaCorta(c.fecha))}</span>`}</button>`;
 const totalTexto = (s) => `${miles(s.kcal)} kcal · ${r0(s.p)} P · ${r0(s.c)} C · ${r0(s.g)} G`;
 
+const DE_DONDE = { bascula: 'báscula', piezas: 'contado', traste: 'en tu traste', medida: 'medido', costumbre: 'tu costumbre', vista: 'a ojo' };
 function tabla(c, k, t) {
-  const s = totalComida(c), marca = (r) => (r.estimado ? 'estimado' : r.supuesto ? 'supuesto' : '');
+  const s = totalComida(c), marca = (r) => (r.estimado ? '<em>estimado</em>' : r.supuesto ? '<em>supuesto</em>' : DE_DONDE[r.como] || '');
   return `<table><thead><tr><th>Alimento</th><th>kcal</th><th>Prot</th><th>Carb</th><th>Grasa</th></tr></thead><tbody>
-    ${c.renglones.map((r, j) => `<tr ${t.estado === 'pendiente' ? `data-a="renglon" data-c="${k}" data-r="${j}" tabindex="0" role="button"` : ''}><td>${esc(r.texto || r.item.nombre)}<small>${r.item.gramos >= 10 ? r0(r.item.gramos) : r.item.gramos} g${marca(r) ? ` · <em>${marca(r)}</em>` : ''}</small></td><td>${r0(r.item.kcal)}</td><td>${r0(r.item.p)}</td><td>${r0(r.item.c)}</td><td>${r0(r.item.g)}</td></tr>`).join('')}
+    ${c.renglones.map((r, j) => `<tr ${t.estado === 'pendiente' ? `data-a="renglon" data-c="${k}" data-r="${j}" tabindex="0" role="button"` : ''}><td>${esc(r.texto || r.item.nombre)}<small>${r.item.gramos >= 10 ? r0(r.item.gramos) : r.item.gramos} g${marca(r) ? ` · ${marca(r)}` : ''}</small></td><td>${r0(r.item.kcal)}</td><td>${r0(r.item.p)}</td><td>${r0(r.item.c)}</td><td>${r0(r.item.g)}</td></tr>`).join('')}
     <tr class="total"><td>Total</td><td>${miles(s.kcal)}</td><td>${r0(s.p)}</td><td>${r0(s.c)}</td><td>${r0(s.g)}</td></tr></tbody></table>
     ${c.sumaA ? `<p class="ia-nota">Se suma a tu ${esc(c.nombre.toLowerCase())} de las ${esc(c.sumaA.hora)}.</p>` : ''}`;
 }
@@ -384,6 +399,20 @@ const TARJETAS = {
     if (t.estado !== 'pendiente') return cab + fin(t, uno ? 'Agregado al día' : `${n} comidas agregadas`);
     const marcas = t.comidas.flatMap((c) => c.renglones), nota = [marcas.some((r) => r.estimado) && 'Lo estimado no está en la tabla de la app.', abierta && 'Toca un renglón para corregirlo.'].filter(Boolean).join(' ');
     return `${cab}${nota ? `<p class="ia-nota">${nota}</p>` : ''}<div class="ia-botones">${uno || t.detalle ? `<button type="button" data-a="corregir">${LAPIZ}Corregir</button>` : '<button type="button" data-a="detalle">Ver detalle</button>'}<button type="button" class="si" data-a="guardar">${OK}${uno ? 'Agregar al día' : `Agregar las ${n}`}</button></div>`;
+  },
+  foto(t) {
+    const [c] = t.comidas, viva = t.estado === 'pendiente', [a, b] = rangoDe(c.renglones), cab = `<h3>${esc(c.nombre)}${horaBoton(c, 0, t)}</h3>`;
+    if (t.estado === 'cancelada') return `${cab}<p class="ia-nota">Descartado.</p>`;
+    if (t.estado === 'despues') return `${cab}<p class="ia-nota">Se quedó por aclarar: ${c.renglones.map((r) => esc(r.item.nombre)).join(', ') || 'agua'}. Todavía no cuenta en tus macros.</p>
+      ${estadoAvisos(ctx.usuario.uid, 'comida') === 'apagado' && estadoGuardado()?.vapid ? '<button type="button" class="ia-hora ia-recordar" data-a="recordar">Recordármelo a las 4 y a las 9</button>' : ''}<div class="ia-botones"><button type="button" class="si" data-a="aclarar">Aclarar ahora</button></div>`;
+    const preguntas = viva ? t.dudas.map((d, n) => `<fieldset class="ia-duda${d.elegida === null ? ' falta' : ''}"><legend>${esc(d.pregunta)}</legend>${[...d.opciones.map((x, i) => [i, x.texto]), ['nose', 'No sé']].map(([i, texto]) => `<button type="button" data-a="contestar" data-d="${n}" data-o="${i}" aria-pressed="${d.elegida === i}">${esc(texto)}</button>`).join('')}${d.sola ? '<p class="ia-nota">Puse lo que casi siempre contestas.</p>' : ''}</fieldset>`).join('') : '';
+    return `${cab}${preguntas}${c.renglones.length ? tabla(c, 0, t) : ''}
+      ${t.agua ? `<div class="ia-agua"><span><b>Agua</b> ${miles(t.agua)} ml</span>${viva ? '<button type="button" data-a="sinagua">Quitar</button>' : ''}</div>` : ''}
+      ${viva ? `<p class="ia-nota">${c.renglones.length && b - a > 20 ? `Lo más probable es que esté entre ${miles(a)} y ${miles(b)} kcal. ` : ''}Toca un renglón para corregirlo; de eso aprende.</p>
+      <div class="ia-botones"><button type="button" data-a="despues">Después</button><button type="button" class="ia-lapiz" data-a="corregir" aria-label="Corregir escribiendo">${LAPIZ}</button><button type="button" class="si" data-a="guardar">${OK}Agregar al día</button></div>` : fin(t, 'Agregado al día')}`;
+  },
+  sinleer(t) {
+    return `<h3>${esc(t.nombre)}<span>${esc(t.hora.replace(/^0/, ''))}</span></h3>${t.estado === 'cancelada' ? '<p class="ia-nota">Descartado.</p>' : t.estado === 'listo' ? '<p class="ia-nota">Ya se leyó.</p>' : `<p class="ia-nota">Tu foto está guardada en este teléfono, falta leerla.</p><div class="ia-botones"><button type="button" data-a="descartar">Descartar</button><button type="button" class="si" data-a="releer">Leerla ahora</button></div>`}`;
   },
   cambios(t) {
     return `<h3>${t.estado === 'listo' ? 'Cambios guardados' : 'Cambios por confirmar'}</h3><dl class="ia-cambios">${t.filas.map((f) => `<dt>${esc(f.etiqueta)}</dt><dd>${f.antes !== null ? `<s>${esc(String(f.antes))}</s><span aria-label="cambia a">→</span>` : ''}<b>${esc(f.despues)}</b></dd>`).join('')}</dl>
@@ -403,10 +432,16 @@ async function alTocar(ev) {
   const b = ev.target.closest('[data-a]'), s = b?.closest('[data-n]');
   if (!s) return;
   const i = Number(s.dataset.n), t = mensajes[i].tarjeta, uid = ctx.usuario.uid;
+  if (b.dataset.a === 'guardar' && t.tipo === 'foto' && faltanRespuestas(t.dudas)) {
+    const f = s.querySelector('.ia-duda.falta');
+    f.scrollIntoView({ block: 'center', behavior: sinMovimiento() ? 'auto' : 'smooth' });
+    toast(faltanRespuestas(t.dudas) > 1 ? 'Contesta las preguntas, o toca «No sé».' : 'Contesta la pregunta, o toca «No sé».', 'info', 4000);
+    return;
+  }
   if (b.dataset.a === 'guardar' && t.estado === 'pendiente') {
     t.estado = 'listo';   // antes de guardar: dos toques seguidos no duplican
     try {
-      t.deshacer = t.tipo === 'comidas' ? guardarComidas(uid, t.comidas) : t.tipo === 'cambios' ? await guardarCambios(ctx, t.acciones) : guardarEtapas(uid, t.etapas, t.previa);
+      t.deshacer = t.tipo === 'foto' ? confirmarFoto(ctx, { comida: t.comidas[0], agua: t.agua, id: t.id, fecha: t.dia, dia: t.dias[t.comidas[0].fecha], pendiente: () => pendienteDe(t) }) : t.tipo === 'comidas' ? guardarComidas(uid, t.comidas) : t.tipo === 'cambios' ? await guardarCambios(ctx, t.acciones) : guardarEtapas(uid, t.etapas, t.previa);
       cambio = true;
     } catch (e) { t.estado = 'pendiente'; toast(mensajeError(e), 'error'); }
     repintar(i);
@@ -420,6 +455,24 @@ async function alTocar(ev) {
     const c = ventana.querySelector('textarea');
     c.placeholder = '¿Qué corrijo? Ej. eran 4 tortillas';
     c.focus();
+  } else if (b.dataset.a === 'contestar') {
+    const n = Number(b.dataset.d), d = t.dudas[n];
+    d.elegida = b.dataset.o === 'nose' ? 'nose' : Number(b.dataset.o); d.sola = false;
+    t.comidas[0].renglones = contestar(t.comidas[0].renglones, d, n, t.todos);
+    asentar(t); repintar(i);
+    ventana.querySelector(`[data-n="${i}"] [data-d="${n}"][data-o="${b.dataset.o}"]`)?.focus({ preventScroll: true });
+  } else if (b.dataset.a === 'sinagua') { t.agua = 0; if (t.comidas[0].renglones.length) asentar(t); else tirar(t); repintar(i); }
+  else if (b.dataset.a === 'despues') { t.estado = 'despues'; asentar(t); repintar(i); }
+  else if (b.dataset.a === 'aclarar') { t.estado = 'pendiente'; repintar(i); }
+  else if (b.dataset.a === 'recordar') {
+    try { await activarAvisos(uid, estadoGuardado().vapid, 'comida'); toast('Listo, te lo recordaré.'); } catch (e) { toast(mensajeError(e), 'error', 5000); }
+    repintar(i);
+  } else if (b.dataset.a === 'descartar') { tirar(t); repintar(i); }
+  else if (b.dataset.a === 'releer') {
+    const f = await fotoGuardada(t.id);
+    if (!f?.imagenes) { tirar(t); repintar(i); toast('La foto ya no está en este teléfono. Tómala otra vez o cuéntame qué comiste.', 'error', 5000); return; }
+    t.estado = 'listo'; repintar(i);
+    leerFoto(f, { id: t.id, dia: t.dia, hora: t.hora, otraVez: true });
   } else if (b.dataset.a === 'hora') editarHora(t, Number(b.dataset.c), i);
   else if (b.dataset.a === 'renglon') editarRenglon(t, Number(b.dataset.c), Number(b.dataset.r), i);
 }
@@ -428,10 +481,77 @@ document.addEventListener('keydown', (e) => { if (['Enter', ' '].includes(e.key)
 function sugerencia(b) {
   const c = ventana.querySelector('textarea');
   if (b.dataset.sug === 'enviar') { enviar(b.textContent); return; }
+  if (b.dataset.sug === 'foto') { fotoDeComida(); return; }
   if (b.dataset.sug === 'peso') { c.value = 'Hoy pesé '; medir(c); } else c.placeholder = 'Ej. 3 huevos con 2 tortillas a las 9';
   c.focus();
   c.setSelectionRange(c.value.length, c.value.length);
 }
+
+/* ---------- Foto de la comida ---------- */
+const pendienteDe = (t) => aPendiente({ comida: t.comidas[0], dudas: t.dudas, agua: t.agua }, t.ts);
+const esperas = new Map();   // una por comida: contestar dos seguidas no pierde la primera
+/** Lo que se contesta o corrige se guarda aunque no se confirme: se puede terminar después, también en otro teléfono. */
+function asentar(t) { clearTimeout(esperas.get(t.id)); const uid = ctx.usuario.uid; esperas.set(t.id, setTimeout(() => { esperas.delete(t.id); if (['pendiente', 'despues'].includes(t.estado)) ponerPendiente(uid, t.dia, t.id, pendienteDe(t)); }, 500)); }
+function tirar(t) { t.estado = 'cancelada'; quitarPendiente(ctx.usuario.uid, t.dia, t.id); }
+
+/** Tabla, trastes, costumbres y día: lo que hace falta para leer una foto o retomarla. */
+async function reunirFoto(dia) {
+  const uid = ctx.usuario.uid, [base, propios, recetas, usos, d] = await Promise.all([baseAlimentos(), misAlimentos(uid).catch(() => []), misRecetas(uid).catch(() => []), usosDe(uid).catch(() => ({})), leerDia(uid, dia, { rapida: true })]);
+  return { base, propios: [...propios, ...recetas], todos: [...propios, ...recetas, ...base], usos, dias: { [dia]: d }, trastes: ctx.perfil.trastes || [] };
+}
+const tarjetaFoto = (r, x) => ({ tipo: 'foto', estado: 'pendiente', comidas: [r.comida], dudas: r.dudas, agua: r.agua, ...x });
+/** Manda la foto ya preparada (js/ui/foto-comida.js) y enseña lo que se entendió. Si no se puede leer ahora, no se pierde: queda para después. */
+async function leerFoto(f, { id = nuevoId(12), dia = fechaLocal(), hora = horaLocal(), otraVez = false } = {}) {
+  if (!ventana) abrirAsistente('chat'); else ver('chat');
+  if (pensando) return;
+  const uid = ctx.usuario.uid, ts = Date.now();
+  mensajes = mensajes.filter((m) => !m.error);
+  if (!otraVez) mensajes.push({ de: 'yo', texto: f.nota || '', foto: f.mini });
+  pensando = true; pintarChat();
+  try {
+    if (!navigator.onLine) throw new Error('Sin conexión. Tu foto se queda aquí; léela cuando tengas internet.');
+    const d = await reunirFoto(dia);
+    const { r, quedan } = await leerFotoConIA({ imagenes: f.imagenes, tarjeta: f.tarjeta, camara: f.camara, nota: f.nota, trastes: trastesTexto(d.trastes), tabla: nombresTexto(d.base, d.propios, d.usos) });
+    if (ctx?.usuario?.uid !== uid) return;
+    const x = prepararFoto(r, { todos: d.todos, trastes: d.trastes, tarjeta: f.tarjeta, alto: f.alto, usos: d.usos, hoy: dia, hora, dias: d.dias, nuevoId });
+    if (!x) { quitarPendiente(uid, dia, id); mensajes.push({ de: 'ia', texto: 'No reconocí comida en la foto. Prueba más cerca y con más luz, o cuéntame qué comiste.' }); return; }
+    x.comida.renglones = contestarSolas(x.comida.renglones, x.dudas, d.todos);
+    const t = tarjetaFoto(x, { id, dia, ts, dias: d.dias, todos: d.todos }), n = faltanRespuestas(x.dudas);
+    guardarFoto(id, { mini: f.mini });
+    ponerPendiente(uid, dia, id, pendienteDe(t));
+    mensajes.push({ de: 'ia', texto: `${n ? `Esto vi. ${n > 1 ? `Tengo ${n} dudas` : 'Tengo una duda'} antes de agregarlo.` : 'Esto vi. Revísalo antes de agregarlo.'}${f.tarjeta ? '' : ' Sin la tarjeta, las cantidades son a ojo.'}${quedan <= 3 ? ` (Te ${quedan === 1 ? 'queda 1 foto' : `quedan ${quedan} fotos`} hoy.)` : ''}`, tarjeta: t });
+  } catch (e) {
+    if (ctx?.usuario?.uid !== uid) return;
+    console.warn(e);
+    const nombre = nombreComida(hora);
+    guardarFoto(id, f);
+    ponerPendiente(uid, dia, id, { ts, hora, nombre, sinLeer: true });
+    mensajes.push({ de: 'ia', texto: e instanceof TypeError ? 'Se cortó la conexión.' : mensajeError(e), error: true }, { de: 'ia', texto: '', tarjeta: { tipo: 'sinleer', estado: 'pendiente', id, dia, hora, nombre } });
+  } finally {
+    pensando = false; cambio = true;
+    if (ventana) { pintarChat(); aLaTarjeta(); }
+  }
+}
+/** Con muchos alimentos la tarjeta es más alta que la ventana: se ve desde su principio, que es donde están las preguntas. */
+function aLaTarjeta() { const l = ventana.querySelector('#ia-chat'), t = l.lastElementChild; if (t?.matches('.tarjeta-ia') && t.offsetHeight > l.clientHeight - 60) t.scrollIntoView({ block: 'start' }); }
+/** Lo que se quedó por aclarar sale al abrir el chat, para contestarlo ahí mismo. */
+async function traerPendientes() {
+  const uid = ctx.usuario.uid, l = (await porAclarar(uid)).filter((p) => !mensajes.some((m) => m.tarjeta?.id === p.id));
+  if (!l.length) return;
+  const nuevos = [];
+  for (const p of l) {
+    if (p.sinLeer) { nuevos.push({ de: 'ia', texto: '', tarjeta: { tipo: 'sinleer', estado: 'pendiente', id: p.id, dia: p.fecha, hora: p.hora || '12:00', nombre: p.nombre || 'Comida' } }); continue; }
+    const d = await reunirFoto(p.fecha), x = dePendiente(p, { todos: d.todos, fecha: p.fecha, id: nuevoId(8), dias: d.dias }), foto = await fotoGuardada(p.id);
+    if (!x) continue;
+    if (foto?.mini) nuevos.push({ de: 'yo', texto: '', foto: foto.mini });
+    nuevos.push({ de: 'ia', texto: '', tarjeta: tarjetaFoto(x, { id: p.id, dia: p.fecha, ts: p.ts || Date.now(), dias: d.dias, todos: d.todos }) });
+  }
+  if (!nuevos.length || !ventana || ctx?.usuario?.uid !== uid || pensando || nuevos.some((x) => mensajes.some((m) => m.tarjeta && m.tarjeta.id === x.tarjeta?.id))) return;   // se abrió dos veces seguidas
+  mensajes.push({ de: 'ia', texto: l.length > 1 ? 'Estas comidas se quedaron por aclarar.' : 'Esta comida se quedó por aclarar.' }, ...nuevos);
+  pintarChat(); aLaTarjeta();
+}
+/** Desde los botones «Foto» de Hoy y Comida. */
+export const fotoDeComida = () => { if (pensando) toast('Espera a que termine la anterior.', 'info'); else abrirFoto(ctx, (f) => leerFoto(f)); };
 
 const reubicar = (t, c) => { c.sumaA = existente(t.dias[c.fecha], c); };
 function editarHora(t, k, i) {
@@ -445,7 +565,7 @@ function editarHora(t, k, i) {
       Object.assign(c, { nombre: d.querySelector('#ia-nombre').value, fecha: f, hora: h, horaAprox: false });
       cerrarModal();
       if (!t.dias[f]) t.dias[f] = await leerDia(ctx.usuario.uid, f, { rapida: true });
-      reubicar(t, c); repintar(i);
+      reubicar(t, c); if (t.tipo === 'foto') asentar(t); repintar(i);
     });
   });
 }
@@ -474,10 +594,12 @@ function editarRenglon(t, k, j, i) {
       const igual = nombre === r.item.nombre;
       if (igual && g === r.item.gramos) { cerrarModal(); return; }
       c.renglones[j] = renglon({ alimento: elegido, nombre, por100g, gramos: g, texto: '', supuesto: false });
+      if (t.tipo === 'foto') { Object.assign(c.renglones[j], { clave: r.clave, s: 0.03, crudo: igual ? r.crudo : null }); asentar(t); }   // lo que corriges le enseña cuánto se equivoca
       cerrarModal(); repintar(i);
     });
     d.querySelector('#ia-quitar').addEventListener('click', () => {
       c.renglones.splice(j, 1);
+      if (t.tipo === 'foto') { if (c.renglones.length || t.agua) asentar(t); else tirar(t); cerrarModal(); repintar(i); return; }
       if (!c.renglones.length) t.comidas.splice(k, 1);
       if (!t.comidas.length) t.estado = 'cancelada';
       cerrarModal(); repintar(i);

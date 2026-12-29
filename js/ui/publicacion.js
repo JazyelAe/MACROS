@@ -3,6 +3,7 @@
 import { aLaVista } from '../transicion.js';
 import { esc, conCarga, toast, mensajeError, plural, ICONOS } from '../util.js';
 import { confirmar } from './modal.js';
+import { botonOpciones, abrirOpciones, aAmigos } from './bloqueo.js';
 import { biblioteca } from '../datos-entreno.js';
 import { miniatura } from './ilustracion.js';
 import { hace } from '../social.js';
@@ -77,7 +78,7 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, d
   const autores = new Map(), autor = (p) => { const q = personas[p.uid] || {}, h = `${avatar(q, 40)}<span class="renglon-texto"><b>${esc(q.nombre || '')}</b><small class="sub">@${esc(q.username || '')}, ${esc(hace(p.ts))}</small></span>`; autores.set(claveDe(p), h); return h; };
   const html = (p) => `<article class="tarjeta vidrio publicacion" data-k="${esc(claveDe(p))}">
       <div class="fila"><a class="fila autor" href="#/${p.uid === yo.uid ? 'perfil' : `persona/${esc(p.uid)}`}">${autor(p)}</a>
-        ${p.uid === yo.uid ? `<button type="button" class="boton redondo" data-quitar aria-label="Quitar publicación">${ICONOS.basura}</button>` : ''}</div>
+        ${p.uid === yo.uid ? `<button type="button" class="boton redondo" data-quitar aria-label="Quitar publicación">${ICONOS.basura}</button>` : botonOpciones('data-opciones', `@${personas[p.uid]?.username || ''}`)}</div>
       ${p.texto ? `<p class="texto-pub">${esc(p.texto)}</p>` : ''}
       <div class="cuerpo-pub">${detalle ? completa(p) : p.fotos ? conFotos(p, ej) : sinFotos(p, ej)}</div>
       ${pie(p, yo, abiertos)}<div class="comentarios" ${abiertos ? '' : 'hidden'}></div></article>`;
@@ -142,7 +143,7 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, d
   function pintarComentarios(caja, p) {
     if (!caja.firstChild) caja.innerHTML = `<ul class="lista"></ul><form class="fila"><input maxlength="300" placeholder="Escribe un comentario" aria-label="Escribe un comentario" autocomplete="off" enterkeyhint="send"><button class="boton primario chico" type="submit">Enviar</button></form>`;
     caja.querySelector('ul').innerHTML = !p.comentarios ? '<li class="suave">Cargando…</li>' : p.comentarios.map((c) => `<li data-c="${esc(c.id)}"><span><b>@${esc(c.username)}</b> ${esc(c.texto)}<small class="sub">${esc(hace(c.ts))}</small></span>
-      ${c.uid === yo.uid || p.uid === yo.uid ? `<button type="button" class="enlace chico" data-borrar="${esc(c.id)}" aria-label="Borrar comentario de ${esc(c.username)}">Borrar</button>` : ''}</li>`).join('');
+      <span class="de-comentario">${c.uid === yo.uid || p.uid === yo.uid ? `<button type="button" class="enlace chico" data-borrar="${esc(c.id)}" aria-label="Borrar comentario de ${esc(c.username)}">Borrar</button>` : ''}${c.uid !== yo.uid ? botonOpciones(`data-comentario="${esc(c.id)}"`, `@${c.username}`) : ''}</span></li>`).join('');
   }
 
   cont.onclick = async (ev) => {
@@ -150,6 +151,8 @@ export async function pintarPublicaciones(cont, lista, personas, yo, alBorrar, d
     if (!art || !b) return;
     const p = de(art);
     if (!p) return;
+    if ('opciones' in b.dataset) { abrirOpciones(yo.uid, { uid: p.uid, username: personas[p.uid]?.username || '' }, { tipo: 'publicacion', de: p.uid, pub: p.id }, aAmigos); return; }
+    if (b.dataset.comentario) { const c = p.comentarios.find((x) => x.id === b.dataset.comentario); if (c) abrirOpciones(yo.uid, c, { tipo: 'comentario', de: p.uid, pub: p.id, comentario: c.id }, aAmigos); return; }
     if ('todos' in b.dataset) { art.querySelectorAll('.linea-pub').forEach((x) => { x.hidden = false; }); b.remove(); }
     if ('animo' in b.dataset) {
       const dar = b.getAttribute('aria-pressed') !== 'true';

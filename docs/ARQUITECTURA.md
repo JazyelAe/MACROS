@@ -59,6 +59,8 @@
 | `destino.js` | A dónde lleva el último aviso que se tocó. |
 | `widget.js`, `datos-widget.js` | Resumen del día para los widgets *(puro)* y su clave. |
 | `sesion-estado.js` | Entrenamiento en curso: borrador, envío, marcar y editar series, y qué serie toca. Lo comparten la pantalla completa y la burbuja. |
+| `tarjeta.js`, `porcion.js`, `datos-foto.js` | Foto de la comida: medir con la tarjeta *(puro)*, de lo que ve la IA a gramos *(puro)* y lo que queda por aclarar (§25). |
+| `privacidad.js`, `datos-privacidad.js` | Texto y versión del aviso *(puro)*, quién responde y qué aceptó cada quien (§27). |
 | `foto.js` | Reduce fotos a JPEG dentro del límite de un documento. |
 | `transicion.js` | Las curvas de la app, el cambio de pantalla con View Transitions y el dibujo que viaja a una hoja. |
 | `ui/*.js` | Pantallas: hoy, entreno, comida, agua-sueno, metas, reportes, perfil, admin, widgets; social: social, publicacion (la lista), detalle-publicacion (completa), publicar, estadistica, novedades, calendario, comparar. |
@@ -81,11 +83,13 @@ users/{uid}                         perfil
                segunda:{aprox:[{pct:60,reps:6}], series:2}}   (valores de ejemplo)
   reportes:{desde, ultimaS:'S-2026-W50', ultimaM:'M-2026-11', ultimaA:'A-2025', sucios:['S-2026-W40',...]}
   adaptativo:{semana, suficiente, motivo, gasto, propuesta:{delta,kcalNueva,macros}|null, explicacion, decision}
+  privacidad:{v, ts} (qué aviso aceptó), trastes?:[{nombre, forma, boca, alto?, ml?}] (≤12), tarjetaMm? (si la impresora la cambió)
   creado, modificado
 
 users/{uid}/dias/{AAAA-MM-DD}       un documento por día (Hoy = 1 lectura)
   fecha, comidas:{<id>:{hora, nombre, items:{<id>:{ref, nombre, g, kcal,p,c,g_}}}}
   totales:{kcal,p,c,g}                 (se recalcula al escribir)
+  porAclarar:{<id>:{ts, hora, nombre, agua, renglones[], dudas[], sinLeer?}}   (de una foto, sin confirmar: no cuenta)
   agua:{tomas:{<id>:{ml, ts}}, totalMl, metaMl}
   sueno:{inicio, fin, min, calidad, siestas:{<id>:{inicio,fin,min}}}
   peso:{kg?, grasaPct?, musculoKg?, visceral?, estudio?:true, ts}   // estudio: vino de un archivo; el archivo no se guarda
@@ -105,7 +109,7 @@ users/{uid}/rutinas/{id}            nombre, dias:[1..7], orden, ejercicios:[{eje
                                     plan?:[{tipo?,reps?,max?,valor?,unidad?,pct?,rir?,rirMax?}]}]   (una por serie; la última se repite)
 users/{uid}/alimentos/{id}          nombre, codigo?, por100g:{kcal,p,c,g}, porcion?, fuente
 users/{uid}/recetas/{id}            nombre, ingredientes[{ref,g}], porciones, por100g
-users/{uid}/favoritos/{id}          ref, tipo, usos, ultimoUso     (recientes = orden por ultimoUso)
+users/{uid}/favoritos/{id}          ref, tipo, usos, ultimoUso, porcion:{n,s,s2,fn,fs}     (recientes = orden por ultimoUso)
 users/{uid}/metas/{id}              tipo:'peso'|'fuerza'|'frecuencia'|'volumen'|'cardio'|'habilidad'
                                     inicio, objetivo, fechaIni, fechaFin, ritmo, hitos[], niveles?[],
                                     estado, siguienteId?
@@ -134,6 +138,9 @@ codigos/{codigo del QR}             uid, username (hay que conocer el código; n
 solicitudes/{de_para}               exige el código vigente de quien la recibe
 amistades/{a_b}                     uids; la crea quien recibió la solicitud y la borra cualquiera de los dos
 users/{uid}/privado/social          codigo, sexo, relativa (nadie más lo ve)
+users/{uid}/privado/bloqueos        personas:{uid:{username,ts}} (≤200)
+denuncias/{sha256 de lo reportado}  tipo, uid, username, copia, fotos, motivo, texto, por:[uid], creada (solo el servidor)
+publico/aviso                       responsable, contacto, domicilio (se lee sin sesión; lo escribe el administrador)
 users/{uid}/privado/widget          fecha, hoy, meta, semana, racha: lo que enseñan sus widgets
 widgets/{sha256 de la clave}        uid, creada (solo el servidor)
 accesos/{uid}                       quitado, amigos:[uid] (solo el servidor; existe mientras alguien no tiene acceso)
@@ -331,3 +338,25 @@ Se cambia una vez cada 15 días y lo cuidan las reglas, no la pantalla. En un so
 **Cuándo entra**: de inmediato si estás hasta arriba y no has tocado la lista. Si ya bajaste, tocaste algo o escribes un comentario, espera en el botón *2 nuevas* y entra al llegar arriba; mientras, solo se actualiza lo que está a la vista o más abajo. Nunca entra a media transición de pantalla. Lo nuevo trae su primera foto ya bajada (2.5 s como máximo) y lo que ya se veía baja con una transformación, sin recalcular la página; con *Reducir movimiento* aparece sin deslizarse.
 
 Medido con 0.7 s de espera por petición: la lista aparece en 0.06 s y su primera foto en 0.2 s. La primera vez en un teléfono depende de la señal.
+
+## 25. Foto de la comida
+La IA dice qué ve y cuánto mide; el peso lo calcula la app con cuentas que se pueden revisar.
+
+1. **La tarjeta** (`tarjeta.js`, sin red ni librerías): marco negro de 80 × 48 mm con un código de 5 × 5. Se buscan manchas oscuras de cuatro lados, se lee el código para no confundirla y su posición se afina con unas 250 orillas a la vez. De ahí sale una homografía: cuántos milímetros son en cualquier punto de la mesa, a qué altura estaba la cámara y qué tan inclinada. En 90 fotos simuladas (hasta 55° de inclinación, con sombra, ruido y desenfoque) la encontró en todas; al medir 20 cm lejos de ella, el error mediano fue 0.06 % y el peor 1.3 %. Con fotos reales falta comprobarlo.
+2. **Las medidas a la vista** (`ui/foto-comida.js`): se traza sobre la foto una cuadrícula de 5 cm y, si se tomó de lado, una regla parada. Eso es lo que ve la IA.
+3. **La lectura** (`accion_comida` en Apps Script): solo Qwen, el único de los tres que recibe imágenes. Dos fotos cuestan 4,096 fichas y el límite gratuito es de 8,000 por minuto, así que la tabla de alimentos va sin porciones. Una prueba cuida que quepa.
+4. **El peso** (`porcion.js`): báscula, piezas contadas, traste conocido, medidas × densidad, a ojo y tu costumbre. Cada uno da un peso y cuánto suele fallar; se promedian en logaritmos dando más peso al que menos falla. La densidad sale de «1 taza» de la tabla cuando existe. El rango que se enseña es de una desviación.
+5. **Las dudas**: se descartan las que mueven menos de 20 kcal. Si casi siempre contestas lo mismo (5 veces o más, 80 %), ya vienen contestadas.
+6. **Lo que aprende**: `favoritos/{alimento}.porcion` guarda sumas (`n, s, s2` de los gramos y `fn, fs` de tus correcciones), con `increment`: dos teléfonos sin conexión no se pisan.
+7. **Por aclarar** (`datos-foto.js`): lo leído se guarda en `dias/{fecha}.porAclarar` en cuanto llega y no cuenta hasta confirmarlo. La foto se queda en IndexedDB, tres días como máximo. `recordarComidas` (4 y 9 p. m.) avisa sin decir qué comiste.
+
+Los archivos para imprimir se rehacen con `node tools/tarjeta/generar.mjs`; las medidas salen de `js/tarjeta.js`.
+
+## 26. Reportar y bloquear
+- **Bloquear**: `users/{uid}/privado/bloqueos`, que solo lee su dueño. Borra la amistad y las solicitudes en el mismo paso. La regla de `solicitudes` lo revisa en los dos sentidos; a quien está bloqueado le sale el mismo mensaje que con un código vencido. Sus comentarios en publicaciones de otros amigos se ocultan en el teléfono (`macros-bloqueos-{uid}`).
+- **Reportar**: pasa por el servidor (`accion_denunciar`), que comprueba que quien reporta pueda ver eso y copia lo que hay en la base, no lo que mande la app. `denuncias/` está cerrada en las reglas hasta para el administrador; la ve por `listarDenuncias`. Varios reportes de lo mismo se juntan.
+
+## 27. Aviso de privacidad
+- `privacidad.js` tiene el texto y su versión. Las reglas no dejan crear `users/{uid}` sin `privacidad: { v, ts }` con la hora del servidor.
+- La cuenta de Firebase se crea antes que el perfil: lo aceptado se anota en el teléfono, y si no está (se creó en Safari) se pide otra vez al configurar el perfil.
+- Quién responde por los datos vive en `publico/aviso`: se lee sin sesión y solo lo escribe el administrador.

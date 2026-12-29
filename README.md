@@ -54,6 +54,17 @@ Limitaciones honestas: fuera de la app, el iPhone la duerme y el aviso del desca
 6. **Otro día**: desliza la pantalla de lado o usa las flechas. **Repetir comida** copia una comida de otro día. Toca una comida para cambiar hora, moverla al día anterior o borrarla; toca un alimento para cambiar gramos o quitarlo.
 7. **Ajuste adaptativo**: con 14 días de registros (comida ≥5 días/semana, peso ≥4 días/semana) y una meta de peso activa, Hoy te propone una vez por semana subir o bajar calorías (máximo ±150, nunca bajo 1,500). Tú decides.
 
+## Uso: foto de la comida (en prueba)
+Por ahora solo la ve el administrador. Para abrirla a todos: `FOTOS_PARA_TODOS = true` en `apps-script/Macros.gs`.
+
+1. **La tarjeta**: *Configuración → Foto de comida* la baja para imprimir. Al 100 %, en cartulina opalina **mate**; o en PVC tamaño credencial (CR80), también mate. El marco negro debe medir 80 × 48 mm; si tu impresora lo cambió, escribe ahí cuánto mide.
+2. **Tus trastes**: mide una vez el vaso, el plato y el tazón que más usas. Con eso las bebidas y las sopas salen mejor.
+3. **Tomarla**: *Hoy* o *Comida → Foto*. Una desde arriba con la tarjeta junto al plato y, si quieres, otra de lado para las alturas. Si usas báscula de cocina, que se lea el número: es lo más exacto.
+4. **Aclarar**: el asistente enseña lo que vio y pregunta solo lo que cambia la cuenta. Contesta, toca un renglón para corregirlo y *Agregar al día*. El agua se va a tu agua.
+5. **Si no contestas**, queda *por aclarar*: no cuenta en tus macros, sale en Hoy y en la pesita, y puede avisarte a las 4 y a las 9 de la noche.
+6. **Aprende**: recuerda cuánto te sirves de cada cosa y cuánto se equivoca la foto contigo. Mejora desde la tercera vez que registras un alimento.
+- **Límites**: 12 fotos al día por persona. Es una estimación: el aceite, el azúcar y lo que queda tapado no se ven. La foto va a Groq para leerla y Macros no la guarda.
+
 ## Uso: agua, sueño, peso y metas
 - **Agua** (Hoy): un toque por vaso; *Deshacer* durante 5 s. La meta es ml por kg de tu último peso + extra los días con entrenamiento (o una meta fija). Toca *Agua* para ver la racha y 14 barras: desliza el dedo sobre ellas para ver cada día; la tabla está en *Ver tabla*.
 - **Sueño** (Hoy): *Dormir* y al levantarte *Desperté* (aunque la app se haya cerrado). La noche cuenta para el día en que despiertas. Toca *Sueño* para agregar o corregir noches y siestas, y ver tu deuda de 14 días, tu regularidad y las barras. Los días sin registro no cuentan como 0.
@@ -81,6 +92,8 @@ Limitaciones honestas: fuera de la app, el iPhone la duerme y el aviso del desca
 - **Novedades** (la campana de tu perfil): a quién le gustó lo que publicaste, quién comentó, te respondió donde comentaste o aceptó tu solicitud, y en qué entrenamiento; también quién cambió de nombre de usuario. Tócala y llegas directo: la publicación se abre con ese comentario, o con quiénes le dieron Me gusta, resaltado. Con verlas basta: el número se quita solo.
 - **Al teléfono**: actívalo desde *Novedades* o en *Perfil → Configuración → Avisos*, aparte del resumen de la semana. Tocar el aviso abre lo mismo. Si alguien quita y vuelve a dar Me gusta, no suena dos veces.
 - Lo social no va en el respaldo. Al eliminar la cuenta se borra todo, incluidos tus comentarios en publicaciones de otros.
+
+- **Reportar y bloquear**: los tres puntos en un perfil, una publicación, un comentario o una solicitud. Al bloquear dejan de ser amigos y esa persona ya no puede buscarte; no se le avisa. *Configuración → Personas bloqueadas* las desbloquea. Los reportes le llegan al administrador en *Invitaciones y acceso*, donde puede quitar lo reportado.
 
 ## Uso: asistente
 - **Abrirlo**: botón redondo con la pesa, abajo a la derecha. Está siempre a la vista, también al entrenar: nunca se esconde solo.
@@ -194,6 +207,8 @@ git push
 5. Para sacar a alguien: en la misma pantalla, **Personas con acceso → Quitar**. Al abrir la app ya no entra (si la tiene abierta, puede tardar hasta una hora), sus amigos dejan de verle y se apagan sus avisos y widgets. Sus datos no se borran: con **Devolver**, o con un código nuevo, regresa con los mismos amigos.
 6. En Apps Script elige `instalarRespaldos` → **Ejecutar**, una sola vez: programa la copia de los martes a las 3 a. m. Para no esperar al martes, ejecuta también `respaldosSemanales`.
 
+**Aviso de privacidad.** Quien crea su cuenta debe aceptarlo, y todos lo leen en *Configuración → Aviso de privacidad*. En *Configuración → Invitaciones y acceso* escribe quién responde por los datos, su correo y su domicilio: la ley mexicana lo pide y no debe ir en el código, que es público. El texto está en `js/privacidad.js`; si cambias qué datos se usan o a dónde van, cámbialo y sube `VERSION_AVISO`: a quien ya lo había aceptado se le vuelve a enseñar.
+
 ### 6. Activar el asistente y los avisos (opcional)
 1. **Clave de la IA**: entra a <https://console.groq.com>, crea tu cuenta (plan gratis, sin tarjeta) y en **API Keys → Create API Key** copia la clave.
 2. **Clave de avisos**: Firebase → ⚙ **Configuración del proyecto → Cloud Messaging → Certificados push web → Generar par de claves**. Copia la que se muestra (es pública).
@@ -201,6 +216,7 @@ git push
 4. **⚙ → Propiedades del script → Agregar**: `GROQ_API_KEY` = la del paso 1; `VAPID_PUBLICA` = la del paso 2.
 5. Elige la función `instalarAvisosSemanales` → **Ejecutar** y autoriza. Una sola vez.
 6. **Implementar → Administrar implementaciones → ✏ → Versión: Nueva → Implementar**.
+   Para que recuerde las comidas por aclarar, ejecuta una vez `instalarRecordatorios`.
 7. En el iPhone: abre el asistente → *Mi semana* → **Activar avisos** → **Enviar prueba**.
 
 ---
@@ -319,6 +335,9 @@ Lo que no se puede probar en un navegador de computadora:
 39. **Sin marco blanco**: *Rutina → Agregar ejercicios*, *Registrar* y cualquier otra ventana: al abrir, ningún botón debe salir con un cuadro alrededor.
 40. **Copia de los martes**: después de un martes, *Configuración → Respaldo* debe enseñar la copia con su fecha. Toca *Restaurar* y revisa la tabla; si todo sale en *Iguales*, no hay nada que recuperar.
 41. **Amigos al instante**: abre *Amigos* con datos móviles y con el modo avión: debe salir de golpe lo último que viste. Pide a un amigo que publique mientras tú vas bajando: no debe moverse nada y debe salir *1 nueva*.
+42. **Foto de la comida**: *Configuración → Foto de comida → Probar con una foto* con la tarjeta impresa: debe decir que la encontró y a qué distancia. Después toma una comida desde *Hoy → Foto*, contesta y agrégala. Compara unas 20 con una báscula antes de confiar en ella.
+43. **Por aclarar**: toma una foto y cierra la app sin contestar. Debe salir en Hoy al abrirla, con lo que ya habías contestado.
+44. **Bloquear**: con dos teléfonos, bloquea al otro desde los tres puntos de su perfil. Deja de verse en los dos y su solicitud ya no llega.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

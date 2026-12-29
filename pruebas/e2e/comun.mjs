@@ -70,6 +70,7 @@ export async function cuentaLista(p, correo) {
   await p.goto(BASE + '?emu=1');
   await p.getByText('Continuar en el navegador de todos modos').click();
   await p.getByRole('button', { name: 'Crear cuenta' }).click();
+  await p.check('#acepto');   // el aviso de privacidad
   await p.fill('#correo', correo);
   await p.fill('#clave', 'clave-segura-123');
   await p.locator('form button[type=submit]').click();

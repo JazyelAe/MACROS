@@ -62,7 +62,7 @@ test('nadie más accede a los datos de entrenamiento', async () => {
 
 test('perfil acepta ajustes de entrenamiento válidos', async () => {
   const d = db('ana');
-  const base = { nombre: 'A', zona: 'America/Mexico_City', creado: ts(), modificado: ts() };
+  const base = { nombre: 'A', zona: 'America/Mexico_City', creado: ts(), modificado: ts(), privacidad: { v: 1, ts: ts() } };
   await assertSucceeds(setDoc(doc(d, 'users/ana'), { ...base, entreno: { rango: [6, 10], barraKg: 20, descansoPorTipo: { fallo: 180 } } }));
   await assertFails(updateDoc(doc(d, 'users/ana'), { entreno: { rango: [6] }, modificado: ts() }));
   await assertFails(updateDoc(doc(d, 'users/ana'), { entreno: { otro: 1 }, modificado: ts() }));

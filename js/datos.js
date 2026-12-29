@@ -75,6 +75,7 @@ export function crearPerfil(uid, datos) {
   return escribir(setDoc(refPerfil(uid), {
     nombre: datos.nombre, unidades: datos.unidades,
     ...(datos.estaturaCm != null ? { estaturaCm: datos.estaturaCm } : {}),   // opcional: Firestore no acepta undefined
+    privacidad: { v: datos.privacidad, ts: serverTimestamp() },   // qué versión del aviso aceptó y cuándo; sin esto las reglas no dejan crearlo
     zona: ZONA, creado: serverTimestamp(), modificado: serverTimestamp()
   }));
 }

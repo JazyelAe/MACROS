@@ -250,3 +250,36 @@ test('widget: su resumen solo lo escribe y lo lee su dueño, y nadie ve las clav
   await no(getDoc(doc(db('ana'), 'widgets/' + 'a'.repeat(64))));
   await no(setDoc(doc(db('ana'), 'widgets/' + 'a'.repeat(64)), { uid: 'ana' }));
 });
+
+test('bloquear: solo lo sabe quien bloquea, y corta las solicitudes en los dos sentidos', async () => {
+  const a = db('ana'), mio = doc(a, 'users/ana/privado/bloqueos'), pedir = (de, para) => setDoc(doc(db(de), 'solicitudes', `${de}_${para}`), solicitud(de, para));
+  await no(setDoc(mio, { personas: { beto: { username: 'beto.x', ts: 1 } }, extra: 1 }));
+  await no(setDoc(mio, { personas: ['beto'] }));
+  await si(setDoc(mio, { personas: { beto: { username: 'beto.x', ts: 1 } } }));
+  await no(getDoc(doc(db('beto'), 'users/ana/privado/bloqueos')));
+  await no(setDoc(doc(db('beto'), 'users/ana/privado/bloqueos'), { personas: {} }));
+  await no(pedir('beto', 'ana'));
+  await no(pedir('ana', 'beto'));
+  await si(pedir('caro', 'ana'));
+  await si(setDoc(mio, { personas: {} }));   // desbloquear
+  await si(pedir('beto', 'ana'));
+});
+test('bloquear a un amigo: deja de ver y de comentar en el mismo momento', async () => {
+  await amistad('beto', 'ana');
+  await si(setDoc(doc(db('ana'), 'social/ana/publicaciones/p'), pub()));
+  await si(getDoc(doc(db('beto'), 'social/ana/publicaciones/p')));
+  const d = db('ana'), b = writeBatch(d);
+  b.set(doc(d, 'users/ana/privado/bloqueos'), { personas: { beto: { username: 'beto.x', ts: 1 } } }, { merge: true });
+  b.delete(doc(d, 'amistades/ana_beto'));
+  await si(b.commit());
+  await no(getDoc(doc(db('beto'), 'social/ana/publicaciones/p')));
+  await no(setDoc(doc(db('beto'), 'social/ana/publicaciones/p/comentarios/c'), { uid: 'beto', username: 'beto.x', texto: 'hola', ts: 1 }));
+  await no(setDoc(doc(db('beto'), 'solicitudes/beto_ana'), solicitud('beto', 'ana')));
+});
+test('reportes: cerrados desde la app, hasta para el administrador', async () => {
+  for (const d of [db('ana'), db('jefe', { miembro: true, admin: true })]) {
+    await no(setDoc(doc(d, 'denuncias/x'), { tipo: 'persona' }));
+    await no(getDoc(doc(d, 'denuncias/x')));
+    await no(getDocs(collection(d, 'denuncias')));
+  }
+});

@@ -13,6 +13,9 @@ import { abrirModal, confirmar } from './modal.js';
 import { htmlVacio } from './vacio.js';
 import { abrirEscaner } from './escaner.js';
 import { nuevoId } from '../ids.js';
+import { puedeFoto } from '../datos-asistente.js';
+import { pendientesDe } from '../datos-foto.js';
+import { htmlPorAclarar, activarFoto } from './foto-comida.js';
 
 const r0 = (x) => Math.round(x).toLocaleString('es-MX');
 const r1 = (x) => (Math.round(x * 10) / 10).toLocaleString('es-MX');
@@ -47,7 +50,7 @@ export async function pantallaComida(main, ctx) {
   const fecha = esFecha(ctx.params[0]) ? ctx.params[0] : hoy;
   main.innerHTML = htmlCarga('Cargando');
   const dia = await leerDia(uid, fecha, { rapida: true });
-  const comidas = Object.entries(dia.comidas || {}).sort(([, a], [, b]) => a.hora.localeCompare(b.hora));
+  const comidas = Object.entries(dia.comidas || {}).sort(([, a], [, b]) => a.hora.localeCompare(b.hora)), conFoto = puedeFoto() && fecha === hoy;   // la foto es de lo que estás por comer
   main.innerHTML = `
     <div class="navegar-dia">
       <a class="boton redondo" data-lado="-1" href="#/comida/${sumarDias(fecha, -1)}" aria-label="Día anterior">‹</a>
@@ -55,9 +58,11 @@ export async function pantallaComida(main, ctx) {
         ${fecha !== hoy ? `<br><a class="chico" data-hermana="1" href="#/comida" style="color:var(--texto)">Ir a hoy</a>` : ''}</div>
       <a class="boton redondo" data-lado="1" href="#/comida${sumarDias(fecha, 1) >= hoy ? '' : `/${sumarDias(fecha, 1)}`}" aria-label="Día siguiente" ${fecha >= hoy ? 'aria-disabled="true" style="visibility:hidden"' : ''}>›</a>
     </div>
+    ${htmlPorAclarar(pendientesDe(dia, fecha))}
     <section class="tarjeta vidrio" id="resumen">${htmlResumenMacros(totalesDia(dia), ctx.perfil.metasMacro)}
-      <div class="fila">
+      <div class="fila ${conFoto ? 'tres-botones' : ''}">
         <a class="boton primario" style="flex:1" href="#/agregar/${fecha}/nueva">+ Comida</a>
+        ${conFoto ? `<button type="button" class="boton" style="flex:1" data-foto-comida>${ICONOS.camara} Foto</button>` : ''}
         <a class="boton" style="flex:1" id="escanear-dia" href="#/agregar/${fecha}/nueva/escanear">${ICONOS.codigo} Escanear</a>
       </div></section>
     <section class="tarjeta vidrio renglones">
@@ -90,6 +95,7 @@ export async function pantallaComida(main, ctx) {
     document.getElementById(b.getAttribute('aria-controls')).hidden = !abrir;
     desplegadas[abrir ? 'add' : 'delete'](`${fecha}|${b.closest('[data-comida]').dataset.comida}`);
   }));
+  activarFoto(main);
   main.querySelector('#repetir').addEventListener('click', () => modalRepetir(ctx, fecha));
   main.querySelectorAll('[data-editar-comida]').forEach((b) => b.addEventListener('click', () => {
     const cid = b.dataset.editarComida;

@@ -15,7 +15,7 @@ function listo({ clave = true } = {}) {
 
 test('solo miembros; sin clave lo dice y no llama a la IA', () => {
   const { e, ana, pedir } = listo({ clave: false });
-  assert.deepEqual(e.post({ accion: 'estadoAsistente', idToken: ana }), { ok: true, ia: false, vapid: null, quedan: 15 });
+  assert.deepEqual(e.post({ accion: 'estadoAsistente', idToken: ana }), { ok: true, ia: false, vapid: null, quedan: 15, fotos: false });
   assert.equal(pedir().error, 'El asistente aún no está activado.');
   const x = e.usuario('x', 'x@ejemplo.com');
   for (const accion of ['asistente', 'estadoAsistente', 'activarAvisos', 'probarAviso']) assert.equal(e.post({ accion, idToken: x, token: T1 }).ok, false);

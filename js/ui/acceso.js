@@ -1,6 +1,7 @@
 // Pantallas antes de entrar: sin configuración, instalar en iPhone, acceso e invitación.
 import { esc, conCarga, toast, ICONOS } from '../util.js';
 import { registrar, entrar, recuperar, salir, canjearInvitacion, claims } from '../auth.js';
+import { htmlAceptar, activarAceptar, exigirAceptado } from './privacidad.js';
 
 const marca = '<div class="marca"><img src="iconos/icon-192.png" alt=""><h1>Macros</h1></div>';
 
@@ -52,6 +53,7 @@ export function pantallaAcceso(main) {
           <input id="correo" type="email" autocomplete="email" inputmode="email" required></div>
         ${modo !== 'recuperar' ? `<div class="campo"><label for="clave">Contraseña${modo === 'registro' ? ' (mínimo 8 caracteres)' : ''}</label>
           <input id="clave" type="password" autocomplete="${modo === 'registro' ? 'new-password' : 'current-password'}" required minlength="8"></div>` : ''}
+        ${modo === 'registro' ? htmlAceptar() : ''}
         <button class="boton primario bloque" type="submit">${{ entrar: 'Entrar', registro: 'Crear cuenta', recuperar: 'Enviar correo de recuperación' }[modo]}</button>
       </form>
       <div class="fila entre">
@@ -61,13 +63,14 @@ export function pantallaAcceso(main) {
       ${modo === 'registro' ? '<p class="suave chico">Necesitarás un código de invitación después de crear la cuenta.</p>' : ''}`;
     main.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { modo = b.dataset.modo; pintar(); }));
     const form = main.querySelector('#form');
+    if (modo === 'registro') activarAceptar(form);
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const correo = form.querySelector('#correo').value;
       const clave = form.querySelector('#clave')?.value;
       conCarga(form.querySelector('button[type=submit]'), async () => {
         if (modo === 'entrar') await entrar(correo, clave);
-        else if (modo === 'registro') await registrar(correo, clave);
+        else if (modo === 'registro') { exigirAceptado(form); await registrar(correo, clave); }
         else {
           await recuperar(correo);
           toast('Si el correo tiene cuenta, te llegará un enlace para cambiar la contraseña.', 'info', 6000);

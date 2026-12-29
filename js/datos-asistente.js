@@ -9,14 +9,14 @@ import { nuevoId } from './ids.js';
 
 const CLAVE = 'macros-asistente';   // qué está activado en el servidor, para no preguntarlo cada vez que se abre
 export function estadoGuardado() { try { return JSON.parse(localStorage.getItem(CLAVE)) || null; } catch { return null; } }
-/** { ia, vapid, quedan }. Con un servidor anterior (sin asistente) responde que falta activarlo. */
+/** { ia, vapid, quedan, fotos }. Con un servidor anterior (sin asistente) responde que falta activarlo. */
 export async function leerEstado() {
   let e;
   try { e = await backend('estadoAsistente'); } catch (x) {
     if (!/Acción no válida/.test(x.message)) throw x;
     e = { ia: false, vapid: null, quedan: 0 };
   }
-  const r = { ia: e.ia === true, vapid: e.vapid || null, quedan: e.quedan };
+  const r = { ia: e.ia === true, vapid: e.vapid || null, quedan: e.quedan, fotos: e.fotos === true };
   localStorage.setItem(CLAVE, JSON.stringify(r));
   return r;
 }
@@ -30,6 +30,11 @@ export function leerRutinaConIA({ texto, imagenes }, senal) {
   })]);
 }
 
+/** ¿Esta cuenta ya puede tomarle foto a su comida? Lo decide el servidor, mientras está en prueba. */
+export const puedeFoto = () => estadoGuardado()?.fotos === true;
+/** Lee fotos de comida: { imagenes: [JPEG], tarjeta, camara, trastes, nota, tabla } → lo que vio la IA. */
+export const leerFotoConIA = (datos) => Promise.race([backend('comida', datos), new Promise((_, no) => { setTimeout(no, 60000, new Error('La IA tardó demasiado.')); })]);
+
 /* ---------- Guardar ---------- */
 /** Agrega las comidas confirmadas; las que coinciden con una del día se le suman. */
 export function guardarComidas(uid, comidas) {
@@ -40,7 +45,7 @@ export function guardarComidas(uid, comidas) {
     const mapa = ((porFecha[c.fecha] ||= {})[id] ||= { ...(c.sumaA ? {} : { hora: c.hora, nombre: c.nombre }), items: {} });
     Object.assign(mapa.items, items);
     deshacer.push([c.fecha, id, c.sumaA ? Object.keys(items) : null]);
-    for (const r of c.renglones) if (r.alimento) registrarUso(uid, r.alimento, r.item.gramos);
+    for (const r of c.renglones) if (r.alimento) registrarUso(uid, r.alimento, r.item.gramos, r.crudo);
   }
   for (const [fecha, m] of Object.entries(porFecha)) escribirDia(uid, fecha, { comidas: m });
   return () => { for (const [fecha, id, items] of deshacer) escribirDia(uid, fecha, { comidas: { [id]: items ? { items: Object.fromEntries(items.map((i) => [i, borrar()])) } : borrar() } }); };

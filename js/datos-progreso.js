@@ -182,7 +182,7 @@ export async function prepararRestauracion(uid, respaldo) {
 }
 
 // Campos del perfil que se restauran (la identidad, la zona y las fechas del servidor no).
-const PERFIL_RESTAURABLE = ['nombre', 'estaturaCm', 'unidades', 'entreno', 'metasMacro', 'agua', 'sueno', 'ultimoPeso', 'reportes', 'adaptativo'];
+const PERFIL_RESTAURABLE = ['nombre', 'estaturaCm', 'unidades', 'entreno', 'metasMacro', 'agua', 'sueno', 'ultimoPeso', 'reportes', 'adaptativo', 'trastes', 'tarjetaMm'];
 
 /** Escribe los documentos nuevos y los que cambian (mismos IDs: nada se duplica). */
 export async function restaurar(uid, respaldo, plan, perfilActual) {

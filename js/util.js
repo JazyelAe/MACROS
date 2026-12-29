@@ -83,6 +83,8 @@ export const ICONOS = {
   sigue: trazo('<path d="M9 5l7 7-7 7"/>'),
   cerrar: trazo('<path d="M6 6l12 12M18 6L6 18"/>'),
   camara: trazo('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/>'),
+  regla: trazo('<rect x="2.5" y="8" width="19" height="8" rx="1.8"/><path d="M6.5 8v3M10 8v4M13.5 8v3M17 8v4"/>'),
+  puntos: trazo('<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>'),
   enviar: trazo('<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'),
   enlace: trazo('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/>'),
   escanear: trazo('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/>'),

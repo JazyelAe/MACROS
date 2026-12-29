@@ -12,7 +12,7 @@ after(() => entorno.cleanup());
 beforeEach(() => entorno.clearFirestore());
 const db = (uid, claims = { miembro: true }) => entorno.authenticatedContext(uid, claims).firestore();
 const ts = serverTimestamp;
-const perfil = (x = {}) => ({ nombre: 'Ana', zona: 'America/Mexico_City', creado: ts(), modificado: ts(), ...x });
+const perfil = (x = {}) => ({ nombre: 'Ana', zona: 'America/Mexico_City', creado: ts(), modificado: ts(), privacidad: { v: 1, ts: ts() }, ...x });
 
 test('perfil: metas de macros, agua, sueño y reportes validados', async () => {
   const d = db('ana');

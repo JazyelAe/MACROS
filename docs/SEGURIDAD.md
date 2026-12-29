@@ -43,6 +43,14 @@ revisa que la sesión sea de este proyecto antes de consultar a Google y no mues
 - **Copia de los martes.** Está en la base, cerrada para todos menos para su dueño, que solo puede leerla. Ni con su sesión abierta se puede borrar desde la app.
 - **Lista de personas.** El administrador ve nombre y usuario; el correo, tapado y solo de quien no tiene perfil.
 
+## Nuevo en la versión 32
+
+- **Fotos de comida.** Van del teléfono a Groq pasando por el servidor, sin nombre ni correo y sin los datos ocultos de la foto (ubicación). Macros no las guarda. Un texto dentro de la foto se trata
+  como dato, y nada entra a tu día sin que lo confirmes. Tope de 12 al día.
+- **Bloquear.** Lo exigen las reglas, no solo la pantalla: una app modificada tampoco puede mandarte una solicitud. A quien bloqueas no se le dice.
+- **Reportar.** Solo se reporta lo que de verdad puedes ver, con un tope de 10 al día. El administrador ve una copia de eso y nada más; las fotos, solo de lo reportado.
+- **Privacidad.** No se crea un perfil sin aceptar el aviso, con la hora del servidor. `publico/aviso` es el único dato que se lee sin sesión: escribe ahí solo lo que quieras hacer público.
+
 ## Contra la lista OWASP Top 10
 
 [OWASP Top 10:2025](https://owasp.org/Top10/2025/) es la lista de riesgos web más usada.
@@ -72,7 +80,7 @@ revisa que la sesión sea de este proyecto antes de consultar a Google y no mues
   fallo en otro de esos sitios podría alcanzar la sesión de Macros. Se resuelve con una dirección propia (ajuste 5).
 - **Teléfono desbloqueado.** Quien lo tenga ve tus datos: usa el bloqueo del teléfono.
 - **Amigos.** Lo que ves en pantalla se puede capturar. Tus amigos nunca ven peso, comidas, sueño, estudios ni notas.
-- **IA.** Lo que escribes en el asistente y las rutinas que subes con *Leer con IA* van a Groq, sin tu nombre ni tu correo.
+- **IA.** Lo que escribes en el asistente las rutinas que subes con *Leer con IA* y las fotos de tu comida van a Groq, sin tu nombre ni tu correo.
 - **Servidor gratuito.** Alguien podría gastar su cuota del día con peticiones basura. La app seguiría funcionando sin asistente ni
   invitaciones nuevas hasta el día siguiente.
 
@@ -94,7 +102,7 @@ Son opcionales y están en orden de utilidad. Los tres primeros quedaron hechos 
 
 ```powershell
 npm test                          # incluye datos ajenos, respaldos y el servidor
-npm run test:reglas               # 31 pruebas de acceso
+npm run test:reglas               # 39 pruebas de acceso
 node pruebas/e2e/seguridad.mjs    # intentos de ataque en la app (con los emuladores corriendo)
 npm audit
 ```

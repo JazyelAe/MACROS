@@ -9,7 +9,7 @@ const CLAVE = 'macros-avisos';   // { uid, token, ts, tipos } de este teléfono
 const guardado = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) || null; } catch { return null; } };
 const tiposDe = (g) => g?.tipos || (g ? ['semana'] : []);   // los que se activaron antes de que hubiera de amigos
 
-/** tipo: 'semana' | 'amigos' | 'descanso'. Devuelve 'sin-soporte' | 'instalar' | 'bloqueado' | 'activo' | 'apagado' */
+/** tipo: 'semana' | 'amigos' | 'descanso' | 'comida'. Devuelve 'sin-soporte' | 'instalar' | 'bloqueado' | 'activo' | 'apagado' */
 export function estadoAvisos(uid, tipo = 'semana') {
   if (esIOS() && !instalada()) return 'instalar';   // en el iPhone solo funcionan con la app en la pantalla de inicio
   if (!('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator)) return 'sin-soporte';

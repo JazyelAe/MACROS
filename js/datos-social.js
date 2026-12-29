@@ -9,6 +9,7 @@ import { cambioSocial } from './datos.js';
 import { catalogo, entrenosEntre, leerEntreno, rutinas } from './datos-entreno.js';
 import { publicacionDe, recordsPublicos, idPar, socialLimpio, publicacionLimpia, avisoLimpio, agruparAvisos, usuarioFijoHasta, usuarioLibre } from './social.js';
 import { avisarAmigos } from './avisos.js';
+import { backend } from './auth.js';
 import { fechaLocal, sumarDias, fechaCompleta } from './fechas.js';
 import { diasDeRutinas, planAlDia, cargaDe, sumarCarga, mejoresHasta } from './racha.js';
 import { resumen } from './entreno.js';
@@ -36,6 +37,43 @@ export function exigirRed() {
 }
 const tsJSON = (o) => JSON.stringify(Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, v && typeof v === 'object' ? Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)) : v]));
 
+/* ---------- Personas bloqueadas ---------- */
+// users/{uid}/privado/bloqueos: { personas: {uid: {username, ts}} }. Solo lo ve quien bloquea. Una copia se queda en el teléfono para no esperar al servidor
+// antes de enseñar comentarios: lo que escribe alguien bloqueado en la publicación de otro amigo tampoco se ve.
+const claveBloqueos = (uid) => `macros-bloqueos-${uid}`, bloqueos = (uid) => doc(db, 'users', uid, 'privado', 'bloqueos');
+let tapados = new Map();   // uid → username
+const visible = (x) => !tapados.has(x.uid);
+function ponerTapados(uid, personas) {
+  tapados = new Map(Object.entries(personas || {}).map(([u, p]) => [u, String(p?.username || '')]));
+  try { localStorage.setItem(claveBloqueos(uid), JSON.stringify(Object.fromEntries([...tapados].map(([u, n]) => [u, { username: n }])))); } catch { /* sin espacio: se pregunta al abrir */ }
+}
+/** Al abrir la app: primero lo guardado, enseguida lo del servidor (pudo cambiar desde otro teléfono). */
+export async function cargarBloqueos(uid) {
+  try { ponerTapados(uid, JSON.parse(localStorage.getItem(claveBloqueos(uid)))); } catch { tapados = new Map(); }
+  if (navigator.onLine) ponerTapados(uid, datos(await getDoc(bloqueos(uid)))?.personas);
+  return [...tapados].map(([u, username]) => ({ uid: u, username }));
+}
+/** Deja de ser tu amigo, se borran las solicitudes entre los dos y ya no puede mandarte otra. No se le avisa. */
+export async function bloquear(uid, otro, username) {
+  exigirRed();
+  const [suyos, rec, env, av] = await Promise.all([amigos(uid, { rapida: false }), solicitudesRecibidas(uid), solicitudesEnviadas(uid), getDocs(query(avisos(uid), where('uid', '==', otro)))]), b = writeBatch(db);
+  b.set(bloqueos(uid), { personas: { [otro]: { username, ts: Date.now() } } }, { merge: true });
+  if (suyos.includes(otro)) b.delete(doc(db, 'amistades', idPar(uid, otro)));
+  for (const s of [...rec.filter((x) => x.de === otro), ...env.filter((x) => x.para === otro)]) b.delete(doc(db, 'solicitudes', s.id));
+  av.docs.slice(0, 100).forEach((d) => b.delete(d.ref));
+  await b.commit();
+  ponerTapados(uid, { ...Object.fromEntries([...tapados].map(([u, n]) => [u, { username: n }])), [otro]: { username } });
+  memoria.delete(otro); olvidarVisto(uid, otro);
+}
+export async function desbloquear(uid, otro) {
+  exigirRed();
+  await updateDoc(bloqueos(uid), { [`personas.${otro}`]: deleteField() });
+  tapados.delete(otro);
+  ponerTapados(uid, Object.fromEntries([...tapados].map(([u, n]) => [u, { username: n }])));
+}
+/** Llega solo a quien administra la app. `que`: { tipo: 'persona', uid } | { tipo: 'publicacion', de, pub } | { tipo: 'comentario', de, pub, comentario }. */
+export const denunciar = (que, motivo, texto) => { exigirRed(); return backend('denunciar', { ...que, motivo, texto }); };
+
 /* ---------- Mi perfil ---------- */
 const memoria = new Map(), sinPerfil = new Map();   // uid → perfil social ya leído en esta sesión · uid → cuándo contestó el servidor que no existe
 const datos = (s) => (s.exists() ? s.data() : null);
@@ -53,7 +91,7 @@ export async function leerSocial(uid, { fresco = false } = {}) {
   if (d) { memoria.set(uid, d); sinPerfil.delete(uid); } else { memoria.delete(uid); sinPerfil.set(uid, Date.now()); }
   return d;
 }
-export const olvidarSocial = () => { memoria.clear(); sinPerfil.clear(); };
+export const olvidarSocial = () => { memoria.clear(); sinPerfil.clear(); tapados = new Map(); };
 export const leerPrivado = async (uid) => datos(await getDoc(privado(uid)));
 
 /** Lo que sale de los entrenos guardados: calendario, carga por día y el mejor peso de hace 30 días. */
@@ -240,6 +278,7 @@ export async function solicitar(uid, codigo) {
   const c = datos(await getDoc(doc(db, 'codigos', codigo)));
   if (!c) throw new Error('Ese código ya no sirve. Pídele el actual.');
   if (c.uid === uid) throw new Error('Ese es tu propio código.');
+  if (tapados.has(c.uid)) throw new Error(`Bloqueaste a @${c.username}. Desbloquéalo en Configuración › Personas bloqueadas.`);
   const { username } = c;
   if ((await amigos(uid, { rapida: false })).includes(c.uid)) return { estado: 'repetida', username };
   const suya = (await solicitudesRecibidas(uid)).find((s) => s.de === c.uid);
@@ -248,7 +287,7 @@ export async function solicitar(uid, codigo) {
   const yo = await leerSocial(uid, { fresco: true });
   await setDoc(doc(db, 'solicitudes', `${uid}_${c.uid}`), {
     de: uid, para: c.uid, paraUsername: username, codigo, username: yo.username, nombre: yo.nombre, ...(yo.foto ? { foto: yo.foto } : {}), ts: Date.now()
-  });
+  }).catch((e) => { throw e.code === 'permission-denied' ? new Error('No se pudo enviar la solicitud. Pídele su código actual.') : e; });   // también si te bloqueó: no se dice
   avisarAmigos([c.uid], `${uid}_${c.uid}`, true);
   return { estado: 'enviada', username };
 }
@@ -327,9 +366,9 @@ export async function animar(uid, username, p, dar) {
   if (dar) dejarAviso(uid, username, [p.uid], id, { tipo: 'animo', pub: p.id, rutina: p.rutina }); else quitarAviso([p.uid], id);
 }
 /** Los comentarios que ya están en el teléfono, mientras llegan los del servidor. */
-export const comentariosGuardados = async (uid, id) => (await getDocsFromCache(query(comentarios(uid, id), orderBy('ts'), limit(100)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+export const comentariosGuardados = async (uid, id) => (await getDocsFromCache(query(comentarios(uid, id), orderBy('ts'), limit(100)))).docs.map((d) => ({ id: d.id, ...d.data() })).filter(visible);
 export async function leerComentarios(uid, id) {
-  return (await getDocs(query(comentarios(uid, id), orderBy('ts'), limit(100)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  return (await getDocs(query(comentarios(uid, id), orderBy('ts'), limit(100)))).docs.map((d) => ({ id: d.id, ...d.data() })).filter(visible);
 }
 export async function comentar(uid, username, p, texto) {
   exigirRed();
@@ -409,7 +448,7 @@ export async function borrarSocial(uid) {
   const [av, rec, env, am, priv] = await Promise.all([getDocs(avisos(uid)), solicitudesRecibidas(uid), solicitudesEnviadas(uid), amigos(uid, { rapida: false }), leerPrivado(uid)]);
   await borrarRefs([
     ...av.docs.map((d) => d.ref), ...[...rec, ...env].map((x) => doc(db, 'solicitudes', x.id)), ...am.map((o) => doc(db, 'amistades', idPar(uid, o))),
-    ...(priv?.codigo ? [doc(db, 'codigos', priv.codigo)] : []), ...(priv ? [privado(uid)] : [])
+    ...(priv?.codigo ? [doc(db, 'codigos', priv.codigo)] : []), ...(priv ? [privado(uid)] : []), bloqueos(uid)
   ]);
   if (s) {   // el nombre (y el anterior, si sigue apartado) se suelta en el mismo paso que el perfil: es lo que piden las reglas
     const suyos = [];

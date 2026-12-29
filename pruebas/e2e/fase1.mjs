@@ -40,6 +40,7 @@ await pagina.getByText('Continuar en el navegador de todos modos').click();
 
 // 2) Registro
 await pagina.getByRole('button', { name: 'Crear cuenta' }).click();
+await pagina.check('#acepto');   // el aviso de privacidad
 await pagina.fill('#correo', 'prueba@ejemplo.com');
 await pagina.fill('#clave', 'corta');
 await pagina.locator('form button[type=submit]').click();

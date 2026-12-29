@@ -7,6 +7,7 @@ import { leerConsulta } from './lectura.js';
 import { escribir } from './datos.js';
 import { escribirDia } from './datos-dias.js';
 import { desdeOpenFoodFacts } from './nutricion.js';
+import { anotar } from './porcion.js';
 import { nuevoId } from './ids.js';
 
 const col = (uid, n) => collection(db, 'users', uid, n);
@@ -77,11 +78,13 @@ export async function consultarOFF(codigo) {
 /* ---------- Favoritos y recientes (un documento por alimento usado) ---------- */
 const idUso = (refAlimento) => refAlimento.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
 
-export function registrarUso(uid, a, gramos) {
+/** `crudo`: los gramos que había calculado una foto, para aprender cuánto le fallan (js/porcion.js). */
+export function registrarUso(uid, a, gramos, crudo = null) {
+  const suma = anotar(gramos, crudo);
   return escribir(setDoc(ref(uid, 'favoritos', idUso(a.id)), {
     ref: a.id, tipo: a.tipo, nombre: a.nombre, por100g: a.por100g,
     ...(a.porcionG ? { porcionG: a.porcionG, porcionNombre: a.porcionNombre || '1 porción' } : {}),
-    usos: increment(1), ultimoUso: Date.now(), ultimaG: gramos, modificado: serverTimestamp()
+    usos: increment(1), ultimoUso: Date.now(), ultimaG: gramos, ...(suma ? { porcion: Object.fromEntries(Object.entries(suma).map(([k, v]) => [k, increment(v)])) } : {}), modificado: serverTimestamp()
   }, { merge: true }));
 }
 export function marcarFavorito(uid, a, fav) {
@@ -94,6 +97,10 @@ export async function recientes(uid) {
 }
 export async function favoritos(uid) {
   return lista(await leerConsulta(query(col(uid, 'favoritos'), where('fav', '==', true), limit(50)), `${uid}/favoritos`)).map(deUso);
+}
+/** Todo lo que has usado, por alimento: tus porciones de costumbre. */
+export async function usosDe(uid) {
+  return Object.fromEntries(lista(await leerConsulta(query(col(uid, 'favoritos'), orderBy('ultimoUso', 'desc'), limit(150)), `${uid}/usos`)).map((f) => [f.ref, f]));
 }
 const deUso = (f) => ({ ...f, id: f.ref, usoId: f.id });
 

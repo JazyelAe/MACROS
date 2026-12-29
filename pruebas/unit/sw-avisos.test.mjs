@@ -50,6 +50,7 @@ test('aviso de un amigo: lleva su destino, reemplaza al anterior de la misma pub
   assert.deepEqual(recibido.map((x) => x.tipo), ['novedad']);
 });
 test('un destino que no es de la app se ignora: queda como aviso general', async () => {
+  for (const bueno of ['#/comida', '#/admin']) { const x = sw(); await x.lanzar('push', amigo(bueno)); assert.equal(x.notas[0].data.ir, bueno); }
   for (const malo of ['https://otro.test', '#/configuracion', '#/publicacion/../../x', 'javascript:alert(1)', '#/persona/a b', { a: 1 }]) {
     const s = sw();
     await s.lanzar('push', amigo(malo));

@@ -2,7 +2,7 @@
 import { listo } from './servicios.js';
 import { $, esc, toast, mensajeError, ICONOS } from './util.js';
 import { registrarSW, esIOS, instalada, conservarDatos } from './pwa.js';
-import { alCambiarSesion, claims as leerClaims, comprobarCuenta, saliendo } from './auth.js';
+import { alCambiarSesion, claims as leerClaims, comprobarCuenta, saliendo, backend } from './auth.js';
 import { abrirPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync, selloDeCambios } from './datos.js';
 import { pantallaSinConfig, pantallaInstalar, pantallaInvitado, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
 import { pantallaAsistente } from './ui/asistente.js';
@@ -12,7 +12,7 @@ import { pantallaAmigos } from './ui/amigos.js';
 import { pantallaPerfil, pantallaEditarPerfil, pantallaQR, pantallaPersona, pantallaInvitacionAmigo, etiquetaCampana } from './ui/social.js';
 import { pantallaComparar } from './ui/comparar.js';
 import { pantallaNovedades, pantallaPublicacion, pantallaAvisos } from './ui/novedades.js';
-import { novedades, olvidarSocial, completarPublicaciones } from './datos-social.js';
+import { novedades, olvidarSocial, completarPublicaciones, cargarBloqueos } from './datos-social.js';
 import { invitacionDe } from './social.js';
 import { pantallaAdmin } from './ui/admin.js';
 import { pantallaEntreno, pantallaHistorial } from './ui/entreno.js';
@@ -44,6 +44,10 @@ import { refrescarAvisos, numeroIcono } from './avisos.js';
 import { tomarDestino } from './destino.js';
 import { guardarMovimientos } from './ui/ilustracion.js';
 import { pantallaWidgets } from './ui/widgets.js';
+import { pantallaTarjeta, pantallaTrastes } from './ui/tarjeta.js';
+import { pantallaBloqueados } from './ui/bloqueo.js';
+import { pantallaPrivacidad, ofrecerAvisoNuevo } from './ui/privacidad.js';
+import { estadoGuardado, leerEstado } from './datos-asistente.js';
 import { actualizarWidget } from './datos-widget.js';
 import { rutinas } from './datos-entreno.js';
 import { pantallaConfiguracion, pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
@@ -96,6 +100,10 @@ const RUTAS = {
   datos: { titulo: 'Nombre y estatura', pantalla: pantallaDatos, pestanaDe: 'perfil' },
   cuenta: { titulo: 'Sesión y cuenta', pantalla: pantallaCuenta, pestanaDe: 'perfil' },
   apariencia: { titulo: 'Apariencia', pantalla: pantallaApariencia, pestanaDe: 'perfil' },
+  tarjeta: { titulo: 'Tarjeta para medir', pantalla: pantallaTarjeta, pestanaDe: 'perfil' },
+  trastes: { titulo: 'Tus trastes', pantalla: pantallaTrastes, pestanaDe: 'perfil' },
+  bloqueados: { titulo: 'Bloqueados', pantalla: pantallaBloqueados, pestanaDe: 'perfil' },
+  privacidad: { titulo: 'Privacidad', pantalla: pantallaPrivacidad, pestanaDe: 'perfil' },
   admin: { titulo: 'Invitaciones y acceso', pantalla: pantallaAdmin, pestanaDe: 'perfil' }
 };
 
@@ -120,12 +128,15 @@ function modoApp() {
   montarAsistente(ctx, () => {   // al cerrar el chat con algo guardado, la pantalla de abajo se actualiza; los formularios no se tocan
     if (REFRESCABLES.includes(visita.ruta)) irA({ otraVez: true });
   });
+  cargarBloqueos(ctx.usuario.uid).catch((e) => console.warn('Bloqueos:', e.code || e));
   irA();
   // Lo que no se ve en la primera pantalla espera a que se pinte: al mismo tiempo la haría más lenta.
   setTimeout(() => revisarNovedades(true), 1200);
   setTimeout(() => { if (ctx.usuario) rutinas(ctx.usuario.uid, { rapida: true }).then((l) => guardarMovimientos(l.flatMap((r) => (r.ejercicios || []).map((e) => e.ejercicioId)))).catch((e) => console.warn('Movimientos:', e)); }, 9000);
   setTimeout(() => { if (ctx.usuario) refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message)); }, 4000);
   setTimeout(() => { if (ctx.usuario) completarPublicaciones(ctx.usuario.uid).catch((e) => console.warn('Series por publicar:', e.code || e)); }, 12000);
+  setTimeout(() => { if (ctx.usuario && navigator.onLine && estadoGuardado()?.fotos === undefined) leerEstado().then((e) => { if (e.fotos) dispatchEvent(new CustomEvent('macros-datos-nuevos')); }).catch((e) => console.warn('Asistente:', e.message)); }, 3000);   // qué tiene activado el servidor, una vez por teléfono
+  setTimeout(trasCarga, 2500, () => ofrecerAvisoNuevo(ctx).catch((e) => console.warn('Privacidad:', e)));
   setTimeout(() => conservarDatos().catch((e) => console.warn('Espacio:', e)), 6000);
   alDiaWidget(7000);
   abrirDesdeAviso();
@@ -174,13 +185,21 @@ let ultimaRevision = 0;
 async function revisarNovedades(ya = false) {
   if (!ctx.perfil || (!ya && Date.now() - ultimaRevision < 120000)) return;
   ultimaRevision = Date.now();
-  try { ctx.novedades = await novedades(ctx.usuario.uid); } catch (e) { console.warn('Novedades:', e.code || e); return; }
+  try { ctx.novedades = await novedades(ctx.usuario.uid) + await reportesPorRevisar(); } catch (e) { console.warn('Novedades:', e.code || e); return; }
   const a = pestanas.querySelector('[data-ruta=perfil]');
   a?.classList.toggle('con-novedad', ctx.novedades > 0);
   if (ctx.novedades) a?.setAttribute('aria-label', `Perfil, ${ctx.novedades} ${ctx.novedades === 1 ? 'novedad' : 'novedades'}`); else a?.removeAttribute('aria-label');
   const g = main.querySelector('#globo');
   if (g) { g.textContent = ctx.novedades; g.hidden = !ctx.novedades; g.parentElement.setAttribute('aria-label', etiquetaCampana(ctx.novedades)); }
   numeroIcono('amigos', ctx.novedades);
+}
+/** Al administrador, lo que alguien reportó también le sale en la campana. Se pregunta como mucho cada 6 horas; si activó los avisos, le llega al momento. */
+async function reportesPorRevisar() {
+  if (!ctx.claims.admin) return 0;
+  let g = null;
+  try { g = JSON.parse(localStorage.getItem('macros-reportes')); } catch { /* se pregunta otra vez */ }
+  if (g && Date.now() - g.ts < 6 * 3600000) return g.n;
+  try { const n = (await backend('listarDenuncias')).denuncias.length; localStorage.setItem('macros-reportes', JSON.stringify({ ts: Date.now(), n })); return n; } catch (e) { console.warn('Reportes:', e.message); return 0; }
 }
 addEventListener('macros-novedades', () => revisarNovedades(true));
 document.addEventListener('visibilitychange', () => {

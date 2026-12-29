@@ -27,3 +27,4 @@ export const olvidarBorradores = () => tx('readwrite', (s) => s.clear());
 export const leerBorrador = (clave) => tx('readonly', (s) => s.get(clave));
 export const guardarBorrador = (clave, valor) => tx('readwrite', (s) => s.put(valor, clave));
 export const borrarBorrador = (clave) => tx('readwrite', (s) => s.delete(clave));
+export const clavesBorrador = () => tx('readonly', (s) => s.getAllKeys());

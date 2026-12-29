@@ -4,6 +4,9 @@ import { confirmar } from './modal.js';
 import { backend } from '../auth.js';
 import { fechaLocal } from '../fechas.js';
 import { abrirResumen } from './resumen.js';
+import { imagenSegura } from './publicacion.js';
+import { MOTIVOS } from './bloqueo.js';
+import { leerResponsable, guardarResponsable } from '../datos-privacidad.js';
 
 const fecha = (iso) => iso ? new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
@@ -25,6 +28,15 @@ export function pantallaAdmin(main, ctx) {
       <h2 id="cuantas-personas">Personas con acceso</h2>
       <div class="renglones" id="personas"><p class="suave" style="margin:0">Cargando…</p></div>
     </section>
+    <section class="tarjeta vidrio" id="reportes"><h2>Reportes</h2><div id="lista-reportes"><p class="suave" style="margin:0">Cargando…</p></div></section>
+    <form class="tarjeta vidrio" id="responsable" novalidate>
+      <h2>Aviso de privacidad</h2>
+      <p class="suave chico">La ley pide decir quién responde por los datos. Lo que escribas aquí sale en el aviso y <b>lo puede leer cualquiera que abra la pantalla para crear cuenta</b>.</p>
+      <div class="campo"><label for="r-quien">Responsable</label><input id="r-quien" maxlength="120" autocomplete="off"></div>
+      <div class="campo"><label for="r-contacto">Correo de contacto</label><input id="r-contacto" type="email" maxlength="120" autocomplete="off"></div>
+      <div class="campo"><label for="r-domicilio">Domicilio para notificaciones</label><input id="r-domicilio" maxlength="200" autocomplete="off"></div>
+      <button type="submit" class="boton bloque">Guardar</button>
+    </form>
     <section class="tarjeta vidrio pila">
       <h2>Resumen del año</h2>
       <p class="suave chico">A todos les sale del 30 de diciembre al 10 de enero. Aquí puedes ver el tuyo antes.</p>
@@ -84,4 +96,37 @@ export function pantallaAdmin(main, ctx) {
     } else conCarga(b, async () => { await backend('devolverAcceso', { uid: b.dataset.devolver }); toast(`${quien} ya puede entrar otra vez, con los mismos amigos.`, 'ok', 5000); await personas(); });
   });
   personas();
+
+  /* ---------- Reportes ---------- */
+  const reportes = main.querySelector('#lista-reportes'), DE = { persona: 'Perfil', publicacion: 'Publicación', comentario: 'Comentario' };
+  const listar = async () => {
+    try {
+      const l = (await backend('listarDenuncias')).denuncias;
+      localStorage.setItem('macros-reportes', JSON.stringify({ ts: Date.now(), n: l.length }));
+      reportes.innerHTML = l.map((x) => `<div class="reporte" data-id="${esc(x.id)}" data-quien="@${esc(x.username)}" data-uid="${esc(x.uid)}"><p style="margin:0"><b>${DE[x.tipo] || ''} de @${esc(x.username)}</b><small class="sub">${esc(MOTIVOS[x.motivo] || x.motivo)}${x.por.length ? `, lo ${x.veces > 1 ? `reportaron ${x.veces}` : `reportó @${esc(x.por[0])}`}` : ''}, ${fecha(x.creada)}</small></p>
+          ${x.copia ? `<q>${esc(x.copia)}</q>` : ''}${x.texto ? `<p class="suave chico" style="margin:0">Dice: ${esc(x.texto)}</p>` : ''}${x.fotos ? `<div class="fotos-reporte"><button type="button" class="boton chico" data-ver="${x.fotos}">Ver ${x.fotos > 1 ? `las ${x.fotos} fotos` : 'la foto'}</button></div>` : ''}
+          <div class="fila"><button type="button" class="boton chico" data-descartar>Descartar</button>${x.tipo === 'persona' ? '' : `<button type="button" class="boton chico peligro" data-borrar>Quitar ${x.tipo === 'publicacion' ? 'publicación' : 'comentario'}</button>`}</div></div>`).join('') || '<p class="suave" style="margin:0">No hay reportes por revisar.</p>';
+      if (l.length) reportes.insertAdjacentHTML('beforeend', '<p class="suave chico" style="margin:12px 0 0">Para quitarle el acceso a alguien, búscalo arriba en Personas con acceso.</p>');
+    } catch (e) { reportes.innerHTML = `<p class="error-texto" style="margin:0">${esc(/Acción no válida/.test(e.message) ? 'Falta actualizar el servidor.' : mensajeError(e))}</p>`; }
+  };
+  reportes.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button'), caja = b?.closest('.reporte'), id = caja?.dataset.id;
+    if (!id) return;
+    if (b.dataset.ver) {
+      const donde = b.parentElement;
+      conCarga(b, async () => { const l = await Promise.all(Array.from({ length: Number(b.dataset.ver) }, (_, i) => backend('fotoDenuncia', { id, n: i + 1 }))); donde.innerHTML = l.map((x) => imagenSegura(x.foto)).filter(Boolean).map((f) => `<img src="${f}" alt="Foto reportada">`).join('') || '<p class="suave chico">Ya no existe.</p>'; });
+      return;
+    }
+    const quitar = 'borrar' in b.dataset;
+    if (quitar && !await confirmar({ titulo: `¿Quitar lo que publicó ${caja.dataset.quien}?`, texto: 'Se borra para todos y no se puede deshacer. No se le avisa.', si: 'Quitar', peligro: true })) return;
+    conCarga(b, async () => { await backend('resolverDenuncia', { id, quitar }); toast(quitar ? 'Se quitó' : 'Reporte descartado'); await listar(); });
+  });
+  listar();
+
+  const form = main.querySelector('#responsable'), campos = { responsable: '#r-quien', contacto: '#r-contacto', domicilio: '#r-domicilio' };
+  leerResponsable().then((r) => { for (const [k, q] of Object.entries(campos)) form.querySelector(q).value = r?.[k] || ''; }).catch(() => {});
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    conCarga(form.querySelector('button'), async () => { await guardarResponsable(Object.fromEntries(Object.entries(campos).map(([k, q]) => [k, form.querySelector(q).value.trim()]))); toast('Guardado en el aviso'); });
+  });
 }

@@ -56,10 +56,10 @@ for (const [nombre, descripcion, porcion] of LISTA) {
     por100g: { kcal: Math.round(v.kcal), p: Math.round(v.p * 10) / 10, c: Math.round(v.c * 10) / 10, g: Math.round(v.g * 10) / 10 } };
   if (porcion) {
     // porcion = [nombre en español, texto que debe aparecer en la porción de USDA (modifier o descripción)]
-    const [nombrePorcion, buscar] = porcion;
+    const [nombrePorcion, buscar, fija] = porcion;
     const p = (porciones.get(f.fdc_id) || []).find((x) => `${x.amount} ${x.modifier} ${x.portion_description}`.toLowerCase().includes(buscar.toLowerCase()));
     if (!p) errores.push(`Sin porción "${buscar}" en ${descripcion}`);
-    else { a.porcionG = Math.round(Number(p.gram_weight) * 10) / 10; a.porcionNombre = nombrePorcion; }
+    else { a.porcionG = fija || Math.round(Number(p.gram_weight) / (Number(p.amount) || 1) * 10) / 10; a.porcionNombre = nombrePorcion; }
   }
   alimentos.push(a);
 }

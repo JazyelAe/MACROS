@@ -7,7 +7,7 @@ export const LISTA = [
   ['Tortilla de harina integral', 'Tortillas, ready-to-bake or -fry, whole wheat', null],
   ['Arroz blanco cocido', 'Rice, white, long-grain, regular, enriched, cooked', ['1 taza', 'cup']],
   ['Arroz integral cocido', "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)", ['1 taza', 'cup']],
-  ['Avena en hojuelas (cruda)', "Oats (Includes foods for USDA's Food Distribution Program)", ['1 taza', 'cup']],
+  ['Avena en hojuelas (cruda)', "Oats (Includes foods for USDA's Food Distribution Program)", ['1 taza', 'cup', 81]],   // la taza de USDA (156 g) es de grano entero; en hojuelas son 81 g
   ['Pan blanco de caja', 'Bread, white, commercially prepared (includes soft bread crumbs)', ['1 rebanada', 'slice']],
   ['Pan integral de caja', 'Bread, whole-wheat, commercially prepared', ['1 rebanada', 'slice']],
   ['Bolillo / pan francés', 'Bread, french or vienna (includes sourdough)', null],

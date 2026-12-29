@@ -1310,3 +1310,39 @@ input[type="file"]::file-selector-button { margin: 0 12px 0 0; padding: 8px 14px
 .lamina .l-gr { font-size: 140px; line-height: 0.86; font-variation-settings: "wdth" 125, "wght" 900; font-weight: 900; letter-spacing: -0.035em; white-space: pre; }
 .lamina .l-ti { font-size: 40px; line-height: 1.02; font-variation-settings: "wdth" 108, "wght" 800; font-weight: 800; letter-spacing: -0.025em; text-wrap: balance; }
 .lamina .l-tx { font-size: 21px; line-height: 1.25; font-variation-settings: "wdth" 100, "wght" 550; font-weight: 550; }
+
+/* ---------- Foto de la comida ---------- */
+.aviso-texto { color: var(--aviso); }
+.tres-botones .boton { min-width: 0; padding-inline: 8px; gap: 6px; white-space: nowrap; font-size: 0.9375rem; }
+@media (max-width: 359px) { .tres-botones { flex-wrap: wrap; } .tres-botones .boton.primario { flex-basis: 100% !important; } }
+.tomas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.toma { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.toma-vista { display: grid; place-items: center; aspect-ratio: 3 / 4; max-height: 38vh; margin-bottom: 6px; border-radius: 18px; border: 1.5px dashed var(--borde-control); background: var(--hundido); overflow: hidden; }
+.toma-vista svg { width: 34px; height: 34px; color: var(--texto-suave); } .toma-vista canvas { width: 100%; height: 100%; object-fit: cover; }
+.toma.puesta .toma-vista { border: 1px solid var(--borde); } .toma:active .toma-vista { background: var(--elegido); }
+.toma b { font-size: 0.9375rem; } .toma small { color: var(--texto-suave); font-size: var(--t-xs); line-height: 1.3; min-height: 2.6em; } .toma small.ok-texto { color: var(--ok); } .toma small.aviso-texto { color: var(--aviso); }
+.toma-extras { margin-top: 8px; flex-wrap: wrap; }
+.ia-camara { flex-shrink: 0; } .ia-escribir .ia-camara { background: var(--globo); color: var(--texto); }
+.globo-yo.con-foto { padding: 5px; } .globo-yo.con-foto img { display: block; width: min(190px, 52vw); border-radius: 15px; } .globo-yo.con-foto span { display: block; padding: 7px 9px 4px; }
+.ia-duda { margin: 10px 0 0; padding: 0; border: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ia-duda legend { padding: 0 0 7px; font-weight: 700; }
+.ia-duda button { min-height: 44px; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--borde-control); background: none; color: var(--texto); font: inherit; font-size: 0.9375rem; font-weight: 600; }
+.ia-duda button[aria-pressed="true"] { background: var(--acento); color: var(--acento-texto); border-color: transparent; }
+.ia-duda .ia-nota { flex-basis: 100%; margin: 0; }
+.tarjeta-ia fieldset + table { margin-top: 12px; }
+.ia-agua { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid var(--borde); }
+.ia-agua button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 99px; background: var(--globo); color: var(--texto); font: inherit; font-size: var(--t-s); font-weight: 600; }
+.ia-botones .ia-lapiz { flex: 0 0 46px; padding: 0; } .ia-recordar { margin-top: 10px; }
+.dibujo-tarjeta { display: block; width: min(100%, 320px); margin: 0 auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--borde); }
+.foto-medida { display: block; width: 100%; height: auto; border-radius: 14px; }
+
+/* ---------- Reportar, bloquear y privacidad ---------- */
+.opciones svg { width: 24px; height: 24px; } .de-comentario { display: flex; align-items: center; flex-shrink: 0; }
+.motivos { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; } .motivos legend { padding: 0; color: var(--texto-suave); font-size: var(--t-s); } .motivos .renglon + .renglon { border-top: 1px solid var(--borde); } .motivos .renglon { min-height: 50px; padding: 4px 0; }
+.motivos .palomita[type="radio"] { border-radius: 50%; }
+.reporte { display: grid; gap: 10px; padding: 14px 0; } .reporte + .reporte { border-top: 1px solid var(--borde); } .reporte q { padding: 10px 12px; border-radius: 12px; background: var(--hundido); overflow-wrap: anywhere; }
+.fotos-reporte { display: flex; gap: 8px; flex-wrap: wrap; } .fotos-reporte img { width: 110px; height: 110px; object-fit: cover; border-radius: 12px; }
+.aviso-corto { padding: 12px 14px; margin-bottom: 12px; border-radius: var(--radio-chico); border: 1px solid var(--borde); font-size: var(--t-s); line-height: 1.45; } .aviso-corto p { margin: 0 0 8px; } .aviso-corto p:last-child { margin: 0; }
+.aceptar { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-size: 0.9375rem; line-height: 1.4; cursor: pointer; } .aceptar .palomita { flex-shrink: 0; margin-top: 1px; }
+#ver-aviso { margin: 4px 0 12px; }
+.aviso-largo { line-height: 1.55; overflow-wrap: anywhere; } .aviso-largo h3 { margin: 20px 0 6px; font-size: 1.0625rem; color: var(--texto); font-weight: 700; } .aviso-largo p { margin: 0 0 10px; } .aviso-largo ul { margin: 0 0 10px; padding-left: 20px; } .aviso-largo li { margin-bottom: 7px; }
