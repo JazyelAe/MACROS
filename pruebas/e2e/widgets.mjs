@@ -64,7 +64,7 @@ try {
 
   /* ---------- La misma cuenta en un Android ---------- */
   B = await telefono('Pixel 7'); b = B.p;
-  await b.goto(BASE + '?emu=1');
+  await b.goto(BASE + '?emu=1'); await b.getByText('Continuar en el navegador de todos modos').click();
   await b.fill('#correo', 'widget@ejemplo.com'); await b.fill('#clave', 'clave-segura-123');
   await b.locator('form button[type=submit]').click();
   await b.locator('a[data-ruta=hoy]').waitFor();

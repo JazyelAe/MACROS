@@ -44,12 +44,10 @@ test('un plato con 9 alimentos, 2 bebidas y 2 dudas cabe en las 1000 fichas de r
   const fichas = Math.round(JSON.stringify(r).length / 2.37);   // lo medido con el modelo real: 1498 letras fueron 631 fichas
   assert.ok(fichas < 950, String(fichas));
 });
-test('en prueba: solo la ve el administrador', () => {
+test('la puede usar cualquier miembro, cada quien con su cuenta de fotos; sin acceso, nadie', () => {
   const { e, ana, beto, pedir } = listo();
-  assert.match(pedir({}, beto).error, /en prueba/);
-  assert.equal(e.groq.length, 0);
-  assert.equal(e.post({ accion: 'estadoAsistente', idToken: ana }).fotos, true);
-  assert.equal(e.post({ accion: 'estadoAsistente', idToken: beto }).fotos, false);
+  assert.equal(pedir({}, beto).quedan, 11); assert.equal(pedir({}, beto).quedan, 10); assert.equal(pedir({}, ana).quedan, 11);
+  for (const t of [ana, beto]) assert.equal(e.post({ accion: 'estadoAsistente', idToken: t }).fotos, true);
   assert.equal(pedir({}, e.usuario('x', 'x@ejemplo.com')).ok, false);
 });
 test('entrada + respuesta caben en el límite gratuito de 8000 por minuto, aun con todo lleno', () => {

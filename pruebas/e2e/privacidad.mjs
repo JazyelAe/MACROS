@@ -1,5 +1,6 @@
 // Aviso de privacidad: obligatorio para crear cuenta, de solo lectura en Configuración y otra vez si cambia. Datos de ejemplo.
 // Uso: node pruebas/e2e/privacidad.mjs <carpeta-capturas>
+import { VERSION_AVISO } from '../../js/privacidad.js';
 import { ok, abrirNavegador, limpiarEmuladores, leerFS, escribirFS, val, terminar, capturar, fechaPagina, BASE, AUTH } from './comun.mjs';
 const carpeta = process.argv[2] || '.', owner = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 await limpiarEmuladores();
@@ -36,7 +37,7 @@ try {
   await capturar(p, carpeta, 'privacidad-3-perfil');
   await p.check('#acepto'); await p.getByRole('button', { name: 'Guardar y empezar' }).click(); await p.locator('a[data-ruta=hoy]').waitFor();
   const f = await hasta(async () => (await leerFS(`users/${uid}`)).fields.privacidad);
-  ok('Queda anotado qué versión y cuándo', val(f).v === 1 && Math.abs(Date.parse(val(f).ts) - Date.now()) < 60000, JSON.stringify(val(f)));
+  ok('Queda anotado qué versión y cuándo', val(f).v === VERSION_AVISO && Math.abs(Date.parse(val(f).ts) - Date.now()) < 60000, JSON.stringify(val(f)));
 
   /* ---------- Configuración: solo lectura ---------- */
   await p.locator('#tarjeta-agua button').first().waitFor(); await ir('configuracion'); await p.locator('main a[href="#/privacidad"]').click(); await p.locator('main .aviso-largo').waitFor(); await p.waitForTimeout(300);
@@ -49,7 +50,7 @@ try {
   await poner({ privacidad: { v: 0, ts: '' } }); await ir('hoy'); await p.reload(); await p.getByText('Cambió el aviso de privacidad').waitFor();
   ok('Si cambia se vuelve a enseñar al abrir', true); await p.waitForTimeout(400); await capturar(p, carpeta, 'privacidad-5-cambio');
   await p.click('#aceptar-nuevo'); await p.locator('dialog').waitFor({ state: 'detached' });
-  ok('Y al aceptarlo se anota la nueva', Boolean(await hasta(async () => val((await leerFS(`users/${uid}`)).fields.privacidad).v === 1)));
+  ok('Y al aceptarlo se anota la nueva', Boolean(await hasta(async () => val((await leerFS(`users/${uid}`)).fields.privacidad).v === VERSION_AVISO)));
   await p.reload(); await p.locator('#tarjeta-agua button').first().waitFor(); await p.waitForTimeout(3200);
   ok('Ya no se pregunta otra vez', await p.locator('dialog').count() === 0);
   await fetch(`http://127.0.0.1:8080/v1/projects/demo-macros/databases/(default)/documents/users/${uid}?updateMask.fieldPaths=privacidad`, { method: 'PATCH', headers: owner, body: '{"fields":{}}' });

@@ -11,6 +11,7 @@ import { textoPlan } from '../plan.js';
 import { biblioteca, catalogo, rutinas as misRutinas, guardarRutina, guardarEjercicio, valoresPorEquipo } from '../datos-entreno.js';
 import { estadoGuardado, leerEstado, leerRutinaConIA } from '../datos-asistente.js';
 import { nuevoId } from '../ids.js';
+import { pedirArchivo } from './pedir-archivo.js';
 
 const SIN_IA = 'macros-rutina-sin-ia';   // la persona prefirió leer solo en su teléfono
 
@@ -33,7 +34,7 @@ export function subirRutina(ctx, alGuardar) {
     casilla.addEventListener('change', () => { if (casilla.checked) localStorage.removeItem(SIN_IA); else localStorage.setItem(SIN_IA, '1'); pintar(); });
     pintar();
     if (navigator.onLine && !estadoGuardado()) leerEstado().then(() => { if (d.isConnected) pintar(); }).catch(() => {});
-    d.querySelector('#elegir-rutina').addEventListener('click', () => archivo.click());
+    d.querySelector('#elegir-rutina').addEventListener('click', () => pedirArchivo(archivo, { titulo: 'Tu rutina', otro: 'Elegir archivos o fotos' }));
     archivo.addEventListener('change', () => { const a = [...archivo.files]; if (!a.length) return; cerrar(); leer(ctx, a, ia() && casilla.checked, alGuardar); });
   }, 'hoja');
 }

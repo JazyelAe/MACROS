@@ -4,6 +4,7 @@ import { abrirModal } from './modal.js';
 import { publicacionDe } from '../social.js';
 import { publicar, MAX_FOTOS } from '../datos-social.js';
 import { fotoPublicacion } from '../foto.js';
+import { pedirArchivo } from './pedir-archivo.js';
 
 export function abrirPublicar(uid, entreno, alPublicar) {
   let fotos = [];
@@ -22,7 +23,7 @@ export function abrirPublicar(uid, entreno, alPublicar) {
     pintar();
     caja.addEventListener('click', (ev) => {
       const quita = ev.target.closest('[data-quita]');
-      if (quita) { fotos = fotos.filter((_, i) => i !== Number(quita.dataset.quita)); pintar(); } else if (ev.target.closest('#pub-foto')) archivo.click();
+      if (quita) { fotos = fotos.filter((_, i) => i !== Number(quita.dataset.quita)); pintar(); } else if (ev.target.closest('#pub-foto')) pedirArchivo(archivo);
     });
     archivo.addEventListener('change', async () => {
       const elegidas = [...archivo.files], caben = elegidas.slice(0, MAX_FOTOS - fotos.length);

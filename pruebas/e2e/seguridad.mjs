@@ -56,7 +56,7 @@ try {
   await limpio('Perfil del amigo: racha, mes y vitrina');
   for (const v of ['calendario', 'records']) { await p.locator(`[data-ver=${v}]`).click(); await p.waitForTimeout(500); await limpio(`Perfil del amigo: pestaña ${v}`); }
   await capturar(p, carpeta, '120-amigo-con-datos-raros');
-  await ir(`comparar/${malo}`, 1200);
+  await ir(`comparar/${malo}`, 1200); await p.locator('#duelo').waitFor({ timeout: 6000 }).catch(() => {});
   ok('Comparar: funciona aunque el amigo traiga datos rotos', await p.locator('#duelo').count() === 1, (await p.locator('main').innerText()).slice(0, 80));
   await limpio('Comparar con el amigo');
 

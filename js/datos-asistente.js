@@ -16,7 +16,7 @@ export async function leerEstado() {
     if (!/Acción no válida/.test(x.message)) throw x;
     e = { ia: false, vapid: null, quedan: 0 };
   }
-  const r = { ia: e.ia === true, vapid: e.vapid || null, quedan: e.quedan, fotos: e.fotos === true };
+  const r = { ia: e.ia === true, vapid: e.vapid || null, quedan: e.quedan, fotos: e.fotos === true, ts: Date.now() };
   localStorage.setItem(CLAVE, JSON.stringify(r));
   return r;
 }
@@ -30,7 +30,13 @@ export function leerRutinaConIA({ texto, imagenes }, senal) {
   })]);
 }
 
-/** ¿Esta cuenta ya puede tomarle foto a su comida? Lo decide el servidor, mientras está en prueba. */
+/** Lo que tiene activado esta cuenta puede cambiar en el servidor: se vuelve a preguntar dos veces al día. Devuelve si cambió la foto de comida. */
+export async function refrescarEstado() {
+  const antes = estadoGuardado();
+  if (antes?.fotos !== undefined && Date.now() - antes.ts < 12 * 3600000) return false;
+  return (await leerEstado()).fotos !== (antes?.fotos === true);
+}
+/** ¿Esta cuenta ya puede tomarle foto a su comida? Lo decide el servidor (FOTOS_PARA_TODOS), que la puede apagar. */
 export const puedeFoto = () => estadoGuardado()?.fotos === true;
 /** Lee fotos de comida: { imagenes: [JPEG], tarjeta, camara, trastes, nota, tabla } → lo que vio la IA. */
 export const leerFotoConIA = (datos) => Promise.race([backend('comida', datos), new Promise((_, no) => { setTimeout(no, 60000, new Error('La IA tardó demasiado.')); })]);

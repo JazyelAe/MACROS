@@ -48,6 +48,7 @@
 | `borrador.js` | IndexedDB `macros-borrador` para el entreno activo y la sesión de sueño abierta. |
 | `auth.js` | Registro, login, recuperación, invitación, eliminación de cuenta. |
 | `pwa.js` | Registro del SW, aviso de versión, pantalla de instalación, Wake Lock. |
+| `instalar.js`, `ui/instalar.js` | Instalar en Android: qué navegador es, el botón que ofrece Chrome, los pasos y la invitación que espera (§12). |
 | `cardio.js`, `datos-cardio.js` | Actividades de cardio, sus campos, cómo se dicen, el cronómetro y qué nombres lo son *(puro)*; guardarlo en su día y el que se está midiendo (§28). |
 | `social.js` | Usuario, QR, enlace para agregarse, lo que se publica de un entrenamiento, siglas y tonos del calendario, récords públicos, DOTS, tabla y duelo. *(puro)* |
 | `racha.js` | Racha, semanas cumplidas, cuadrícula y resumen del mes. *(puro)* |
@@ -245,6 +246,8 @@ Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con bue
 ## 12. iOS y GitHub Pages
 - `manifest.json`: `id`, `start_url`, `scope` = `./`; `display: standalone`; íconos 192/512/maskable; `apple-touch-icon` 180 px; `viewport-fit=cover` y `env(safe-area-inset-*)`.
 - Safari y la app instalada tienen almacenamiento separado: el flujo dice **instalar primero, iniciar sesión después**.
+- **Android** (`instalar.js`, v35): sin instalar, el enlace también abre los pasos antes que el inicio de sesión, según el navegador (`navegadorDe`). Chrome lanza `beforeinstallprompt` solo tras un toque y unos 30 s en la página: el botón *Instalar Macros* sale cuando llega y los pasos a mano están siempre. El navegador que traen otras apps (WebView) no instala: ofrece copiar el enlace. La app instalada comparte lo guardado con su navegador, así que la invitación de un amigo se deja en `localStorage` (`macros-invitacion-guardada`, 7 días) y sale al abrir la app o al volver a ella.
+- **Fotos en Android** (`ui/pedir-archivo.js`): desde Android 14, Chrome abre solo la galería cuando un campo acepta imágenes y no lleva `capture`; en el iPhone el campo ya ofrece la cámara. Por eso ahí se pregunta antes: *Tomar foto* (pone `capture` y acepta solo imágenes, que es lo que Chrome pide) o elegir. La prueba `iguales.mjs` entra con la misma cuenta en los dos y compara cada pantalla.
 - Cámara: `getUserMedia` con `playsinline`; librería de lectura incluida en el repo (licencia compatible) y cargada solo al abrir el escáner.
 
 ## 13. Asistente y avisos

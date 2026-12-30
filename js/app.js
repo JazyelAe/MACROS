@@ -5,6 +5,8 @@ import { registrarSW, esIOS, instalada, conservarDatos } from './pwa.js';
 import { alCambiarSesion, claims as leerClaims, comprobarCuenta, saliendo, backend } from './auth.js';
 import { abrirPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync, selloDeCambios } from './datos.js';
 import { pantallaSinConfig, pantallaInstalar, pantallaInvitado, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
+import { pantallaInstalarAndroid } from './ui/instalar.js';
+import { esAndroid, tomarInvitacion } from './instalar.js';
 import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
 import { pantallaApariencia } from './ui/apariencia.js';
@@ -48,7 +50,7 @@ import { pantallaWidgets } from './ui/widgets.js';
 import { pantallaTarjeta, pantallaTrastes } from './ui/tarjeta.js';
 import { pantallaBloqueados } from './ui/bloqueo.js';
 import { pantallaPrivacidad, ofrecerAvisoNuevo } from './ui/privacidad.js';
-import { estadoGuardado, leerEstado } from './datos-asistente.js';
+import { refrescarEstado } from './datos-asistente.js';
 import { actualizarWidget } from './datos-widget.js';
 import { rutinas } from './datos-entreno.js';
 import { pantallaConfiguracion, pantallaUnidades, pantallaDatos, pantallaCuenta } from './ui/perfil.js';
@@ -131,19 +133,28 @@ function modoApp() {
     if (REFRESCABLES.includes(visita.ruta)) irA({ otraVez: true });
   });
   cargarBloqueos(ctx.usuario.uid).catch((e) => console.warn('Bloqueos:', e.code || e));
+  atenderInvitacion();
   irA();
   // Lo que no se ve en la primera pantalla espera a que se pinte: al mismo tiempo la haría más lenta.
   setTimeout(() => revisarNovedades(true), 1200);
   setTimeout(() => { if (ctx.usuario) rutinas(ctx.usuario.uid, { rapida: true }).then((l) => guardarMovimientos(l.flatMap((r) => (r.ejercicios || []).map((e) => e.ejercicioId)))).catch((e) => console.warn('Movimientos:', e)); }, 9000);
   setTimeout(() => { if (ctx.usuario) refrescarAvisos(ctx.usuario.uid).catch((e) => console.warn('Avisos:', e.message)); }, 4000);
   setTimeout(() => { if (ctx.usuario) completarPublicaciones(ctx.usuario.uid).catch((e) => console.warn('Series por publicar:', e.code || e)); }, 12000);
-  setTimeout(() => { if (ctx.usuario && navigator.onLine && estadoGuardado()?.fotos === undefined) leerEstado().then((e) => { if (e.fotos) dispatchEvent(new CustomEvent('macros-datos-nuevos')); }).catch((e) => console.warn('Asistente:', e.message)); }, 3000);   // qué tiene activado el servidor, una vez por teléfono
+  setTimeout(() => { if (ctx.usuario && navigator.onLine) refrescarEstado().then((cambio) => { if (cambio) dispatchEvent(new CustomEvent('macros-datos-nuevos')); }).catch((e) => console.warn('Asistente:', e.message)); }, 3000);   // qué tiene activado esta cuenta en el servidor
   setTimeout(trasCarga, 2500, () => ofrecerAvisoNuevo(ctx).catch((e) => console.warn('Privacidad:', e)));
   setTimeout(() => conservarDatos().catch((e) => console.warn('Espacio:', e)), 6000);
   alDiaWidget(7000);
   abrirDesdeAviso();
   if (anioDelResumen(fechaLocal())) setTimeout(trasCarga, 1500, () => ofrecerResumen(ctx, () => visita.ruta === 'hoy').catch((e) => console.warn('Resumen del año:', e)));
 }
+
+/** La invitación que se tocó en el navegador antes de instalar la app (Android), o con la app ya instalada. A media rutina espera. */
+function atenderInvitacion() {
+  if (!ctx.perfil || activa.sesion || !instalada()) return;
+  const ir = tomarInvitacion();
+  if (ir) location.hash = ir;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) atenderInvitacion(); });
 
 /* Lo que leen los widgets se pone al día al registrar algo y al abrir la app. */
 let esperaWidget = 0;
@@ -571,9 +582,9 @@ function iniciar() {
   // Otra página no puede mostrar Macros dentro de un marco para que toques botones sin saberlo.
   if (window.top !== window.self) { main.innerHTML = `<section class="tarjeta vidrio pila"><h2>Abre Macros en su propia ventana</h2><a class="boton primario bloque" href="./" target="_blank" rel="noopener">Abrir Macros</a></section>`; cerrarCarga(); return; }
   if (!listo) { pantallaSinConfig(main); cerrarCarga(); return; }
-  if (esIOS() && !instalada() && sessionStorage.getItem('macros-seguir-navegador') !== '1') {
+  if ((esIOS() || esAndroid()) && !instalada() && sessionStorage.getItem('macros-seguir-navegador') !== '1') {
     const invita = invitacionDe(location.hash), seguir = () => { sessionStorage.setItem('macros-seguir-navegador', '1'); iniciar(); };
-    if (invita) pantallaInvitado(main, invita, seguir); else pantallaInstalar(main, seguir);
+    if (esAndroid()) pantallaInstalarAndroid(main, invita, seguir); else if (invita) pantallaInvitado(main, invita, seguir); else pantallaInstalar(main, seguir);
     cerrarCarga();
     return;
   }

@@ -1,4 +1,5 @@
 // Tu perfil, el de tus amigos, la lista de publicaciones, tu código (QR y enlace) y las solicitudes.
+import { pedirArchivo } from './pedir-archivo.js';
 import { esc, conCarga, toast, mensajeError, plural, ICONOS } from '../util.js';
 import { confirmar } from './modal.js';
 import { htmlCarga } from './carga.js';
@@ -156,7 +157,7 @@ function formulario(main, ctx, s, alGuardar) {
     <button class="boton primario bloque" type="submit">${s ? 'Guardar cambios' : 'Crear perfil'}</button></form>`);
   const form = main.querySelector('#form-social'), $ = (q) => form.querySelector(q), archivo = $('#archivo-foto');
   const pintarFoto = () => { const f = foto === undefined ? base.foto : foto; $('#vista-foto').innerHTML = avatar({ ...base, foto: f }, 96); $('#elegir-foto').textContent = f ? 'Cambiar foto' : 'Subir foto'; $('#quitar-foto').hidden = !f; };
-  $('#elegir-foto').addEventListener('click', () => archivo.click());
+  $('#elegir-foto').addEventListener('click', () => pedirArchivo(archivo, { titulo: 'Tu foto', lado: 'user' }));
   $('#quitar-foto').addEventListener('click', () => { foto = null; pintarFoto(); });
   archivo.addEventListener('change', async () => {
     const f = archivo.files[0];

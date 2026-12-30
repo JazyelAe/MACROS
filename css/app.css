@@ -219,6 +219,8 @@ main.sin-barra { padding-top: calc(var(--seg-arriba) + 24px); }
 .marca h1 { margin: 0; font-size: 2rem; letter-spacing: -0.03em; }
 ol.pasos { padding-left: 1.3em; }
 ol.pasos li { margin: 10px 0; }
+.tecla { display: inline-grid; place-items: center; min-width: 26px; height: 26px; margin: 0 1px; border-radius: 8px; background: var(--superficie-2); line-height: 1; vertical-align: middle; }
+.invitado { margin: -8px 0 18px; } .invitado .usuario-qr { display: block; } #con-boton > p { margin: 14px 0 0; } #instalar-android > :last-child { margin-bottom: 0; } #instalar-android > .chico { margin: 10px 0 0; }
 .icono-compartir { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.2em; color: var(--acento); }
 
 /* ---------- Formularios ---------- */
@@ -461,6 +463,7 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 .agarre::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 99px; background: var(--borde-control); opacity: 0.7; }
 .jalada { user-select: none; -webkit-user-select: none; }
 .hoja .menu { padding: 0; }
+.pedir-archivo { margin-top: 10px; } .pedir-archivo .opcion { border-color: var(--cristal-borde); padding: 6px 14px; }
 .opciones { display: grid; gap: 4px; }
 .opcion { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radio-chico); background: none; color: var(--texto); font: inherit; text-align: left; line-height: 1.3; }
 .opcion[aria-pressed="true"] { border-color: var(--acento); background: var(--elegido); }

@@ -12,6 +12,6 @@ export const firebaseConfig = {
 // URL de la aplicación web de Apps Script (Implementar → Aplicación web). Ver apps-script/Macros.gs.
 export const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwDbDK2eMOtTI7PeMaH3LiSK0kFj1_L8R2HVh5x8gi1b07c820MTMyKmOahtvXppVxL/exec';
 
-export const VERSION_APP = '34';   // la misma de VERSION en sw.js
+export const VERSION_APP = '35';   // la misma de VERSION en sw.js
 
 export const configurado = !firebaseConfig.apiKey.startsWith('PEGA_AQUI');

@@ -5,6 +5,7 @@ import { leerArchivo } from '../leer-archivo.js';
 import { leerEstudio, comparar, CAMPOS } from '../estudio.js';
 import { registrarComposicion } from '../datos-progreso.js';
 import { abrirModal } from './modal.js';
+import { pedirArchivo } from './pedir-archivo.js';
 
 export function elegirEstudio(ctx, alGuardar) {
   const i = document.createElement('input');
@@ -15,7 +16,7 @@ export function elegirEstudio(ctx, alGuardar) {
   document.querySelector('#archivo-estudio')?.remove();
   document.body.append(i);   // iOS puede descartar un campo que no está en la página
   i.addEventListener('change', () => { const a = i.files[0]; i.remove(); if (a) leer(ctx, a, alGuardar); });
-  i.click();
+  pedirArchivo(i, { titulo: 'Subir estudio', otro: 'Elegir un archivo o una foto' });
 }
 
 async function leer(ctx, archivo, alGuardar) {

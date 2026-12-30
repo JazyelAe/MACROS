@@ -61,8 +61,8 @@ Limitaciones honestas: fuera de la app, el iPhone la duerme y el aviso del desca
 6. **Otro día**: desliza la pantalla de lado o usa las flechas. **Repetir comida** copia una comida de otro día. Toca una comida para cambiar hora, moverla al día anterior o borrarla; toca un alimento para cambiar gramos o quitarlo.
 7. **Ajuste adaptativo**: con 14 días de registros (comida ≥5 días/semana, peso ≥4 días/semana) y una meta de peso activa, Hoy te propone una vez por semana subir o bajar calorías (máximo ±150, nunca bajo 1,500). Tú decides.
 
-## Uso: foto de la comida (en prueba)
-Por ahora solo la ve el administrador. Para abrirla a todos: `FOTOS_PARA_TODOS = true` en `apps-script/Macros.gs`.
+## Uso: foto de la comida
+La puede usar cualquiera con acceso, desde la v35. Para dejarla solo al administrador: `FOTOS_PARA_TODOS = false` en `apps-script/Macros.gs`.
 
 1. **La tarjeta**: *Configuración → Foto de comida* la baja para imprimir. Al 100 %, en cartulina opalina **mate**; o en PVC tamaño credencial (CR80), también mate. El marco negro debe medir 80 × 48 mm; si tu impresora lo cambió, escribe ahí cuánto mide.
 2. **Tus trastes**: mide una vez el vaso, el plato y el tazón que más usas. Con eso las bebidas y las sopas salen mejor.
@@ -70,7 +70,7 @@ Por ahora solo la ve el administrador. Para abrirla a todos: `FOTOS_PARA_TODOS =
 4. **Aclarar**: el asistente enseña lo que vio y pregunta solo lo que cambia la cuenta. Contesta, toca un renglón para corregirlo y *Agregar al día*. El agua se va a tu agua.
 5. **Si no contestas**, queda *por aclarar*: no cuenta en tus macros, sale en Hoy y en la pesita, y puede avisarte a las 4 y a las 9 de la noche.
 6. **Aprende**: recuerda cuánto te sirves de cada cosa y cuánto se equivoca la foto contigo. Mejora desde la tercera vez que registras un alimento.
-- **Límites**: 12 fotos al día por persona y más o menos una por minuto entre todos (es el tope gratuito de la IA). Si sale «La IA está ocupada», la foto se queda en el teléfono y se lee después con *Leerla ahora*. Es una estimación: el aceite, el azúcar y lo que queda tapado no se ven. La foto va a Groq para leerla y Macros no la guarda.
+- **Límites**: 12 fotos al día por persona y, entre todos, más o menos una por minuto y unas 30 al día (son los topes gratuitos de la IA). Si sale «La IA está ocupada», la foto se queda en el teléfono y se lee después con *Leerla ahora*. Es una estimación: el aceite, el azúcar y lo que queda tapado no se ven. La foto va a Groq para leerla y Macros no la guarda.
 
 ## Uso: agua, sueño, peso y metas
 - **Agua** (Hoy): un toque por vaso; *Deshacer* durante 5 s. La meta es ml por kg de tu último peso + extra los días con entrenamiento (o una meta fija). Toca *Agua* para ver la racha y 14 barras: desliza el dedo sobre ellas para ver cada día; la tabla está en *Ver tabla*.
@@ -141,6 +141,14 @@ Progreso → Reportes. Se generan solos al abrir la app cuando cierra una semana
 3. Abre **Macros** desde el ícono y **entonces** crea tu cuenta o inicia sesión.
    Safari y la app instalada no comparten sesión ni datos: si inicias sesión en Safari, tendrás que hacerlo otra vez en la app.
 4. Escribe tu código de invitación.
+
+## Instalar en Android
+El enlace de la app abre los pasos según el navegador; el inicio de sesión sale después.
+1. Abre `https://jazyelae.github.io/MACROS/` en **Chrome**.
+2. Si aparece **Instalar Macros**, tócalo. Si no (Chrome lo ofrece después de un toque y unos 30 segundos), toca **⋮** → **Instalar y crear acceso directo** → **Instalar**. En versiones anteriores dice *Agregar a la pantalla principal*.
+3. Abre **Macros** desde el ícono y crea tu cuenta o inicia sesión.
+
+En Samsung Internet y Firefox los pasos cambian y la app los dice. Dentro de Instagram o Facebook no se puede instalar: ahí ofrece copiar el enlace para abrirlo en Chrome. Si llegaste con el enlace de un amigo, su invitación sale al abrir la app ya instalada.
 
 ## Seguridad: qué es público y qué no
 - La configuración web de Firebase (`js/config.js`) **es pública por diseño**: solo identifica el proyecto. Cualquiera la ve al abrir la app.
@@ -267,6 +275,7 @@ node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el telé
 node pruebas/e2e/arranque.mjs                 # abre rápido con mala señal; dos teléfonos y permisos retirados
 node pruebas/e2e/seguridad.mjs                # intentos de ataque: enlaces, datos de amigos y respaldos preparados
 node pruebas/e2e/actualizacion.mjs
+node pruebas/e2e/instalar.mjs docs/capturas   # el enlace en Android, iPhone y computadora: pasos para instalar e invitación que espera
 node pruebas/e2e/version.mjs                  # Configuración › Buscar actualizaciones: al día, nueva, sin internet y descarga que falla
 node pruebas/e2e/carga.mjs                    # pantalla de carga: negra al abrir, con la repetición completa, y del color del tema adentro
 node pruebas/e2e/burbuja.mjs                  # burbuja del entrenamiento
@@ -347,6 +356,7 @@ Lo que no se puede probar en un navegador de computadora:
 42. **Foto de la comida**: *Configuración → Foto de comida → Probar con una foto* con la tarjeta impresa: debe decir que la encontró y a qué distancia. Después toma una comida desde *Hoy → Foto*, contesta y agrégala. Compara unas 20 con una báscula antes de confiar en ella.
 43. **Por aclarar**: toma una foto y cierra la app sin contestar. Debe salir en Hoy al abrirla, con lo que ya habías contestado.
 44. **Bloquear**: con dos teléfonos, bloquea al otro desde los tres puntos de su perfil. Deja de verse en los dos y su solicitud ya no llega.
+45. **Android**: manda `https://jazyelae.github.io/MACROS/` por WhatsApp a un Android sin Macros y tócalo: deben salir los pasos, no el inicio de sesión. Instálala, ábrela desde su ícono y confirma que ya no los muestra. Repite con tu enlace de amigo: al abrir la app instalada debe salir tu invitación.
 
 ## Créditos de datos
 - Alimentos base: USDA FoodData Central, *SR Legacy* (dominio público). Nombres en español propios de esta app.

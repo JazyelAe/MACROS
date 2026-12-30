@@ -32,7 +32,7 @@ try {
 
   /* ---------- La lista ---------- */
   await a.evaluate(async () => { const { claims } = await import('./js/auth.js'); await claims(true); });
-  await a.reload(); await a.waitForTimeout(2600);
+  await a.reload(); await a.waitForFunction(() => Object.values(localStorage).some((v) => v.includes('"admin":true')), null, { timeout: 20000 }); await a.waitForTimeout(600);   // el permiso nuevo llega después de abrir; con la máquina cargada tarda más
   await ir(a, 'configuracion');
   await a.getByText('Invitaciones y acceso (admin)').click();
   await a.getByText('2 personas con acceso').waitFor();

@@ -34,7 +34,7 @@ for (let i = 0; i < 3; i++) tiempos.push(await abrir());
 const dura = tiempos.map((m) => Math.round((m.descubre ?? m.fin) - m.visible));
 ok('Al abrir de cero siempre se ve la carga', tiempos.every((m) => m.visible !== null && m.mueve !== null), JSON.stringify(dura));
 ok('Se ve la repetición completa: empieza arriba, baja al pecho y termina arriba', tiempos.map(rep).every(([a, b, c]) => b - a > 110 && Math.abs(c - a) < 14), tiempos.map((m) => rep(m).join(' → ')).join(' | '));
-ok('Dura unos tres segundos aunque la app ya esté lista debajo', dura.every((x) => x > 2500 && x < 4300) && tiempos.some((m) => m.pantalla < m.descubre - 900), `${dura.join(', ')} ms`);
+ok('Dura unos dos segundos y medio aunque la app ya esté lista debajo', dura.every((x) => x > 2250 && x < 4000) && tiempos.some((m) => m.pantalla < m.descubre - 900), `${dura.join(', ')} ms`);
 const presto = (m) => m.descubre - m.visible < 2300 || m.descubre - m.pantalla < 900;   // si la computadora está ocupada, lo que tarda es la app y no la repetición
 const dice = (m) => `${Math.round(m.descubre - m.visible)} ms; ${Math.round(m.descubre - m.pantalla)} después de estar lista`;
 await p.reload(); await p.waitForFunction(() => { const c = document.querySelector('#carga-app'); return c?.querySelector('canvas') && c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
