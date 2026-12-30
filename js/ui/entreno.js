@@ -2,6 +2,8 @@
 import { prepararAudio } from '../sonido.js';
 import { htmlCarga } from './carga.js';
 import { esc, conCarga, toast, plural, ICONOS } from '../util.js';
+import { cardioDe, textoCardio } from '../cardio.js';
+import { registrarCardio, textoEnCurso } from './cardio.js';
 import { confirmar } from './modal.js';
 import { rutinas, ordenarRutina, historial, leerEntreno, borrarEntreno, quitarDelDia, biblioteca, catalogo } from '../datos-entreno.js';
 import { activa, iniciar } from '../sesion-estado.js';
@@ -15,6 +17,8 @@ import { leerSocial, estaPublicado, sincronizarSocial } from '../datos-social.js
 
 const DIAS = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const kg = (v) => `${Math.round(v).toLocaleString('es-MX')} kg`;
+/** « · 1,200 kg · 12 series · cardio 30 min»: si fue solo cardio, sin pesas en cero. */
+const loHecho = (r, una, varias) => [...(r?.cardio && !r.series ? [] : [r?.volumenKg !== undefined ? kg(r.volumenKg) : '', plural(r?.series ?? 0, una, varias)]), r?.cardio ? `cardio ${r.cardio.min} min` : ''].filter(Boolean).map((x) => ` · ${x}`).join('');
 
 export async function empezar(ctx, rutina) {
   if (activa.sesion) { location.hash = '#/sesion'; return; }
@@ -63,6 +67,8 @@ export async function pantallaEntreno(main, ctx) {
       ${!lista.length ? '<p class="suave" style="margin:14px 0">Aún no tienes rutinas. Crea la primera o sube la que ya tengas en PDF, Word o foto.</p>' : ''}
       ${libre ? `<div class="renglon"><span class="renglon-texto"><b>Entreno libre</b><small>Empieza vacío y agrega ejercicios</small></span>
         <button class="boton redondo" id="libre" aria-label="Entreno libre">${ICONOS.empezar}</button></div>` : ''}
+      <div class="renglon" id="fila-cardio"><a class="renglon-texto" href="#/cardio"><b>Cardio <span class="suave" aria-hidden="true">›</span></b><small></small></a>
+        <button class="boton redondo" id="cardio-aparte" aria-label="Registrar cardio">${ICONOS.mas}</button></div>
     </section>
     <section class="tarjeta vidrio" id="calendario" aria-label="Calendario de entrenamientos"></section>
     <nav class="tarjeta vidrio menu">
@@ -78,6 +84,10 @@ export async function pantallaEntreno(main, ctx) {
     document.getElementById(b.getAttribute('aria-controls')).hidden = !abrir;
   }));
   moverRutinas(main, ctx.usuario.uid, lista);
+  const cardio = main.querySelector('#fila-cardio'), ticCardio = () => { const t = textoEnCurso(ctx.usuario.uid), s = cardio.querySelector('small'), dice = t || 'Aparte del entrenamiento'; if (s.textContent !== dice) s.textContent = dice; };
+  ticCardio();
+  const relojCardio = setInterval(() => { if (!main.contains(cardio)) clearInterval(relojCardio); else ticCardio(); }, 1000);
+  cardio.querySelector('button').addEventListener('click', () => registrarCardio(ctx, ticCardio));
   main.querySelectorAll('[data-empezar]').forEach((b) => b.addEventListener('click', () =>
     conCarga(b, () => empezar(ctx, lista.find((r) => r.id === b.dataset.empezar)))));
   main.querySelector('#libre')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, () => empezar(ctx, null)));
@@ -117,7 +127,7 @@ export async function pantallaHistorial(main, ctx) {
     if (primero) { ul.innerHTML = ''; primero = false; }
     ul.insertAdjacentHTML('beforeend', items.map((e) => `
       <li><a class="elegir" href="#/historial/${esc(e.id)}"><span>${esc(e.rutinaNombre || 'Entrenamiento')}</span>
-        <span class="suave chico">${esc(fechaCorta(e.fecha))} · ${e.resumen?.minutos ?? '–'} min · ${e.resumen ? kg(e.resumen.volumenKg) : ''} · ${plural(e.resumen?.series ?? 0, 'serie', 'series')}</span></a></li>`).join(''));
+        <span class="suave chico">${esc(fechaCorta(e.fecha))} · ${e.resumen?.minutos ?? '–'} min${loHecho(e.resumen, 'serie', 'series')}</span></a></li>`).join(''));
     if (!ul.children.length) ul.innerHTML = '<li class="suave">Aún no hay entrenamientos terminados.</li>';
     cursor = ultimo;
     main.querySelector('#mas').hidden = !ultimo;
@@ -134,11 +144,15 @@ async function detalle(main, ctx, id) {
   main.innerHTML = `
     <section class="tarjeta vidrio">
       <h2>${esc(e.rutinaNombre)}</h2>
-      <p class="suave">${esc(fechaCorta(e.fecha))} · ${r.minutos ?? '–'} min · ${r.volumenKg !== undefined ? kg(r.volumenKg) : ''} · ${plural(r.series ?? 0, 'serie efectiva', 'series efectivas')}</p>
+      <p class="suave">${esc(fechaCorta(e.fecha))} · ${r.minutos ?? '–'} min${loHecho(r, 'serie efectiva', 'series efectivas')}</p>
       ${r.porGrupo ? `<p class="chico">${Object.entries(r.porGrupo).map(([g, n]) => `${esc(b.grupos[g] || g)} ${n}`).join(' · ')}</p>` : ''}
       ${e.notas ? `<p class="chico nota">📝 ${esc(e.notas)}</p>` : ''}
     </section>
-    ${ordenados(e.ejercicios).map(([, ej]) => { const marcas = marcasDeSeries(ej); return `
+    ${ordenados(e.ejercicios).map(([, ej]) => { if (ej.cardio) return `
+      <section class="tarjeta vidrio"><div class="cab-cardio">${miniatura(ej)}<h2>${esc(ej.nombre)}</h2></div>
+        ${ej.notas ? `<p class="chico nota">📝 ${esc(ej.notas)}</p>` : ''}
+        <p style="margin:0">${esc(textoCardio(cardioDe(ej))) || '<span class="suave">Sin marcar.</span>'}</p></section>`;
+      const marcas = marcasDeSeries(ej); return `
       <section class="tarjeta vidrio"><h2>${esc(ej.nombre)}</h2>
         ${ej.notas ? `<p class="chico nota">📝 ${esc(ej.notas)}</p>` : ''}
         <ul class="lista">${ordenados(ej.series).filter(([, s]) => s.hecha).map(([sid, s]) => `
@@ -151,7 +165,7 @@ async function detalle(main, ctx, id) {
   main.querySelector('#borrar').addEventListener('click', async () => {
     if (!await confirmar({ titulo: '¿Eliminar este entrenamiento?', texto: 'Sale de tu historial. No se puede deshacer.', si: 'Eliminar', peligro: true })) return;
     borrarEntreno(ctx.usuario.uid, id);
-    quitarDelDia(ctx.usuario.uid, e.fecha, id);
+    quitarDelDia(ctx.usuario.uid, e.fecha, id, e);
     sincronizarSocial(ctx.usuario.uid, ctx.perfil, { calendario: true }).catch((err) => console.warn(err));
     toast('Eliminado');
     location.hash = '#/historial';

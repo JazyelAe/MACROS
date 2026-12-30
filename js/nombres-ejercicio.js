@@ -1,6 +1,8 @@
 // ¿A qué ejercicio de la app se refiere un nombre escrito en una rutina? Español de varios países e inglés. Módulo puro.
 // Cada nombre se reduce a sus palabras clave («Bench press con mancuernas» → press, banca, mancuerna) y se compara con las de cada ejercicio.
 
+import { actividadDe } from './cardio.js';
+
 /** Minúsculas, sin acentos ni signos. */
 const plano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim().replace(/\bln(?=[a-z])/g, 'in');   // en fotos, «Inclinado» se lee «lnclinado»
 
@@ -234,8 +236,9 @@ const PREFERIDO = ['b-press-banca', 'b-press-inclinado-barra', 'b-press-declinad
 
 /** Prepara el catálogo {id: {id, nombre, equipo, oculto}} para buscar en él muchas veces. */
 export function indice(catalogo) {
-  const fichas = [];
+  const fichas = [], cardio = {};
   for (const e of Object.values(catalogo)) {
+    if (e.cardio) { if (!cardio[e.cardio] || !e.id.startsWith('c-')) cardio[e.cardio] = e.id; continue; }   // por su actividad, no por sus palabras: «Bicicleta» no debe acercarse a «Crunch bicicleta»
     const suyas = claves(e.nombre), tieneEquipo = suyas.some((p) => EQUIPO.has(p));
     if (!suyas.length) continue;
     if (!tieneEquipo && e.equipo && e.equipo !== 'otro') suyas.push(e.equipo);
@@ -244,7 +247,7 @@ export function indice(catalogo) {
     [suyas, ...(OTROS[e.id] || []).map((o) => o.split(' '))].forEach((c, i) => fichas.push({ id: e.id, claves: new Set(c), total: c.reduce((s, x) => s + peso(x), 0), plano: plano(e.nombre), extra: extra - (i ? 0.015 : 0) }));
   }
   const conocidas = new Set(fichas.flatMap((f) => [...f.claves]));
-  return { fichas, conocidas };
+  return { fichas, conocidas, cardio };
 }
 
 /**
@@ -253,6 +256,8 @@ export function indice(catalogo) {
  */
 export function buscarEjercicio(ind, nombre) {
   const igual = plano(nombre), q = claves(nombre);
+  const act = actividadDe(nombre);
+  if (act && act !== 'otro' && ind.cardio[act]) return { id: ind.cardio[act], seguro: true };   // «Cardio» a secas suele ser el título de un apartado
   if (!igual || !q.length) return null;
   const exacto = ind.fichas.filter((f) => f.plano === igual).sort((a, b) => b.extra - a.extra)[0];
   if (exacto) return { id: exacto.id, seguro: true };

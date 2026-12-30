@@ -401,6 +401,32 @@ input::placeholder, textarea::placeholder { color: var(--guia); opacity: 1; }
 .check {
   display: grid; place-items: center; width: 48px; height: 44px; padding: 0; border-radius: 14px; color: var(--texto-suave); font-size: 1.25rem; font-weight: 800; touch-action: manipulation;
 }
+/* ---------- Cardio ---------- */
+.de-cardio svg { width: 30px !important; height: 30px !important; color: var(--texto); }
+.cab-cardio { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; } .cab-cardio h2, .modal .cab-cardio h2 { margin: 0; }
+#cardio-semana .fin-numeros { grid-template-columns: repeat(3, auto); } #cardio-semana > :last-child { margin-bottom: 0; }
+.registro-cardio { margin: 10px 0 0; }
+.crono { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 10px 12px 10px 16px; border-radius: 18px; background: var(--elegido); }
+.crono b { font-size: 1.9rem; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--texto-suave); } .anda .crono b { color: var(--texto); }
+.crono .boton { min-width: 124px; } .crono .boton svg { width: 18px; height: 18px; }
+.campos-cardio { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .campos-cardio.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.campo-cardio { display: block; min-width: 0; margin: 0; } .campo-cardio span { display: block; margin-bottom: 4px; color: var(--texto-suave); font-size: var(--t-s); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.campo-cardio input { min-height: 48px; padding: 6px; text-align: center; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.campo-cardio input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; } .campo-cardio input::placeholder { color: var(--guia); font-weight: 400; opacity: 1; }
+.campo-cardio input.falta { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
+.ritmo-cardio { margin: 10px 0 0; text-align: center; color: var(--texto-suave); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+.registro-cardio .explica { margin-top: 4px; } .registro-cardio .explica[open] { margin-bottom: 12px; }
+.esfuerzo { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin-top: 12px; } .esfuerzo .chip-boton { padding-inline: 4px; font-size: var(--t-s); }
+.hecho-cardio { min-height: 52px; } .hecho-cardio svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.hecho-cardio[aria-pressed="true"] { background: var(--hecho); color: var(--hecho-sobre); border-color: transparent; }
+.agregar-dos { flex-wrap: wrap; } .agregar-dos > :first-child { flex: 8 1 auto; } .agregar-dos > :last-child { flex: 1 1 auto; }   /* con letra grande, uno debajo del otro */ .agregar-dos .boton { padding-inline: 14px; white-space: nowrap; }
+.actividades { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5.4rem, 30%), 1fr)); gap: 10px; margin-top: 12px; }
+.actividades button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; padding: 10px 4px; border: 1px solid var(--cristal-borde); border-radius: 18px; background: var(--cristal); box-shadow: var(--cristal-canto); color: var(--texto); font: inherit; font-size: var(--t-s); line-height: 1.2; cursor: pointer; }
+.actividades button:active { transform: scale(0.96); } .actividades svg { width: 34px; height: 34px; }
+.barra-cardio { height: 8px; margin: 14px 0 8px; border-radius: 9px; background: var(--pista); overflow: hidden; } .barra-cardio i { display: block; width: var(--v); height: 100%; border-radius: 9px; background: var(--texto); } .barra-cardio .llena { background: var(--ok); }
+.cardio-va { margin: 0 0 12px; font-size: var(--t-l); font-variant-numeric: tabular-nums; }
+.r-cuerpo .registro-cardio { width: 100%; } .r-quien .mini-ej { margin: 0 auto 6px; }
+.tarjeta:has(.hecho-cardio[aria-pressed="true"]) .nombre-ej::after { content: " ✓"; color: var(--ok); font-weight: 800; }
 /* Ejercicio con todas sus series hechas: palomita verde junto al nombre. */
 .tarjeta:has(.serie.hecha):not(:has(.serie:not(.hecha))) .nombre-ej::after { content: " ✓"; color: var(--ok); font-weight: 800; }
 .agregar-serie { margin-top: 10px; min-height: 44px; }

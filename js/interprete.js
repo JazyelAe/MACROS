@@ -7,11 +7,13 @@ import { minutosDia, necesidadSueno, registroSueno, formatoHM } from './sueno.js
 import { ordenados } from './entreno.js';
 import { textoPlan } from './plan.js';
 import { estadoMeta, riesgoRitmo, pasoSemanal, esMantener, TIPOS_META, UNIDAD_META, PROGRESIVAS } from './metas.js';
+import { deDias, cardioDe, textoCardio } from './cardio.js';
 
 const r0 = Math.round, r1 = (x) => Math.round(x * 10) / 10;
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const HORA = /^([01]?\d|2[0-3]):[0-5]\d$/, FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const horaDe = (h) => (HORA.test(h || '') ? h.padStart(5, '0') : null);
+const sinPulso = ({ fc, ...c }) => c;   // no hace falta para aconsejar, y es un dato de salud
 const enMin = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
 const miles = (x) => r0(x).toLocaleString('es-MX');
 
@@ -30,6 +32,7 @@ export function entrenoTexto(sesion, catalogo, ahora = Date.now()) {
   const serie = (s) => `${s.valor ?? 0} ${s.unidad || 'kg'}×${s.reps ?? '?'}${s.tipo && s.tipo !== 'normal' ? ` ${{ calentamiento: 'aprox', fallo: 'al fallo', drop: 'drop', backoff: 'back-off' }[s.tipo] || ''}` : ''}${s.rir != null ? ` RIR ${s.rir}` : ''}`;
   const lista = (l) => l.map(serie).join(', ');
   const ejs = ordenados(sesion.ejercicios).map(([, e]) => {
+    if (e.cardio) { const c = cardioDe(e); return `${String(e.nombre).slice(0, 40)} (cardio): ${c ? textoCardio(sinPulso(c)) : `pendiente${e.metaMin ? `, la rutina pide ${e.metaMin} min` : ''}`}`; }
     const series = ordenados(e.series).map(([, s]) => s), hechas = series.filter((s) => s.hecha), previas = catalogo?.[e.ejercicioId]?.ultima?.series || [], plan = textoPlan(e.indicado || {}, e.unidad);
     return `${String(e.nombre).slice(0, 40)}: ${hechas.length} de ${series.length} series${hechas.length ? ` (${lista(hechas)})` : ''}${plan ? `; la rutina pide ${plan}` : ''}${previas.length ? `; la vez pasada ${lista(previas.slice(0, 4))}` : ''}`;
   });
@@ -43,6 +46,8 @@ export function contextoTexto({ perfil, dia, metas = [], semana = null, entreno 
   const hechas = Object.values(dia.comidas || {}).map((c) => `${c.nombre} ${c.hora}`);
   if (hechas.length) l.push(`Comidas registradas: ${hechas.join(', ')}.`);
   l.push(mm ? `Meta diaria: ${metaKcal(mm)} kcal, ${mm.p} g proteína, ${mm.c} g carbohidratos, ${mm.g} g grasa. Falta: ${r0(p.kcal.falta)} kcal, ${r0(p.p.falta)} g proteína, ${r0(p.c.falta)} g carbohidratos, ${r0(p.g.falta)} g grasa.` : 'Sin metas de macros configuradas.');
+  const cardio = deDias([dia]).map((c) => `${c.tipo} ${textoCardio(sinPulso(c))}`);
+  if (cardio.length) l.push(`Cardio hoy: ${cardio.slice(0, 4).join('; ')}.`);
   const u = perfil.ultimoPeso || {};
   const cuerpo = [u.kg && `peso ${u.kg} kg`, u.grasaPct && `grasa ${u.grasaPct} %`, u.musculoKg && `músculo ${u.musculoKg} kg`].filter(Boolean);
   l.push(cuerpo.length ? `Último registro: ${cuerpo.join(', ')} (${u.fecha || u.fechaGrasa || u.fechaMusculo}).` : 'Sin peso registrado.');

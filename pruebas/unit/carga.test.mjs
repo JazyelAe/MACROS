@@ -47,7 +47,12 @@ function repeticion({ rep = 1, espera = 0.4, toque = 99, hz = 60 } = {}) {
   return { t, fases, grises };
 }
 test('al abrir la app se ve la repetición completa, aunque todo esté listo antes', () => {
-  for (const espera of [0, 0.4, 1.2]) for (const hz of [120, 60, 30]) { const { t, fases } = repeticion({ espera, hz }); assert.deepEqual(fases, ['extendido', 'baja', 'abajo', 'press', 'arriba']); assert.ok(t > 2.5 && t < 3.3, `${hz} Hz: ${t}`); }
+  for (const espera of [0, 0.4, 1.2]) for (const hz of [120, 60, 30]) { const { t, fases } = repeticion({ espera, hz }); assert.deepEqual(fases, ['baja', 'abajo', 'press', 'arriba']); assert.ok(t > 2.4 && t < 2.7, `${hz} Hz: ${t}`); }
+});
+test('no se ve la primera décima parte: empieza cuando la barra ya va a bajar, casi en el mismo lugar que la imagen fija', () => {
+  const l = new Levantamiento(alturas, { una: true, rep: 1 });
+  assert.equal(l.fase, 'baja'); assert.ok(l.k > 0.97 && l.k < 1, `${l.k}`); assert.equal(l.gris, 1);
+  const { t } = repeticion({ hz: 240 }); assert.ok(Math.abs(t / 2.82 - 0.9) < 0.02, `dura ${t}, antes 2.82`);
 });
 test('los músculos bajan en gris y se van llenando de verde al subir', () => {
   const { grises } = repeticion(), sube = grises.filter(([f]) => f === 'press');

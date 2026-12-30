@@ -48,6 +48,7 @@
 | `borrador.js` | IndexedDB `macros-borrador` para el entreno activo y la sesión de sueño abierta. |
 | `auth.js` | Registro, login, recuperación, invitación, eliminación de cuenta. |
 | `pwa.js` | Registro del SW, aviso de versión, pantalla de instalación, Wake Lock. |
+| `cardio.js`, `datos-cardio.js` | Actividades de cardio, sus campos, cómo se dicen, el cronómetro y qué nombres lo son *(puro)*; guardarlo en su día y el que se está midiendo (§28). |
 | `social.js` | Usuario, QR, enlace para agregarse, lo que se publica de un entrenamiento, siglas y tonos del calendario, récords públicos, DOTS, tabla y duelo. *(puro)* |
 | `racha.js` | Racha, semanas cumplidas, cuadrícula y resumen del mes. *(puro)* |
 | `musculos.js` | Qué músculos trabaja cada ejercicio (principal y ayuda) y series por semana. Se calcula al vuelo de los entrenos: no se guarda. *(puro)* |
@@ -94,12 +95,14 @@ users/{uid}/dias/{AAAA-MM-DD}       un documento por día (Hoy = 1 lectura)
   sueno:{inicio, fin, min, calidad, siestas:{<id>:{inicio,fin,min}}}
   peso:{kg?, grasaPct?, musculoKg?, visceral?, estudio?:true, ts}   // estudio: vino de un archivo; el archivo no se guarda
   entreno:{ids:[...], volumenKg, series, minutos}   (resumen)
+  cardio:{<id>:{act, tipo, min, km?, vel?, inclinacion?, nivel?, pisos?, saltos?, fc?, kcal?, esfuerzo?:1..4, ts, entreno?}}   // entreno: se hizo dentro de ese entrenamiento
   modificado
 
 users/{uid}/entrenos/{id}           una sesión
   fecha, inicio, fin|null, estado:'activo'|'terminado', rutinaId, notas, importLote?
   ejercicios:{<id>:{ejercicioId, orden, superserie?, notas,
     series:{<id>:{orden, tipo, valor, unidad, kg, reps, rir?, hecha, ts}}}}
+    // de cardio: cardio:'caminadora', metaMin? y una sola serie sin peso ni reps, con cardio:{min, km?…} y crono:{acum, desde}
 
 users/{uid}/ejercicios/{id}         propios y ajustes de los de la base
   nombre, grupo, secundarios[], equipo, unidad, incremento, rango:[min,max],
@@ -213,7 +216,8 @@ Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con bue
 ## 8. Temporizador y pantalla bloqueada (honesto)
 - Se guarda `finDescanso = ahora + segundos`; la pantalla calcula `finDescanso − Date.now()` en cada cuadro y al volver de segundo plano. No se usa `setInterval` como fuente de verdad.
 - Wake Lock mantiene la pantalla encendida (iOS 18.4+ instalada); se vuelve a pedir en `visibilitychange`.
-- **Con la app a la vista** suena el timbre (`sonido.js`): Web Audio, que en iOS se mezcla con la música de otra app en vez de pausarla. Lo arma con osciladores, sin archivo. Se desbloquea con un toque; el audio que pasó por segundo plano se renueva en el siguiente, porque iOS a veces lo deja mudo. Si no lo dejan sonar, suena un aviso. La pantalla no se apaga mientras entrenas.
+- **Con la app a la vista** suena un acorde (`tocar(c, 'descanso')` en `sonido.js`): Web Audio, que en iOS se mezcla con la música de otra app en vez de pausarla. Lo arma con osciladores, sin archivo. Se desbloquea con un toque; el audio que pasó por segundo plano se renueva en el siguiente, porque iOS a veces lo deja mudo. Si no lo dejan sonar, suena un aviso. La pantalla no se apaga mientras entrenas. Hasta la v33 era un timbre de tres campanadas; desde la v34, do, mi y sol que suben y caen en el acorde completo, unos 4 dB más bajo.
+- **Serie hecha** (`tocar(c, 'serie')`): el mismo acorde de do, que se abre en 0.15 s y se apaga en 0.8, unos 10 dB por debajo del otro porque suena decenas de veces. Desmarcar no suena. Se apaga en Avisos (`macros-sonido-serie`).
 - **Fuera de la app** (`fin-descanso.js`): iOS suspende la PWA en segundos. Al ocultarse, la app pide `avisarDescanso` con la hora de fin y un id; Apps Script espera (`Utilities.sleep`, en tramos de 3 s) y manda el push 0.7 s antes, lo que tarda en llegar. Al volver, la app manda `cancela` con ese id y la espera termina. Cabe un descanso de hasta 320 s: Google corta cada petición a los 6 minutos. Topes: hora y media de espera por persona al día y cinco horas entre todos; Google no publica su límite diario para esto.
 - En Android la app sigue despierta un rato y avisa ella misma a la hora, también sin internet. Los dos caminos llegan a `finDescanso` en `sw.js`, que suena una vez por id y no suena si la app está a la vista. Qué ejercicio sigue se anota en el teléfono (caché `macros-destino`): no pasa por ningún servidor.
 
@@ -274,7 +278,7 @@ Medido con la misma prueba (Chromium con datos de ejemplo), v21 → v22: con bue
 - **Peso**: unos 350 KB por ejercicio y fondo en grande, 27 KB la tira y 4 KB la miniatura. Se baja solo el fondo del tema. El service worker guarda las miniaturas de los dos al instalar (2 MB); los movimientos, al verlos y los de tus rutinas.
 
 ## 17. Pantalla de carga
-- **Qué se ve** (`ui/carga.js`): press de banca de frente. Al abrir la app va siempre sobre negro y se ve **una repetición completa** (unos 3 s) aunque todo esté listo antes: brazos extendidos y músculos en gris, baja controlada, toca el pecho y sube con esfuerzo mientras se llenan de verde (`<press-carga una rep>`). Un toque la apura en cuanto la app está lista, y con un entrenamiento a medias va 2.4 veces más rápida: el teléfono cierra la app al cambiar a otra y hay que volver pronto a la serie. No usa cuadros nuevos: son los de la subida, al revés y sin color (`saturation` del lienzo). En las demás esperas de las que se avisa el final se ve solo la subida (0.6 s). Si al pasar la mitad lo que se espera no ha terminado, empieza el último esfuerzo: avanza cada vez menos, con temblor, y remata en cuanto termina. Dentro de una pantalla hace repeticiones.
+- **Qué se ve** (`ui/carga.js`): press de banca de frente. Al abrir la app va siempre sobre negro y se ve **una repetición completa** (unos 2.5 s) aunque todo esté listo antes: empieza cuando la barra ya va a bajar (`RECORTE` quita la primera décima parte: la espera con los brazos extendidos), con los músculos en gris, baja controlada, toca el pecho y sube con esfuerzo mientras se llenan de verde (`<press-carga una rep>`). Un toque la apura en cuanto la app está lista, y con un entrenamiento a medias va 2.4 veces más rápida: el teléfono cierra la app al cambiar a otra y hay que volver pronto a la serie. No usa cuadros nuevos: son los de la subida, al revés y sin color (`saturation` del lienzo). En las demás esperas de las que se avisa el final se ve solo la subida (0.6 s). Si al pasar la mitad lo que se espera no ha terminado, empieza el último esfuerzo: avanza cada vez menos, con temblor, y remata en cuanto termina. Dentro de una pantalla hace repeticiones.
 - **Negro o blanco**: la de apertura está escrita en `index.html` y no cambia con el tema. Todo lo que se pinta después (pantallas que tardan, leer un archivo, entrar a la cuenta) lleva la clase `en-claro` si el tema es claro y usa los paquetes `…-claro.bin`: la misma figura y las mismas alturas, con más luz y sobre blanco, sin polvo.
 - **Cuadros ya dibujados** (`img/carga`): `sube.bin` son 37, uno por cada sesentavo de segundo; `cuesta.bin`, 45 a pasos de un pixel que se mezclan entre sí para avanzar lento sin brincos. La figura en vivo se ve igual, pero encenderla la primera vez en Windows tarda casi 12 s: Direct3D compila sus programas. Los cuadros arrancan 40 ms después del primer pintado en cualquier aparato.
 - **De dónde salen** (`tools/carga`): la figura (su propia copia, la que tenían los ejercicios hasta la v26) se convierte en mallas de triángulos en 9 posturas con los mismos puntos (`figura.mjs`); `visor.js` las mezcla y dibuja fibras, venas, sombras y equipo; `mover.js` calcula el levantamiento; `cuadros.mjs` lo guarda y deja el primero dentro de `index.html`.
@@ -365,3 +369,13 @@ Los archivos para imprimir se rehacen con `node tools/tarjeta/generar.mjs`; las 
 - `privacidad.js` tiene el texto y su versión. Las reglas no dejan crear `users/{uid}` sin `privacidad: { v, ts }` con la hora del servidor.
 - La cuenta de Firebase se crea antes que el perfil: lo aceptado se anota en el teléfono, y si no está (se creó en Safari) se pide otra vez al configurar el perfil.
 - Quién responde por los datos vive en `publico/aviso`: se lee sin sesión y solo lo escribe el administrador.
+
+## 28. Cardio
+- **Un cardio, dos lugares**: siempre vive en su día (`dias/{fecha}.cardio.{id}`), que es lo que leen la meta semanal, los reportes, el respaldo y `#/cardio`. Si se hizo dentro de un entrenamiento va también en su serie, y al terminar se copia al día con el id `{entreno}-{ejercicio}` y el campo `entreno`; eliminar el entrenamiento quita los dos. Las reglas de Firestore ya lo admitían (hasta 20 al día): no cambiaron.
+- **Actividades** (`cardio.js`): once, cada una con sus campos. Entran a la biblioteca como ejercicios con id `c-…` y la marca `cardio` (`biblioteca()` las agrega; no están en `datos/ejercicios.json` porque no tienen dibujo ni músculo). En Firestore su `grupo` es `otro`. Un ejercicio propio que se llame «Caminadora» o «Elíptica» y no tenga músculo también se trata como cardio.
+- **En el entrenamiento** lleva una sola serie sin peso ni repeticiones: así `serieQueToca`, el avance y la burbuja funcionan sin saber de cardio, y no suma a series, volumen ni músculos. No hay descanso después. Al terminar, uno con minutos o con el cronómetro andando se da por hecho aunque no se haya marcado.
+- **Cronómetro**: `{acum, desde}`, con la hora y no con un contador: sigue bien con la app cerrada. El de un entrenamiento va en su borrador; el de aparte, en `localStorage` (`macros-cardio`) hasta guardarlo. Al pausar llena los minutos; con menos de medio minuto no inventa nada.
+- **Lo que se calcula**: con minutos y velocidad, la distancia (se guarda); el ritmo (km/h, min/km, cada 500 m o cada 100 m) solo se muestra. Las calorías son las que diga la máquina: no se estiman ni se suman a la comida.
+- **Racha y calendario** cuentan entrenamientos. El cardio aparte suma a la semana de cardio, no a la racha.
+- **Qué sale del teléfono hacia otros**: en una publicación, el tiempo y la distancia; el pulso, las calorías y el esfuerzo, nunca. A la IA no se le manda el pulso.
+- **Rutinas**: se indican los minutos (`plan:[{reps}]` con `tiempo:'min'`, el formato que ya usaba subir una rutina). Al subirla, el nombre se busca primero por actividad (`actividadDe`); «Remo 10 min» es la remadora y «Remo» a secas, el de espalda.

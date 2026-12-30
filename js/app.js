@@ -27,6 +27,7 @@ import { anotando } from './lectura.js';
 import { pantallaAgua, pantallaSueno } from './ui/agua-sueno.js';
 import { pantallaProgreso, pantallaCuerpo } from './ui/progreso.js';
 import { pantallaMusculos } from './ui/musculos.js';
+import { pantallaCardio } from './ui/cardio.js';
 import { pantallaMetas, pantallaMeta } from './ui/metas-ui.js';
 import { pantallaReportes } from './ui/reportes.js';
 import { pantallaRespaldo } from './ui/respaldo.js';
@@ -86,6 +87,7 @@ const RUTAS = {
   sueno: { titulo: 'Sueño', pantalla: pantallaSueno, pestanaDe: 'hoy' },
   musculos: { titulo: 'Músculos', pantalla: pantallaMusculos, pestanaDe: 'progreso' },
   cuerpo: { titulo: 'Tu cuerpo', pantalla: pantallaCuerpo, pestanaDe: 'progreso' },
+  cardio: { titulo: 'Cardio', pantalla: pantallaCardio, pestanaDe: 'entreno' },
   metas: { titulo: 'Metas', pantalla: pantallaMetas, pestanaDe: 'progreso' },
   meta: { titulo: 'Meta', pantalla: pantallaMeta, pestanaDe: 'progreso' },
   reportes: { titulo: 'Reportes', pantalla: pantallaReportes, pestanaDe: 'progreso' },

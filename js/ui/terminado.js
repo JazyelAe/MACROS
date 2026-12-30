@@ -12,13 +12,14 @@ export async function pantallaTerminado(main, ctx) {
   const id = ctx.params[0], recien = JSON.parse(sessionStorage.getItem('macros-recien-' + id) || 'null');
   const [e, b] = await Promise.all([id ? leerEntreno(ctx.usuario.uid, id) : null, biblioteca()]);
   if (!e || !recien) { location.replace(id ? `#/historial/${encodeURIComponent(id)}` : '#/entreno'); return; }   // se abrió después: ya es parte del historial
-  const r = e.resumen || {}, porId = Object.fromEntries(b.ejercicios.map((x) => [x.id, x])), numeros = [[r.minutos ?? 0, r.minutos === 1 ? 'minuto' : 'minutos'], [Math.round(r.volumenKg || 0), 'kg de volumen'], [r.series ?? 0, r.series === 1 ? 'serie' : 'series']];
+  const r = e.resumen || {}, porId = Object.fromEntries(b.ejercicios.map((x) => [x.id, x])), c = r.cardio;
+  const numeros = [[r.minutos ?? 0, r.minutos === 1 ? 'minuto' : 'minutos'], ...(c && !r.series ? [] : [[Math.round(r.volumenKg || 0), 'kg de volumen'], [r.series ?? 0, r.series === 1 ? 'serie' : 'series']]), ...(c ? [[c.min, 'min de cardio']] : []), ...(c?.km ? [[c.km, 'km']] : [])];
   main.innerHTML = `<section class="fin">
       <p class="suave">${esc(e.rutinaNombre)}, ${esc(fechaCorta(e.fecha))}</p>
       <div class="fin-numeros">${numeros.map(([n, t]) => `<div><b>${n.toLocaleString('es-MX')}</b><span>${t}</span></div>`).join('')}</div>
     </section>
     ${recien.length ? `<section class="tarjeta vidrio fin-records"><h2>${plural(recien.length, 'récord nuevo', 'récords nuevos')}</h2>${recien.map((x, i) => `<div class="fin-record" style="--n:${i}">${miniatura(porId[x.id])}<span><b>${esc(x.nombre)}</b><small class="sub">Récord de ${x.nuevos.map((n) => QUE[n]).join(', ')}</small></span></div>`).join('')}</section>`
-    : '<p class="suave centro">Sin récords nuevos esta vez.</p>'}
+    : c && !r.series ? '' : '<p class="suave centro">Sin récords nuevos esta vez.</p>'}
     <div id="publicar-aqui"></div>
     <a class="boton bloque" href="#/historial/${esc(id)}">Ver el detalle</a>
     <a class="boton bloque" href="#/hoy" style="margin-top:10px">Ir a Hoy</a>`;

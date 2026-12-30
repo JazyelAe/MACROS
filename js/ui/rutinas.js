@@ -9,10 +9,14 @@ import { abrirModal, confirmar } from './modal.js';
 import { miniatura, verEjercicio, moverVisibles, EQUIPOS } from './ilustracion.js';
 import { editarDetalle, aplicarDetalle } from './detalle-rutina.js';
 import { textoPlan } from '../plan.js';
+import { metaDe, itemCardio } from '../cardio.js';
 
 export const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], NOMBRE_DIA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
 const sinAcentos = (t) => t.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+
+/** Cómo se llama el grupo de un ejercicio; los de cardio no tienen músculo. */
+const grupoDe = (e, grupos) => (e.cardio ? 'Cardio' : grupos[e.grupo] || e.grupo);
 
 /** Filtros de la biblioteca (búsqueda, músculo y equipo). Devuelve { html, conectar(raiz, alCambiar), pasa(ej) }. */
 function filtros(grupos) {
@@ -21,7 +25,7 @@ function filtros(grupos) {
   return {
     html: `<div class="fila buscador"><input id="buscar" type="search" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" autocomplete="off">
         <select id="f-equipo" aria-label="Equipo">${opciones(EQUIPOS, 'Todo equipo')}</select></div>
-      <div class="tira" role="group" aria-label="Músculo">${[['', 'Todos'], ...Object.entries(grupos)].map(([k, v]) => `<button type="button" class="chip-boton" data-grupo="${k}" aria-pressed="${!k}">${esc(v)}</button>`).join('')}</div>`,
+      <div class="tira" role="group" aria-label="Músculo">${[['', 'Todos'], ...Object.entries(grupos), ['cardio', 'Cardio']].map(([k, v]) => `<button type="button" class="chip-boton" data-grupo="${k}" aria-pressed="${!k}">${esc(v)}</button>`).join('')}</div>`,
     conectar(raiz, alCambiar) {
       raiz.querySelector('#buscar').addEventListener('input', (e) => { f.q = sinAcentos(e.target.value.trim()); alCambiar(); });
       const tira = raiz.querySelector('.tira');
@@ -36,8 +40,8 @@ function filtros(grupos) {
       raiz.querySelector('#f-equipo').addEventListener('change', (e) => { f.equipo = e.target.value; alCambiar(); });
     },
     get vacio() { return !f.q && !f.grupo && !f.equipo; },
-    pasa: (e) => (!f.grupo || e.grupo === f.grupo) && (!f.equipo || e.equipo === f.equipo)
-      && sinAcentos(`${e.nombre} ${grupos[e.grupo] || ''}`).includes(f.q)
+    pasa: (e) => (!f.grupo || (e.cardio ? f.grupo === 'cardio' : e.grupo === f.grupo)) && (!f.equipo || e.equipo === f.equipo)
+      && sinAcentos(`${e.nombre} ${grupoDe(e, grupos) || ''}`).includes(f.q)
   };
 }
 
@@ -63,7 +67,7 @@ export async function elegirEjercicio(ctx, alElegir, { varios = true } = {}) {
       const n = elegidos.indexOf(e.id);
       return `<div class="fila-ej ${n >= 0 ? 'elegido' : ''}">
         <button class="elegir" data-id="${esc(e.id)}" ${varios ? `aria-pressed="${n >= 0}"` : ''}>${miniatura(e, { animada: true })}
-          <span class="fila-ej-texto"><b>${esc(e.nombre)}</b><span class="suave chico">${esc(b.grupos[e.grupo] || e.grupo)}, ${esc((EQUIPOS[e.equipo] || '').toLowerCase())}</span></span>
+          <span class="fila-ej-texto"><b>${esc(e.nombre)}</b><span class="suave chico">${esc(grupoDe(e, b.grupos))}${e.cardio ? '' : `, ${esc((EQUIPOS[e.equipo] || '').toLowerCase())}`}</span></span>
           ${n >= 0 ? `<span class="orden-elegido">${n + 1}</span>` : ''}</button>
         <button class="boton-icono" data-ver="${esc(e.id)}" aria-label="Ver ${esc(e.nombre)}">ⓘ</button></div>`;
     };
@@ -143,6 +147,7 @@ export async function crearEjercicio(ctx, alGuardar) {
 /** La ficha, con «Editar»: los campos ocupan el lugar de los datos y el dibujo se queda arriba. */
 async function fichaEditable(ctx, ej, alGuardar, desde) {
   const b = await biblioteca();
+  if (ej.cardio && ej.esBase) { verEjercicio(ej); return; }
   verEjercicio(ej, (caja, cerrar) => {
     const datos = [...caja.childNodes];
     caja.innerHTML = htmlForm(b, ej, ej);
@@ -169,7 +174,7 @@ export async function pantallaEjercicios(main, ctx) {
     caja.innerHTML = lista.filter(filtro.pasa).map((e) => `
       <div class="fila-ej"><button class="elegir" data-ver="${esc(e.id)}">${miniatura(e, { animada: true })}
         <span class="fila-ej-texto"><b>${esc(e.nombre)}${e.oculto ? ' (oculto)' : ''}</b>
-        <span class="suave chico">${esc(b.grupos[e.grupo] || e.grupo)}, ${esc(e.unidad)}${e.records?.unoRMKg ? `, 1RM ${e.records.unoRMKg} kg` : ''}</span></span></button></div>`).join('') || '<p class="suave">Sin resultados.</p>';
+        <span class="suave chico">${esc(grupoDe(e, b.grupos))}${e.cardio ? '' : `, ${esc(e.unidad)}`}${e.records?.unoRMKg ? `, 1RM ${e.records.unoRMKg} kg` : ''}</span></span></button></div>`).join('') || '<p class="suave">Sin resultados.</p>';
     moverVisibles(main);
   };
   const otraVez = async () => { await leer(); pintar(); };   // con lo guardado, sin perder el filtro ni el lugar
@@ -189,16 +194,17 @@ export async function pantallaRutina(main, ctx) {
   const r = existente ? structuredClone(existente) : { nombre: '', dias: [], ejercicios: [], orden: todas.length };
   let abierto = null;   // el ejercicio desplegado: uno a la vez
 
-  const resumen = (it) => (it.plantilla === 'hd' ? 'Heavy duty' : textoPlan({ ...it, series: it.series || 3, descanso: 0, nota: '' }, cat[it.ejercicioId]?.unidad));
+  const deCardio = (it) => Boolean(cat[it.ejercicioId]?.cardio);
+  const resumen = (it) => (deCardio(it) ? (it.series > 1 && textoPlan({ ...it, descanso: 0, nota: '' })) || (metaDe(it) ? `${metaDe(it)} min` : 'Sin tiempo fijo') : it.plantilla === 'hd' ? 'Heavy duty' : textoPlan({ ...it, series: it.series || 3, descanso: 0, nota: '' }, cat[it.ejercicioId]?.unidad));
   const htmlRenglon = (it, i) => {
-    const e = cat[it.ejercicioId], libre = it.plantilla !== 'hd', nombre = e?.nombre || 'Ejercicio no encontrado', abre = it === abierto;
+    const e = cat[it.ejercicioId], libre = it.plantilla !== 'hd', nombre = e?.nombre || 'Ejercicio no encontrado', abre = it === abierto, c = deCardio(it), meta = c ? metaDe(it) : null;
     return `<button type="button" class="fila-rutina" aria-expanded="${abre}" aria-controls="ej-${i}">${miniatura(e)}<span class="renglon-texto"><b class="nombre-ej">${esc(nombre)}</b><small>${esc(resumen(it))}</small></span>
         ${it.superserie ? `<span class="letra-super" title="Superserie ${it.superserie}" aria-label="Superserie ${it.superserie}">${it.superserie}</span>` : ''}${ABAJO}</button>
       <div class="panel-ej" id="ej-${i}" ${abre ? '' : 'inert'}><div>
-        <span class="segmentado"><button type="button" data-plantilla="libre" aria-pressed="${libre}">Libre</button><button type="button" data-plantilla="hd" aria-pressed="${!libre}">Heavy duty</button></span>
+        ${c ? `<div class="fila entre linea-ej"><span>Tiempo</span><span class="paso"><button type="button" class="boton redondo" data-minutos="-5" aria-label="Menos tiempo" ${meta ? '' : 'disabled'}>−</button><b aria-live="polite">${meta ? `${meta} min` : 'Libre'}</b><button type="button" class="boton redondo" data-minutos="5" aria-label="Más tiempo" ${meta >= 300 ? 'disabled' : ''}>+</button></span></div>${it.nota ? `<p class="suave chico" style="margin:0 0 8px">${esc(it.nota)}</p>` : ''}` : `<span class="segmentado"><button type="button" data-plantilla="libre" aria-pressed="${libre}">Libre</button><button type="button" data-plantilla="hd" aria-pressed="${!libre}">Heavy duty</button></span>
         ${libre ? `<div class="fila entre linea-ej"><span>Series</span><span class="paso"><button type="button" class="boton redondo" data-serie="-1" aria-label="Quitar una serie" ${(it.series || 3) <= 1 ? 'disabled' : ''}>−</button><b aria-live="polite">${it.series || 3}</b><button type="button" class="boton redondo" data-serie="1" aria-label="Agregar una serie" ${(it.series || 3) >= 10 ? 'disabled' : ''}>+</button></span></div>
         <button type="button" class="detalle-rutina" data-detalle><span>${it.plan?.length || it.descanso || it.nota ? `${esc(textoPlan(it, e?.unidad))}${it.nota ? `<small>${esc(it.nota)}</small>` : ''}` : 'Agregar repeticiones, peso o descanso'}</span><span aria-hidden="true">›</span></button>` : ''}
-        <div class="fila entre linea-ej"><label for="super-${i}">Superserie</label><select id="super-${i}" class="mini ancho" data-superserie><option value="">No</option>${['A', 'B', 'C', 'D', 'E'].map((l) => `<option value="${l}" ${it.superserie === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="fila entre linea-ej"><label for="super-${i}">Superserie</label><select id="super-${i}" class="mini ancho" data-superserie><option value="">No</option>${['A', 'B', 'C', 'D', 'E'].map((l) => `<option value="${l}" ${it.superserie === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
         <div class="fila acciones-ej"><button type="button" class="boton chico" data-ver>Ver</button><button type="button" class="boton chico" data-mover="-1" aria-label="Subir ${esc(nombre)}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="boton chico" data-mover="1" aria-label="Bajar ${esc(nombre)}" ${i === r.ejercicios.length - 1 ? 'disabled' : ''}>↓</button><button type="button" class="boton chico peligro" data-quitar>Quitar</button></div>
       </div></div>`;
   };
@@ -252,11 +258,15 @@ export async function pantallaRutina(main, ctx) {
       if (t.hasAttribute('data-detalle')) { editarDetalle(it, e || { nombre: 'Ejercicio' }, (c) => { aplicarDetalle(it, c); pintarItems(); }); return; }
       if (t.hasAttribute('data-quitar')) { quitar(i); return; }
       if (t.dataset.mover) { const j = i + Number(t.dataset.mover); mover(i, j); renglones()[j].querySelector(`[data-mover="${t.dataset.mover}"]:not(:disabled), [data-mover]:not(:disabled)`)?.focus(); return; }
-      if (t.dataset.plantilla) it.plantilla = t.dataset.plantilla;
+      if (t.dataset.minutos) {   // de 5 en 5; por debajo de 5, sin tiempo fijo
+        const m = metaDe(it) || 0, n = Math.min(300, t.dataset.minutos > 0 ? (m ? Math.floor(m / 5) * 5 + 5 : 20) : Math.ceil(m / 5) * 5 - 5);
+        for (const k of ['plan', 'tiempo', 'descanso', 'superserie']) delete it[k];
+        Object.assign(it, itemCardio(it.ejercicioId, n));
+      } else if (t.dataset.plantilla) it.plantilla = t.dataset.plantilla;
       else if (t.dataset.serie) { it.series = Math.max(1, Math.min(10, (it.series || 3) + Number(t.dataset.serie))); if (it.plan?.length > it.series) it.plan = it.plan.slice(0, it.series); }
       else return;
       pintarUno(i);
-      renglones()[i].querySelector(t.dataset.serie ? `[data-serie="${t.dataset.serie}"]` : `[data-plantilla="${t.dataset.plantilla}"]`)?.focus({ preventScroll: true });
+      renglones()[i].querySelector(t.dataset.serie ? `[data-serie="${t.dataset.serie}"]` : t.dataset.minutos ? `[data-minutos="${t.dataset.minutos}"]` : `[data-plantilla="${t.dataset.plantilla}"]`)?.focus({ preventScroll: true });
     });
     items().addEventListener('change', (ev) => {
       if (!ev.target.matches('[data-superserie]')) return;
@@ -267,7 +277,7 @@ export async function pantallaRutina(main, ctx) {
     ordenable(items(), { renglones, fuera: '.panel-ej', alSoltar: mover });
     main.querySelector('#agregar').addEventListener('click', () => elegirEjercicio(ctx, async (ids) => {
       Object.assign(cat, await catalogo(ctx.usuario.uid, ctx.perfil));
-      for (const x of ids) r.ejercicios.push({ ejercicioId: x, plantilla: 'hd' });
+      for (const x of ids) r.ejercicios.push(cat[x]?.cardio ? itemCardio(x, 20) : { ejercicioId: x, plantilla: 'hd' });
       pintarItems();
     }));
     main.querySelector('#guardar').addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => {

@@ -1,6 +1,7 @@
 // Del texto de un archivo (PDF, Word o foto) a rutinas con todo lo que traiga: días, ejercicios, series, reps, peso, descanso, RIR, superseries y notas.
 // Lógica pura: no toca archivos ni red. Lo que no se entiende se devuelve aparte; lo que se supone va marcado como duda.
 import { indice, buscarEjercicio, adivinar, claves } from './nombres-ejercicio.js';
+import { actividadDe } from './cardio.js';
 import { compactarPlan, textoDescanso, SERIES_MAX } from './plan.js';
 
 /* ---------- Texto ---------- */
@@ -610,6 +611,8 @@ export function leerRutina(lineas, catalogo) {
       const f = armar({ ...e, descanso: e.descanso ?? b.descanso ?? descansoGlobal ?? undefined }), dudas = [...e.dudas];
       if (e.ejercicioId && !e.seguro) dudas.unshift('ejercicio');
       const nombre = frase(e.nombre).slice(0, 60);
+      const ergo = f.tiempo === 'min' && actividadDe(e.nombre, { minutos: true }) === 'remo' && ind.cardio.remo;   // «Remo 10 min» no es el de espalda
+      if (ergo && ergo !== e.ejercicioId) Object.assign(e, { ejercicioId: ergo, seguro: true }), dudas.splice(0, dudas.length, ...dudas.filter((q) => q !== 'ejercicio'));
       return { nombre, dice: e.dice.replace(/\s+/g, ' ').trim().slice(0, 160), ejercicioId: e.ejercicioId, nuevo: e.ejercicioId ? null : adivinar(`${e.nombre} ${e.grupo || ''}`), ...f, superserie: e.superserie, dudas };
     });
     cerrarSuperseries(ejercicios);
@@ -663,8 +666,8 @@ export function desdeIA(r, catalogo, lineas = null) {
     const ejercicios = (Array.isArray(x?.ejercicios) ? x.ejercicios : []).slice(0, 30).map((e) => {
       const nombre = texto(e?.nombre, 60) || texto(e?.original, 60), dice = texto(e?.original, 160) || nombre;
       if (!/[a-z]{3}/.test(norm(nombre))) return null;
-      const renglon = leerRenglon(dice), a = buscarEjercicio(ind, nombre), b = buscarEjercicio(ind, renglon.nombre || ''), hallado = a?.seguro ? a : b?.seguro ? b : a || b, dudas = [];
-      if (hallado && (!hallado.seguro || (a?.seguro && b?.seguro && a.id !== b.id))) dudas.push('ejercicio');
+      const renglon = leerRenglon(dice), a = buscarEjercicio(ind, nombre), b = buscarEjercicio(ind, renglon.nombre || ''), ergo = e.tiempo === 'min' && actividadDe(nombre, { minutos: true }) === 'remo' && ind.cardio.remo, hallado = ergo ? { id: ergo, seguro: true } : a?.seguro ? a : b?.seguro ? b : a || b, dudas = [];
+      if (hallado && (!hallado.seguro || (!ergo && a?.seguro && b?.seguro && a.id !== b.id))) dudas.push('ejercicio');
       const series = (Array.isArray(e.series) ? e.series : []).flatMap((s) => {
         const reps = entero(s?.reps, 1, 300), max = entero(s?.repsMax, 1, 300), valor = decimal(s?.peso, 0, 1000), pct = entero(s?.pct, 20, 110), rir = entero(s?.rir, 0, 10);
         return Array.from({ length: entero(s?.n, 1, SERIES_MAX) || 1 }, () => ({ reps, ...(max > reps ? { max } : {}), ...(TIPOS_SERIE.has(s?.tipo) ? { tipo: s.tipo } : {}), ...(valor !== null ? { valor, unidad: s.unidad === 'lb' ? 'lb' : s.unidad === 'kg' ? 'kg' : null } : {}), ...(pct ? { pct } : {}), ...(rir !== null ? { rir } : {}) }));

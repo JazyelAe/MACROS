@@ -1,6 +1,7 @@
 // Lo social que no toca la red: nombres de usuario, código QR, calendario por rutina, récords públicos y comparaciones.
 import { sumarDias, diaSemana, esFecha } from './fechas.js';
 import { epley } from './fuerza.js';
+import { cardioDe } from './cardio.js';
 
 /* ---------- Lo que llega de otras personas ---------- */
 // Las reglas de Firebase revisan quién escribe, qué campos y su tamaño, pero no cada dato de adentro. Aquí todo queda del tipo que la app
@@ -35,7 +36,7 @@ export function publicacionLimpia(p) {
     foto: p.foto === true, fotos: p.foto === true ? ([2, 3].includes(p.fotos) ? p.fotos : 1) : 0, animos: lista(p.animos).filter((u) => typeof u === 'string'), ts: Number.isFinite(p.ts) ? p.ts : 0,
     ejercicios: lista(p.ejercicios).filter((e) => e && typeof e === 'object').map((e) => ({
       id: frase(e.id, 80), n: frase(e.n, 60), series: cifra(e.series), valor: cifra(e.valor), unidad: e.unidad === 'lb' ? 'lb' : 'kg', reps: cifra(e.reps), record: e.record === true,
-      ...(['s', 'min'].includes(e.tiempo) ? { tiempo: e.tiempo } : {}),
+      ...(['s', 'min'].includes(e.tiempo) ? { tiempo: e.tiempo } : {}), ...(typeof e.cardio === 'string' && e.cardio ? { cardio: frase(e.cardio, 20), km: cifra(e.km) } : {}),
       ...(Array.isArray(e.sets) ? { sets: e.sets.filter((s) => s && cifra(s.r)).slice(0, 40).map((s) => ({ v: cifra(s.v), r: s.r, ...(s.u === 'lb' ? { u: 'lb' } : {}), ...(s.rec === true ? { rec: true } : {}) })) } : {})   // las de antes solo traían la mejor
     }))
   };
@@ -213,6 +214,8 @@ export function duelo(a, b, medida) {
 export function publicacionDe(entreno, texto = '') {
   const recs = entreno.resumen?.recs || [], uno = (x) => epley(x.kg, x.reps) || 0;
   const ejercicios = Object.values(entreno.ejercicios || {}).sort((a, b) => a.orden - b.orden).map((e) => {
+    const c = cardioDe(e);   // del cardio, solo el tiempo y la distancia: el pulso y las calorías son datos del cuerpo
+    if (c) return { id: e.ejercicioId, n: String(e.nombre).slice(0, 60), series: 1, valor: 0, unidad: 'kg', reps: Math.round(c.min), record: false, tiempo: 'min', cardio: c.act, ...(c.km ? { km: c.km } : {}), sets: [{ v: 0, r: Math.round(c.min) }] };
     const s = Object.values(e.series || {}).filter((x) => x.hecha && x.tipo !== 'calentamiento' && x.reps > 0).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
     if (!s.length) return null;
     const m = s.reduce((x, y) => ((y.kg || 0) > (x.kg || 0) || ((y.kg || 0) === (x.kg || 0) && y.reps > x.reps) ? y : x));

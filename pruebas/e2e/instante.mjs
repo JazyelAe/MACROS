@@ -49,7 +49,8 @@ try {
   await publica(caro, 'c2', 'Caro dos', 3, azul);
   const segunda = await abrir();
   ok('Después sale al instante con lo último que viste, con su foto y sin «Cargando»', segunda.lista < 350 && segunda.foto < 600 && !segunda.cargando, JSON.stringify(segunda));
-  ok('Y es exactamente lo que se veía', await titulos() === 'Caro uno,Beto uno,Caro cero,Beto cero' && await p.locator('#feed .publicacion').first().getByText('1 comentario').isVisible(), await titulos());
+  const conNumero = await p.locator('#feed .publicacion').first().getByText('1 comentario').waitFor({ timeout: 300 }).then(() => true, () => false);   // sale unos 30 ms después de la foto
+  ok('Y es exactamente lo que se veía', await titulos() === 'Caro uno,Beto uno,Caro cero,Beto cero' && conNumero, await titulos());
 
   /* ---------- Lo nuevo ---------- */
   const entrada = await p.evaluate(async () => { const vieja = document.querySelector('#feed .publicacion'), arriba = vieja.getBoundingClientRect().top, t = performance.now(), r = {}; while (performance.now() - t < 9000) { const a = document.querySelector('#feed .publicacion'); if (a !== vieja) { r.foto = Boolean(a.querySelector('[data-foto="1"] img')); r.misma = vieja.isConnected; r.movida = vieja.getAnimations().length; r.donde = Math.abs(vieja.getBoundingClientRect().top - arriba) < 40; break; } await new Promise((s) => { requestAnimationFrame(s); }); } return r; });

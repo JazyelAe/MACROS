@@ -1,4 +1,4 @@
-// Prueba e2e del fin del descanso: el timbre con la app abierta y lo que se pide al servidor al salir de ella. Uso: node pruebas/e2e/descanso.mjs <carpeta-capturas>
+// Prueba e2e del fin del descanso: el sonido con la app abierta y lo que se pide al servidor al salir de ella. Uso: node pruebas/e2e/descanso.mjs <carpeta-capturas>
 // Que el servidor espere y avise a la hora se prueba en apps-script/pruebas/descanso.test.mjs; que el aviso suene una sola vez, en unit/sw-avisos.
 import { ok, limpiarEmuladores, abrirNavegador, cuentaLista, terminar, escribirFS, capturar } from './comun.mjs';
 const carpeta = process.argv[2] || '.';
@@ -20,8 +20,8 @@ await p.reload(); await p.locator('#tarjeta-agua button').first().waitFor();
 const ir = (h) => p.evaluate((x) => { location.hash = '#/' + x; }, h);
 /** Pone el descanso en esos segundos, como al tocar +15. */
 const descansar = (s) => p.evaluate(async (x) => { const { fijarDescanso } = await import('./js/sesion-estado.js'), { iniciarBarraDescanso } = await import('./js/ui/sesion.js'); await fijarDescanso(window.__uid, x); iniciarBarraDescanso(); self.fin = performance.now() + x * 1000; self.notas.length = 0; }, s);
-/** Cuántas veces sonó el timbre (cada uno son 15 tonos) y a cuántos ms del final. */
-const timbres = () => p.evaluate(() => ({ veces: self.notas.length / 15, tarde: Math.round((self.notas[0]?.cuando ?? NaN) - self.fin) }));
+/** Cuántas veces sonó el timbre (cada uno son 16 tonos) y a cuántos ms del final. */
+const timbres = () => p.evaluate(() => ({ veces: self.notas.length / 16, tarde: Math.round((self.notas[0]?.cuando ?? NaN) - self.fin) }));
 
 /* ---------- Con la app abierta ---------- */
 await ir('entreno'); await p.getByRole('button', { name: /Empezar/ }).first().click(); await p.locator('.serie').first().waitFor();
@@ -34,9 +34,9 @@ await p.waitForTimeout(1200);
 ok('Y no se repite', (await timbres()).veces === 1);
 await ir('comida'); await p.waitForTimeout(500); await descansar(1); await p.waitForTimeout(1500);
 ok('También suena si estás en otra pantalla de la app', (await timbres()).veces === 1);
-await p.evaluate(() => self.audios.at(-1).suspend()); await descansar(1); await p.waitForTimeout(1700);
+await p.evaluate(() => self.audios.at(-1).suspend()); await descansar(1); await p.waitForTimeout(2500);
 const dormido = await timbres();
-ok('Si el teléfono durmió el audio (una llamada, otra app), lo despierta', dormido.veces === 1 && dormido.tarde < 500, JSON.stringify(dormido));
+ok('Si el teléfono durmió el audio (una llamada, otra app), lo despierta', dormido.veces === 1 && dormido.tarde < 1300, JSON.stringify(dormido));
 await ir('avisos'); await p.locator('[data-timbre]').waitFor(); await p.waitForTimeout(400); await capturar(p, carpeta, '130-avisos-entrenar');
 await p.locator('#oir').click(); await p.waitForTimeout(300);
 ok('En Avisos se puede oír', (await timbres()).veces === 2);

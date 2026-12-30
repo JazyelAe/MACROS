@@ -1,7 +1,8 @@
 // Lógica de una sesión de entrenamiento. Módulo puro (sin DOM ni Firestore).
 import { pesosHD, epley } from './fuerza.js';
 import { aKg } from './unidades.js';
-import { serieDelPlan, pesoDelPlan } from './plan.js';
+import { serieDelPlan, pesoDelPlan, textoPlan } from './plan.js';
+import { serieDeCardio, metaDe, cardioDe, deSesion, sumar } from './cardio.js';
 
 export const TIPOS = ['calentamiento', 'normal', 'fallo', 'drop', 'backoff'];
 export const NOMBRE_TIPO = { calentamiento: 'Aprox', normal: 'Normal', fallo: 'Fallo', drop: 'Drop', backoff: 'Back-off' };
@@ -84,6 +85,13 @@ export function seriesIniciales(item, ej, aj, segundo, nuevoId) {
 /** Lo que la rutina indica y la pantalla del entrenamiento muestra. */
 const indicado = (item) => (item.plantilla === 'hd' ? {} : { ...(item.plan?.length || item.descanso > 0 ? { seriesPlan: item.series || 3 } : {}), ...(item.plan?.length ? { plan: item.plan } : {}), ...(item.descanso > 0 ? { descanso: item.descanso } : {}), ...(item.tiempo ? { tiempo: item.tiempo } : {}), ...(item.nota ? { indicacion: item.nota } : {}) });
 
+/** Un cardio en la sesión: su actividad, los minutos que pide la rutina y una sola «serie» (ver cardio.js). */
+export function entradaCardio(ej, item, orden, nuevoId) {
+  const metaMin = metaDe(item), indicacion = [item.series > 1 && textoPlan({ ...item, descanso: 0 }), item.nota].filter(Boolean).join('. ');
+  return { ejercicioId: ej.id || item.ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento, plantilla: 'libre', segundo: false, superserie: null, orden, notas: '',
+    cardio: ej.cardio, ...(metaMin ? { metaMin } : {}), ...(indicacion ? { indicacion } : {}), series: serieDeCardio(nuevoId) };
+}
+
 /** Crea una sesión. items: [{ejercicioId, plantilla:'hd'|'libre', series?, superserie?, plan?, descanso?, tiempo?, nota?}] (ver plan.js). */
 export function crearSesion({ rutina = null, items, catalogo, perfil, inicio, fecha, nuevoId }) {
   const aj = ajustes(perfil);
@@ -91,6 +99,7 @@ export function crearSesion({ rutina = null, items, catalogo, perfil, inicio, fe
   items.forEach((item, orden) => {
     const ej = catalogo[item.ejercicioId];
     if (!ej) return;
+    if (ej.cardio) { ejercicios[nuevoId()] = entradaCardio(ej, item, orden, nuevoId); return; }
     ejercicios[nuevoId()] = {
       ejercicioId: item.ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento,
       plantilla: item.plantilla || 'libre', segundo: item.plantilla === 'hd' && esSegundo(items, orden, catalogo),
@@ -125,6 +134,7 @@ export function serieQueToca(sesion) {
 export function descansoTras(sesion, eid, sid, perfil) {
   const aj = ajustes(perfil);
   const ej = sesion.ejercicios[eid];
+  if (ej.cardio) return 0;
   const { tipo } = ej.series[sid], base = ej.descanso > 0 && !['calentamiento', 'drop'].includes(tipo) ? ej.descanso : aj.descansoPorTipo[tipo] ?? 120;
   if (!ej.superserie) return base;
   const grupo = ordenados(sesion.ejercicios).filter(([, e]) => e.superserie === ej.superserie);
@@ -165,7 +175,8 @@ export function resumen(sesion, finMs) {
     }
   }
   const minutos = Math.max(0, Math.round(((finMs ?? Date.now()) - sesion.inicio) / 60000));
-  return { volumenKg: Math.round(volumenKg * 10) / 10, series, minutos, porGrupo };
+  const cardio = sumar(deSesion(sesion).map(([, c]) => c));
+  return { volumenKg: Math.round(volumenKg * 10) / 10, series, minutos, porGrupo, ...(cardio.n ? { cardio } : {}) };
 }
 
 /** Serie tope (fallo hecha de mayor peso) para el historial y la progresión. */
@@ -178,6 +189,7 @@ export function topeDe(ej) {
 
 /** Lo que se guarda en el ejercicio al terminar: última sesión e historial de topes (máx. 6). */
 export function memoriaEjercicio(ej, fecha, previo = {}) {
+  if (ej.cardio) { const c = cardioDe(ej); return c && { ultima: { fecha, series: [], cardio: [c] }, historialTope: [] }; }   // en lista: así, al guardar, lo de hoy reemplaza a lo de antes y no se mezclan
   const series = ordenados(ej.series).map(([, s]) => s).filter((s) => s.hecha)
     .map(({ tipo, valor, unidad, reps, rir }) => ({ tipo, valor, unidad, reps, rir: rir ?? null }));
   if (!series.length) return null;

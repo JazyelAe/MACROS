@@ -132,10 +132,9 @@ export async function pantallaProgreso(main, ctx) {
       <a href="#/historial">Entrenamientos <span>›</span></a>
       <a href="#/agua">Agua <span>›</span></a>
       <a href="#/sueno">Sueño <span>›</span></a>
-      <button id="cardio">Cardio <span>+ Registrar</span></button>
+      <a href="#/cardio">Cardio <span>›</span></a>
     </nav>`;
   main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, recargar));
-  main.querySelector('#cardio').addEventListener('click', () => modalCardio(ctx));
   const semana = main.querySelector('.historia'), historia = llenarHistoria(semana, uid).catch((e) => { console.warn('Semana:', e); semana.remove(); });   // primero lo de arriba: las lecturas se atienden en orden
   const dias = diasRecientes(uid, { rapida: '90' }), [registros, metas] = await Promise.all([composicion(uid, { dias, rapida: true }), listarMetas(uid, { rapida: true })]);
   const activas = metas.filter((m) => m.estado === 'activa'), cm = await contextoMetas(ctx, activas, { dias, rapida: true }), peso = serieDe(registros, 'kg');
@@ -184,23 +183,4 @@ export async function pantallaCuerpo(main, ctx) {
   pintar();
   main.querySelectorAll('[data-estudio]').forEach((b) => b.addEventListener('click', () => modalPeso(ctx, recargar, registros.find((r) => r.fecha === b.dataset.estudio))));
   main.querySelector('#pesar').addEventListener('click', () => modalPeso(ctx, recargar));
-}
-
-export function modalCardio(ctx) {
-  abrirModal(`<h2>Cardio</h2>
-    <div class="campo"><label for="m-fecha">Día</label><input id="m-fecha" type="date" value="${fechaLocal()}" max="${fechaLocal()}"></div>
-    <div class="fila"><div class="campo" style="flex:2"><label for="m-tipo">Actividad</label><input id="m-tipo" maxlength="30" placeholder="Caminadora, bici…"></div>
-      <div class="campo" style="flex:1"><label for="m-min">Minutos</label><input id="m-min" type="number" inputmode="numeric" min="1" max="600"></div></div>
-    <button class="boton primario bloque" id="m-guardar">Guardar</button>
-    <button class="boton bloque" data-cerrar style="margin-top:10px">Cancelar</button>`, async (d, cerrar) => {
-    const { escribirDia } = await import('../datos-dias.js');
-    const { nuevoId } = await import('../ids.js');
-    d.querySelector('#m-guardar').addEventListener('click', () => {
-      const min = Number(d.querySelector('#m-min').value), dia = d.querySelector('#m-fecha').value;
-      if (!dia || dia > fechaLocal()) { toast('Revisa el día.', 'error'); return; }
-      if (!(min >= 1 && min <= 600)) { toast('Escribe los minutos (1 a 600).', 'error'); return; }
-      escribirDia(ctx.usuario.uid, dia, { cardio: { [nuevoId(6)]: { min, tipo: d.querySelector('#m-tipo').value.trim().slice(0, 30) || 'Cardio', ts: Date.now() } } });
-      cerrar(); toast('Cardio guardado');
-    });
-  });
 }

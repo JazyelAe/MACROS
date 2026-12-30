@@ -10,7 +10,7 @@ import { estadoAvisos, activarAvisos, desactivarAvisos, probarAviso } from '../a
 import { estadoGuardado, leerEstado, puedeFoto } from '../datos-asistente.js';
 import { avisoAlSalir, ponerAvisoAlSalir } from './burbuja.js';
 import { timbreActivo, ponerTimbre, quererAvisoFuera } from '../fin-descanso.js';
-import { desbloquearAudio, timbre } from '../sonido.js';
+import { desbloquearAudio, timbre, sonarSerie, sonidoSerieActivo, ponerSonidoSerie } from '../sonido.js';
 import { htmlVacio } from './vacio.js';
 
 const avisarNovedades = () => dispatchEvent(new CustomEvent('macros-novedades'));
@@ -90,21 +90,24 @@ export async function pantallaAvisos(main, ctx) {
     const renglon = (nombre, detalle, atributo, si, no) => `<label class="interruptor"><span><b>${nombre}</b><small>${detalle}</small></span><input type="checkbox" role="switch" ${atributo} ${si ? 'checked' : ''} ${no ? 'disabled' : ''}></label>`;
     main.innerHTML = `${problema ? `<p class="aviso-caja">${problema}</p>` : ''}
       <section class="tarjeta vidrio"><h2>Al entrenar</h2>
-      ${renglon('Timbre al terminar el descanso', 'Con la app abierta, encima de tu música', 'data-timbre', timbreActivo())}
+      ${renglon('Sonido al terminar el descanso', 'Con la app abierta, encima de tu música', 'data-timbre', timbreActivo())}
+      ${renglon('Sonido al marcar una serie', 'Corto y suave, cada vez que completas una', 'data-serie', sonidoSerieActivo())}
       ${renglon('Aviso al terminar el descanso', 'Suena aunque uses otra app o bloquees el teléfono', 'data-tipo="descanso"', activo('descanso'), problema)}
       ${renglon('Volver a tu entrenamiento', 'Si sales de la app a media rutina', 'data-salir', avisoAlSalir(), local)}
-      <button type="button" class="boton bloque" id="oir">Oír el timbre</button>
-      ${explica('El timbre se oye en la bocina o en tus audífonos sin pausar la música. Con el iPhone en silencio puede no oírse por la bocina. El aviso lo manda el servidor a la hora: necesita internet y sirve para descansos de hasta 5 minutos. Los dos avisos se quitan solos al volver.', '¿Cómo suenan?')}</section>
+      <div class="fila"><button type="button" class="boton" id="oir" style="flex:1">Oír el descanso</button><button type="button" class="boton" id="oir-serie" style="flex:1">Oír la serie</button></div>
+      ${explica('Los dos sonidos se oyen en la bocina o en tus audífonos sin pausar la música. Con el iPhone en silencio puede no oírse por la bocina. El aviso lo manda el servidor a la hora: necesita internet y sirve para descansos de hasta 5 minutos. Los dos avisos se quitan solos al volver.', '¿Cómo suenan?')}</section>
       <section class="tarjeta vidrio"><h2>Lo demás</h2>
       ${tipos().map(([t, n, d]) => renglon(n, d, `data-tipo="${t}"`, activo(t), problema)).join('')}
       ${['descanso', ...tipos().map(([t]) => t)].some(activo) ? '<button type="button" class="boton bloque" id="probar">Enviarme uno de prueba</button>' : ''}
       ${explica('Llegan a este teléfono aunque la app esté cerrada. Tocar el de un amigo abre esa publicación. En el resumen de la semana, tu peso y tu grasa no salen a la vista.', '¿Cómo funcionan?')}</section>`;
     main.querySelector('#probar')?.addEventListener('click', (ev) => conCarga(ev.currentTarget, async () => { await probarAviso(); toast('Enviado. Llega en unos segundos.'); }));
-    main.querySelector('#oir').addEventListener('click', async () => { desbloquearAudio(); if (!await timbre()) toast('Tu teléfono no lo dejó sonar. Toca otra vez.', 'error'); });
+    const oir = (id, suena) => main.querySelector(id).addEventListener('click', async () => { desbloquearAudio(); if (!await suena()) toast('Tu teléfono no lo dejó sonar. Toca otra vez.', 'error'); });
+    oir('#oir', timbre); oir('#oir-serie', () => sonarSerie(true));
   };
   pintar();
   main.addEventListener('change', async (ev) => {
-    const c = ev.target.closest('[data-tipo]'), s = ev.target.closest('[data-salir]'), t = ev.target.closest('[data-timbre]');
+    const c = ev.target.closest('[data-tipo]'), s = ev.target.closest('[data-salir]'), t = ev.target.closest('[data-timbre]'), m = ev.target.closest('[data-serie]');
+    if (m) { ponerSonidoSerie(m.checked); return; }
     if (t) { ponerTimbre(t.checked); return; }
     if (s) { try { await ponerAvisoAlSalir(s.checked); } catch (e) { toast(mensajeError(e), 'error', 5000); } pintar(); return; }
     if (!c) return;

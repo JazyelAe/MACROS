@@ -8,6 +8,7 @@ import { activa, serieEnCurso, avance } from '../sesion-estado.js';
 import { esIOS, instalada } from '../pwa.js';
 import { prepararAviso } from '../fin-descanso.js';
 import { iniciarBarraDescanso, ocultarBarraDescanso, mmss } from './sesion.js';
+import { segundosDe } from '../cardio.js';
 
 const LUGAR = 'macros-burbuja', SALIR = 'macros-aviso-salir', LARGO = 2 * Math.PI * 34, MARGEN = 13;
 let burbuja = null, tacho = null, orilla = null, abrir = () => {}, visible = false, recogida = false, deQuien = null, reloj = 0, estira = 0, descansaba = false;
@@ -69,8 +70,9 @@ function pintar() {
   const s = Math.max(0, (activa.finDescanso - Date.now()) / 1000), va = s > 0, { hechas, total } = avance(), a = serieEnCurso(), q = (x) => burbuja.querySelector(x);
   burbuja.classList.toggle('descansa', va);
   q('.va').style.strokeDashoffset = LARGO * (1 - Math.min(1, va ? s / (activa.totalDescanso || s) : total ? hechas / total : 0));
+  const crono = a?.ej.cardio && a.ej.series[a.sid].crono, corre = crono?.desde ? mmss(segundosDe(crono)) : '';   // en la caminadora se quiere ver cuánto llevas
   const tiempo = mmss(Math.ceil(s)), poner = (n, t) => { if (n.textContent !== t) n.textContent = t; };
-  poner(q('.num'), va ? tiempo : `${hechas}/${total}`);
+  poner(q('.num'), va ? tiempo : corre || `${hechas}/${total}`);
   poner(q('.inf b'), a ? a.ej.nombre : 'Todo listo');
   poner(q('.inf small'), va ? `Descanso ${tiempo}` : descansaba && a ? `¡A darle! ${a.texto}` : a ? a.texto : 'Toca para terminar');
   const nombre = `Entrenamiento en curso. ${a ? `${a.ej.nombre}, ${a.texto.toLowerCase()}` : 'Todas las series hechas'}.${va ? ' Descansando.' : ''} Abrir`;

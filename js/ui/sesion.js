@@ -2,7 +2,7 @@
 import { rodar } from './numeros.js';
 import { esc, toast } from '../util.js';
 import {
-  activa, cambiar, enviar, fijarDescanso, terminar, descartar, asegurarCatalogo, agregarEjercicio, reemplazarEjercicio, moverEjercicio, anteriores, guardarEdicion, marcarSerie
+  activa, cambiar, enviar, fijarDescanso, terminar, descartar, asegurarCatalogo, agregarEjercicio, reemplazarEjercicio, moverEjercicio, anteriores, cardioAnterior, guardarEdicion, marcarSerie
 } from '../sesion-estado.js';
 import {
   ordenados, serieQueToca, recalcularDesdeTope, conKg, resumen, marcasDeSeries,
@@ -12,7 +12,9 @@ import { sugerencia } from '../fuerza.js';
 import { serieDelPlan, textoReps, textoPlan } from '../plan.js';
 import { quitarCampo } from '../datos-entreno.js';
 import { mantenerPantalla } from '../pwa.js';
-import { prepararAudio } from '../sonido.js';
+import { prepararAudio, sonarSerie } from '../sonido.js';
+import { textoCardio, cardioDe, minutosDe } from '../cardio.js';
+import { htmlRegistro, sincronizarRegistro, conectarRegistro, revisarCampos, elegirCardio } from './cardio.js';
 import { sonarFin, prepararAviso } from '../fin-descanso.js';
 import { ENTRA, sinMovimiento } from '../transicion.js';
 import { abrirModal, confirmar } from './modal.js';
@@ -42,6 +44,7 @@ export async function pantallaSesion(main, ctx) {
     const el = document.getElementById('reloj-sesion');
     if (!el || !activa.sesion) { clearInterval(relojSesion); return; }
     el.textContent = mmss((Date.now() - activa.sesion.inicio) / 1000);
+    if (main.querySelector('.registro-cardio.anda')) sincronizarCardio(main);
   }, 1000);
 }
 
@@ -56,7 +59,7 @@ function pintar(main, ctx) {
     </div>
     <h2 class="titulo-sesion">${esc(s.rutinaNombre)}</h2>
     <div id="ejercicios">${ordenados(s.ejercicios).map(([eid, ej]) => tarjetaEjercicio(eid, ej, ctx)).join('')}</div>
-    <button class="boton primario bloque" id="agregar-ej">+ Agregar ejercicio</button>
+    <div class="fila agregar-dos"><button class="boton primario" id="agregar-ej">+ Agregar ejercicio</button><button class="boton" id="agregar-cardio">+ Cardio</button></div>
     <section class="tarjeta" style="margin-top:14px">
       <label for="notas-sesion">Notas de la sesión</label>
       <textarea id="notas-sesion" rows="2" maxlength="1000" placeholder="Cómo te sentiste, molestias…">${esc(s.notas || '')}</textarea>
@@ -65,7 +68,37 @@ function pintar(main, ctx) {
   sincronizar(main);
 }
 
+/** Un cardio: cronómetro, sus datos y un solo botón para darlo por hecho. Se puede corregir también después de marcarlo. */
+function tarjetaCardio(eid, ej) {
+  const antes = cardioAnterior(ej), x = Object.values(ej.series)[0];
+  return `
+    <section class="tarjeta ejercicio cardio" data-eid="${eid}">
+      <div class="cab-ej">
+        <button class="cab-ej-ver" data-accion="ver" aria-label="Ver ${esc(ej.nombre)}">${miniatura(ej)}
+          <span class="cab-ej-texto"><b class="nombre-ej">${esc(ej.nombre)}</b>${antes ? `<span class="suave chico">La vez pasada: ${esc(textoCardio(antes, { corto: true }))}</span>` : ''}</span></button>
+        <button class="boton-icono" data-accion="menu" aria-label="Opciones de ${esc(ej.nombre)}">⋯</button>
+      </div>
+      ${ej.metaMin || ej.indicacion ? `<p class="indicado">${ej.metaMin ? `<b>Meta: ${ej.metaMin} min</b>` : ''}${ej.indicacion ? `<span>${esc(ej.indicacion)}</span>` : ''}</p>` : ''}
+      <input class="nota-ej" data-nota maxlength="300" value="${esc(ej.notas || '')}" placeholder="Agregar nota…" aria-label="Nota de ${esc(ej.nombre)}" autocomplete="off">
+      ${htmlRegistro(ej.cardio, x, { guia: ej.metaMin ?? antes?.min })}
+      <button class="boton bloque hecho-cardio" data-accion="cardio-hecho" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg><span></span></button>
+    </section>`;
+}
+/** Los relojes y el botón de cada cardio. */
+function sincronizarCardio(main, actual = serieQueToca(activa.sesion)) {
+  main.querySelectorAll('.ejercicio.cardio').forEach((t) => {
+    const ej = activa.sesion.ejercicios[t.dataset.eid], x = ej && Object.values(ej.series)[0];
+    if (!x) return;
+    sincronizarRegistro(t.querySelector('.registro-cardio'), x);
+    t.classList.toggle('actual', actual?.eid === t.dataset.eid);
+    const b = t.querySelector('.hecho-cardio'), dice = x.hecha ? `Hecho: ${textoCardio(cardioDe(ej), { corto: true })}` : 'Marcar como hecho', s = b.querySelector('span');
+    b.setAttribute('aria-pressed', String(x.hecha));
+    if (s.textContent !== dice) s.textContent = dice;
+  });
+}
+
 function tarjetaEjercicio(eid, ej, ctx) {
+  if (ej.cardio) return tarjetaCardio(eid, ej);
   const cat = activa.catalogo[ej.ejercicioId] || {};
   const sug = ej.plantilla === 'hd' ? sugerencia(cat.historialTope?.filter((h) => h.unidad === ej.unidad), cat.rango || ajustes(ctx.perfil).rango, ej.incremento) : null;
   const topePendiente = Object.values(ej.series).some((x) => x.tipo === 'fallo' && !x.hecha);
@@ -127,6 +160,7 @@ function sincronizar(main) {
     rir.hidden = x.rir === null || x.rir === undefined || (x.tipo === 'fallo' && x.rir === 0);   // al fallo, RIR 0 se da por hecho
     rir.textContent = `RIR ${x.rir}`;
   });
+  sincronizarCardio(main, actual);
   const todas = Object.values(s.ejercicios).flatMap((e) => Object.values(e.series));
   for (const [id, texto] of [['volumen', `${Math.round(resumen(s).volumenKg).toLocaleString('es-MX')} kg`], ['series', `${todas.filter((x) => x.hecha).length}/${todas.length}`]]) {
     const e = main.querySelector(`#${id}-sesion`), antes = e.textContent;
@@ -147,6 +181,15 @@ function conectar(main, ctx) {
     caja.innerHTML = ordenados(s.ejercicios).map(([eid, ej]) => tarjetaEjercicio(eid, ej, ctx)).join('');
     sincronizar(main);
   };
+
+  /* --- Cardio: cada dato se guarda al escribirlo, y el cronómetro al tocarlo --- */
+  const eidDe = (c) => c.closest('.ejercicio').dataset.eid, sidDe = (eid) => Object.keys(s.ejercicios[eid].series)[0];
+  conectarRegistro(caja, (c) => Object.values(s.ejercicios[eidDe(c)].series)[0], (c, x) => {
+    const eid = eidDe(c);
+    if (x.hecha && (x.crono?.desde || !(x.cardio?.min > 0))) x.hecha = false;   // sigue, o se quedó sin minutos: ya no está hecho
+    guardarEdicion(uid, ctx.perfil, eid, sidDe(eid), 'cardio');
+    sincronizar(main);
+  });
 
   /* --- Escribir peso y reps: se guarda en cada tecla (en iOS tocar ✓ no siempre dispara "change") --- */
   caja.addEventListener('input', async (ev) => {
@@ -189,8 +232,18 @@ function conectar(main, ctx) {
         fila.classList.toggle('recien', r.serie.hecha);
         sincronizar(main);
         if (r.serie.hecha) { iniciarBarraDescanso(); setTimeout(() => fila.classList.remove('recien'), 600); }
-        prepararAudio();
+        if (r.serie.hecha) sonarSerie(); else prepararAudio();
         if (r.serie.hecha && activa.finDescanso) import('./burbuja.js').then((m) => m.ofertaAviso(barra().querySelector('.descanso-fila')));   // el primer descanso es cuando se entiende para qué sirve
+        await r.guardado;
+        return;
+      }
+      case 'cardio-hecho': {
+        const tarjeta = boton.closest('.ejercicio');
+        if (!revisarCampos(tarjeta)) return;
+        const r = marcarSerie(uid, ctx.perfil, eid, sidDe(eid));
+        if (r.falta) { toast('Escribe los minutos o usa el cronómetro.', 'error'); tarjeta.querySelector('[data-cardio="min"]').focus(); return; }
+        sincronizar(main);
+        if (r.serie.hecha) { iniciarBarraDescanso(); sonarSerie(); } else prepararAudio();
         await r.guardado;
         return;
       }
@@ -224,7 +277,7 @@ function conectar(main, ctx) {
       }
       case 'opciones-serie': opcionesSerie(eid, sid); return;
       case 'menu': menuEjercicio(eid); return;
-      case 'ver': verEjercicio({ ...cat, nombre: ej.nombre }); return;
+      case 'ver': verEjercicio({ ...cat, nombre: ej.nombre, ...(ej.cardio ? { cardio: ej.cardio } : {}) }); return;
     }
   });
 
@@ -260,8 +313,8 @@ function conectar(main, ctx) {
     abrirModal(`
       <h2>${esc(ej.nombre)}</h2>
       <div class="menu">
-        <button data-op="ver">Ver movimiento y récords</button>
-        <button data-op="discos">Calcular discos</button>
+        ${ej.cardio ? '' : `<button data-op="ver">Ver movimiento y récords</button>
+        <button data-op="discos">Calcular discos</button>`}
         ${i > 0 ? '<button data-op="subir">Mover arriba</button>' : ''}
         ${i < lista.length - 1 ? '<button data-op="bajar">Mover abajo</button>' : ''}
         <button data-op="reemplazar">Reemplazar ejercicio</button>
@@ -281,7 +334,7 @@ function conectar(main, ctx) {
         if (rutas) await cambiar(uid, rutas, { inmediato: true });
       }
       if (op === 'reemplazar') {
-        if (Object.values(ej.series).some((x) => x.hecha) && !await confirmar({ titulo: '¿Reemplazar ejercicio?', texto: `Se pierden las series que ya marcaste de ${ej.nombre}.`, si: 'Reemplazar', peligro: true })) return;
+        if (Object.values(ej.series).some((x) => x.hecha) && !await confirmar({ titulo: '¿Reemplazar ejercicio?', texto: ej.cardio ? `Se pierde lo que registraste de ${ej.nombre}.` : `Se pierden las series que ya marcaste de ${ej.nombre}.`, si: 'Reemplazar', peligro: true })) return;
         elegirEjercicio(ctx, async ([nuevo]) => {
           await asegurarCatalogo(uid, ctx.perfil, true);
           reemplazarEjercicio(ctx.perfil, eid, nuevo);
@@ -302,7 +355,7 @@ function conectar(main, ctx) {
     s.notas = ev.target.value;
     cambiar(uid, { notas: s.notas });
   });
-  main.querySelector('#agregar-ej').addEventListener('click', () => elegirEjercicio(ctx, async (ids) => {
+  const agregar = async (ids) => {
     if (Object.keys(s.ejercicios).length + ids.length > 30) { toast('Un entrenamiento lleva hasta 30 ejercicios.', 'error'); return; }
     await asegurarCatalogo(uid, ctx.perfil, true);
     const rutas = {};
@@ -313,12 +366,17 @@ function conectar(main, ctx) {
     repintarLista();
     caja.querySelector(`.ejercicio[data-eid="${Object.keys(rutas)[0].split('.')[1]}"]`).scrollIntoView({ block: 'center' });
     await cambiar(uid, rutas, { inmediato: true });
-  }));
+  };
+  main.querySelector('#agregar-ej').addEventListener('click', () => elegirEjercicio(ctx, agregar));
+  main.querySelector('#agregar-cardio').addEventListener('click', () => elegirCardio((act) => agregar([`c-${act}`])));
   main.querySelector('#terminar').addEventListener('click', async () => {
     const todas = Object.values(s.ejercicios).flatMap((e) => Object.values(e.series));
-    const pendientes = todas.filter((x) => !x.hecha).length;
+    // Un cardio con sus minutos o con el cronómetro andando se da por hecho al terminar: lo medido no se pierde por no marcarlo
+    const porCerrar = Object.entries(s.ejercicios).filter(([, e]) => e.cardio && Object.values(e.series).some((x) => !x.hecha && (x.cardio?.min > 0 || minutosDe(x.crono)))).map(([eid]) => eid);
+    const pendientes = todas.filter((x) => !x.hecha).length - porCerrar.length;
     if (pendientes === todas.length) { toast('Marca al menos una serie, o usa Descartar.', 'error'); return; }
     if (pendientes && !await confirmar({ titulo: '¿Terminar entrenamiento?', texto: pendientes === 1 ? 'Queda 1 serie sin marcar. No se guardará.' : `Quedan ${pendientes} series sin marcar. No se guardarán.`, si: 'Terminar', no: 'Seguir' })) return;
+    for (const eid of porCerrar) await marcarSerie(uid, ctx.perfil, eid, sidDe(eid)).guardado;
     const r = await terminar(uid, ctx.perfil);
     ocultarBarraDescanso();
     sessionStorage.setItem('macros-recien-' + r.id, JSON.stringify(r.recordsNuevos));

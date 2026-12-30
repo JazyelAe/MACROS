@@ -5,6 +5,7 @@ import { fechaLocal, fechaLarga } from '../fechas.js';
 import { entrenosEntre, biblioteca } from '../datos-entreno.js';
 import { miniatura } from './ilustracion.js';
 import { deslizable } from './deslizar.js';
+import { cardioDe, textoCardio } from '../cardio.js';
 
 const nombreMes = (mes) => {
   const t = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${mes}-15T12:00:00Z`)).replace(' de ', ' ');
@@ -87,7 +88,7 @@ export function calendarioPropio(cont, uid, rutinas) {
       return `<b>${esc(fechaLarga(f))}</b>${(porFecha[f] || []).map((e) => {
         const ejs = Object.values(e.ejercicios || {}).sort((a, b) => a.orden - b.orden).map((x) => [x, Object.values(x.series || {}).filter((s) => s.hecha).length]).filter(([, n]) => n);
         return `<p class="suave chico">${esc(e.rutinaNombre || 'Entrenamiento')} · ${e.resumen?.minutos ?? '–'} min</p>
-          <div class="ejs">${ejs.map(([x, n]) => `<div>${miniatura(ejercicios.find((b) => b.id === x.ejercicioId))}<span>${esc(x.nombre)}</span><b>${n} ${n === 1 ? 'serie' : 'series'}</b></div>`).join('')}</div>
+          <div class="ejs">${ejs.map(([x, n]) => `<div>${miniatura(x.cardio ? x : ejercicios.find((b) => b.id === x.ejercicioId))}<span>${esc(x.nombre)}</span><b>${x.cardio ? esc(textoCardio(cardioDe(x), { corto: true })) : `${n} ${n === 1 ? 'serie' : 'series'}`}</b></div>`).join('')}</div>
           <a class="discreto" href="#/historial/${esc(e.id)}">Ver entrenamiento</a>`;
       }).join('')}`;
     }

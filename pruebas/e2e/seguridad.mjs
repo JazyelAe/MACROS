@@ -80,7 +80,7 @@ try {
   const dia = val({ mapValue: { fields: (await leerFS(`users/${uid}/dias/${hoy}`)).fields } });
   ok('Restaurar: lo bueno del respaldo sí entra', dia?.comidas?.buena?.items?.a?.kcal === 190 && dia?.peso?.kg === 70, JSON.stringify(dia)?.slice(0, 160));
   await p.reload(); await p.locator('a[data-ruta=hoy]').waitFor();
-  for (const h of ['hoy', 'comida', 'entreno', 'historial', 'historial/malo1', 'rutina/mala', 'ejercicios', 'metas', 'meta/mala', 'progreso', 'agua', 'objetivos', 'ajustes', 'configuracion', 'alimentos', 'receta/mala', 'musculos']) {
+  for (const h of ['hoy', 'comida', 'entreno', 'historial', 'historial/malo1', 'rutina/mala', 'ejercicios', 'metas', 'meta/mala', 'progreso', 'agua', 'objetivos', 'ajustes', 'configuracion', 'alimentos', 'receta/mala', 'musculos', 'cardio']) {
     await ir(h, 600);
     if (h === 'comida') for (const b of await p.locator('.desplegar').all()) await b.click();
     await limpio(`Respaldo con código: ${h}`);

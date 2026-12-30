@@ -1,6 +1,7 @@
 // Respaldo: formato del archivo, CSV y plan de restauración. Módulo puro.
 import { totalAgua } from './agua.js';
 import { minutosDia } from './sueno.js';
+import { deDias, ESFUERZO } from './cardio.js';
 
 export const FORMATO = 'macros-respaldo';
 export const VERSION_RESPALDO = 1;
@@ -99,11 +100,12 @@ export function tablasCSV(colecciones) {
   for (const d of dias) for (const com of Object.values(d.comidas || {})) for (const it of Object.values(com.items || {})) {
     comidas.push({ fecha: d.fecha, hora: com.hora, comida: com.nombre, alimento: it.nombre, gramos: it.gramos, kcal: it.kcal, proteina_g: it.p, carbohidratos_g: it.c, grasa_g: it.g });
   }
+  const cardio = deDias(dias).reverse().map((c) => ({ fecha: c.fecha, actividad: c.tipo, minutos: c.min, km: c.km, km_h: c.vel, inclinacion_pct: c.inclinacion, nivel: c.nivel, pisos: c.pisos, saltos: c.saltos, pulso: c.fc, kcal: c.kcal, esfuerzo: ESFUERZO[c.esfuerzo || 0], en_entrenamiento: c.entreno ? 'sí' : '' }));
   const series = [];
   for (const e of Object.values(colecciones.entrenos || {}).sort((a, b) => a.inicio - b.inicio)) {
     for (const ej of Object.values(e.ejercicios || {}).sort((a, b) => a.orden - b.orden)) {
       for (const s of Object.values(ej.series || {}).sort((a, b) => a.orden - b.orden)) {
-        if (!s.hecha) continue;
+        if (!s.hecha || ej.cardio) continue;
         series.push({ fecha: e.fecha, rutina: e.rutinaNombre || '', ejercicio: ej.nombre, tipo: s.tipo, valor: s.valor, unidad: s.unidad, kg: s.kg, reps: s.reps, rir: s.rir ?? '' });
       }
     }
@@ -111,7 +113,8 @@ export function tablasCSV(colecciones) {
   return {
     diario: aCSV(diario, ['fecha', 'kcal', 'proteina_g', 'carbohidratos_g', 'grasa_g', 'agua_ml', 'meta_agua_ml', 'sueno_min', 'calidad_sueno', 'peso_kg', 'grasa_pct', 'musculo_kg', 'entrenos', 'volumen_kg', 'cardio_min']),
     comidas: aCSV(comidas, ['fecha', 'hora', 'comida', 'alimento', 'gramos', 'kcal', 'proteina_g', 'carbohidratos_g', 'grasa_g']),
-    series: aCSV(series, ['fecha', 'rutina', 'ejercicio', 'tipo', 'valor', 'unidad', 'kg', 'reps', 'rir'])
+    series: aCSV(series, ['fecha', 'rutina', 'ejercicio', 'tipo', 'valor', 'unidad', 'kg', 'reps', 'rir']),
+    ...(cardio.length ? { cardio: aCSV(cardio, ['fecha', 'actividad', 'minutos', 'km', 'km_h', 'inclinacion_pct', 'nivel', 'pisos', 'saltos', 'pulso', 'kcal', 'esfuerzo', 'en_entrenamiento']) } : {})
   };
 }
 

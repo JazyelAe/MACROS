@@ -23,7 +23,7 @@ const datosDe = (p) => [p.minutos && `${p.minutos} min`, p.series && series(p.se
 const tresNumeros = (p) => { const l = [[p.minutos, p.minutos === 1 ? 'minuto' : 'minutos'], [p.series, p.series === 1 ? 'serie' : 'series'], [p.volumenKg, 'kg']].filter(([n]) => n); return l.length ? `<div class="tres-numeros">${l.map(([n, t]) => `<span><b>${miles(n)}</b>${t}</span>`).join('')}</div>` : ''; };
 const direccion = (p) => `#/publicacion/${encodeURIComponent(p.uid)}/${encodeURIComponent(p.id)}`;
 const cabecera = (p, abre = true) => `<span class="cab-entreno"><span><b>${esc(p.rutina)}</b><small class="sub">${datosDe(p)}</small></span>${abre ? ICONOS.sigue : ''}</span>`;
-const lineas = (p, ej, hasta) => `<span class="lineas">${p.ejercicios.map((e, k) => `<span class="linea-pub"${k >= hasta ? ' hidden' : ''}>${miniatura(ej[e.id])}<span>${esc(e.n)}${e.record ? ' <em>Récord</em>' : ''}</span><i>${series(e.series)}</i></span>`).join('')}</span>`;
+const lineas = (p, ej, hasta) => `<span class="lineas">${p.ejercicios.map((e, k) => `<span class="linea-pub"${k >= hasta ? ' hidden' : ''}>${miniatura(e.cardio ? e : ej[e.id])}<span>${esc(e.n)}${e.record ? ' <em>Récord</em>' : ''}</span><i>${e.cardio ? `${e.reps} min` : series(e.series)}</i></span>`).join('')}</span>`;
 const verLos = (p, atributos) => `<${atributos.startsWith('href') ? 'a' : 'button type="button"'} class="discreto" ${atributos}>Ver los ${p.ejercicios.length} ejercicios</${atributos.startsWith('href') ? 'a' : 'button'}>`;
 
 const sinFotos = (p, ej) => `<a class="abre-entreno" href="${esc(direccion(p))}">${cabecera(p)}${lineas(p, ej, A_LA_VISTA)}</a>${p.ejercicios.length > A_LA_VISTA ? verLos(p, 'data-todos') : ''}`;

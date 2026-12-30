@@ -24,8 +24,9 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 10 | Los 254 ejercicios redibujados con su movimiento, avisos de amigos que llevan a la interacción y widgets para teléfono y reloj | ✅ |
 | 11 | Pantalla de carga con el press de banca, burbuja del entrenamiento en curso y cambio de nombre de usuario cada 15 días | ✅ |
 | 12 | Fluidez: 27 mejoras de movimiento, gestos y orden ([estudio](docs/ESTUDIO-UX.md)) | ✅ |
-| 13 | Los 254 ejercicios con cada músculo a la vista y encendido al trabajar, sobre negro o blanco según el tema; timbre al terminar el descanso; resumen del año con música | ✅ |
+| 13 | Los 254 ejercicios con cada músculo a la vista y encendido al trabajar, sobre negro o blanco según el tema; sonido al terminar el descanso; resumen del año con música | ✅ |
 | 14 | Respaldo automático de los martes, control de quién tiene acceso y *Amigos* al instante | ✅ |
+| 15 | Cardio con cronómetro y sus datos, dentro del entrenamiento o aparte; sonido al completar una serie | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
 
@@ -40,10 +41,16 @@ Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), edi
 4. Si cierras la app a media sesión, al abrirla vuelve a la sesión. Funciona sin conexión y se sincroniza después.
    - **Burbuja**: si te cambias de pantalla sin terminar, la pesita se vuelve una burbuja con un aro que marca el descanso y tus series. Tócala y se abre completa: ahí registras la serie que toca (peso, repeticiones, *Serie hecha*), ajustas el descanso y, con el botón de arriba, te deslizas entre *Entrenamiento* y *Asistente*. En una superserie va alternando. Se arrastra a donde no estorbe; suéltala en la ✕ y se guarda en la orilla.
    - **Al salir de la app**: ningún teléfono deja que una app web dibuje encima de las demás. Lo más cercano es un aviso que se pone solo al salir a media rutina, sin sonar, y se quita al volver: tócalo y regresas a tu serie. En Android trae un botón por modo. Se ofrece la primera vez que abres la burbuja y se apaga en *Perfil → Configuración → Avisos*. Lo pone tu teléfono, así que sale también sin internet.
-   - **Fin del descanso**: con la app abierta suena un timbre encima de tu música, también en audífonos. Si usas otra app o bloqueas el teléfono, llega un aviso con sonido y te dice qué sigue. Se ofrece en tu primer descanso y se cambia en *Perfil → Configuración → Avisos*, donde también puedes oír el timbre.
+   - **Fin del descanso**: con la app abierta suena un acorde que sube, encima de tu música, también en audífonos. Al marcar una serie suena otro, corto y más suave. Si usas otra app o bloqueas el teléfono, llega un aviso con sonido y te dice qué sigue. Se ofrece en tu primer descanso y se cambia en *Perfil → Configuración → Avisos*, donde también puedes oír los dos sonidos y apagarlos.
 5. **Terminar** guarda el resumen, los récords y la memoria de cada ejercicio, y te lo enseña en su propia pantalla, con *Publicar* a la mano. La próxima vez verás "Antes" y una sugerencia de doble progresión.
 
-Limitaciones honestas: fuera de la app, el iPhone la duerme y el aviso del descanso lo manda el servidor: necesita internet, puede llegar uno o dos segundos tarde y sirve para descansos de hasta 5 minutos. Con el iPhone en silencio, el timbre puede no oírse por la bocina. Una PWA no lee Apple Salud.
+### Cardio
+- **Dentro del entrenamiento**: *+ Cardio* y elige entre caminadora, correr, caminar, bicicleta fija o de calle, elíptica, escaladora, remadora, cuerda, natación u otro. *Empezar* echa a andar el cronómetro y al pausarlo se llenan los minutos; también los puedes escribir. Según la actividad anotas distancia, km/h, inclinación, nivel, pisos, metros o saltos y, si quieres, pulso, calorías y esfuerzo. Con los minutos y la velocidad, la app calcula la distancia.
+- **En una rutina**: agrégalo como cualquier ejercicio (filtro *Cardio*) y pon cuántos minutos toca. Al subir una rutina en archivo, «Caminadora 30 min» cae solo en su lugar.
+- **Aparte**: *Entreno → Cardio → +*. Con cronómetro (sigue aunque cierres la app) o a mano, también de días pasados. Tocando *Cardio* ves los minutos de la semana, cuánto falta para tu meta y lo de los últimos 90 días; toca uno para corregirlo o borrarlo.
+- Suma a tu meta de cardio y a los reportes. No cuenta como series, volumen ni racha, y tus amigos solo ven el tiempo y la distancia de lo que publiques.
+
+Limitaciones honestas: fuera de la app, el iPhone la duerme y el aviso del descanso lo manda el servidor: necesita internet, puede llegar uno o dos segundos tarde y sirve para descansos de hasta 5 minutos. Con el iPhone en silencio, el sonido puede no oírse por la bocina. Una PWA no lee Apple Salud.
 
 ## Uso: comida y macros
 1. **Progreso → Metas → Diarias** (también desde *Perfil → Configuración*): proteína, carbohidratos y grasa. Las calorías son P×4 + C×4 + G×9 (o un valor fijo). Ahí mismo: meta de agua y horas de sueño.
@@ -263,7 +270,8 @@ node pruebas/e2e/actualizacion.mjs
 node pruebas/e2e/version.mjs                  # Configuración › Buscar actualizaciones: al día, nueva, sin internet y descarga que falla
 node pruebas/e2e/carga.mjs                    # pantalla de carga: negra al abrir, con la repetición completa, y del color del tema adentro
 node pruebas/e2e/burbuja.mjs                  # burbuja del entrenamiento
-node pruebas/e2e/descanso.mjs                 # timbre al terminar el descanso y aviso fuera de la app
+node pruebas/e2e/descanso.mjs                 # sonido al terminar el descanso y aviso fuera de la app
+node pruebas/e2e/cardio.mjs docs/capturas     # cardio aparte y en el entrenamiento: cronómetro, historial, rutina y burbuja
 node pruebas/e2e/resumen.mjs                  # resumen del año: fechas, invitación, recorrido e imagen ($env:CANAL='msedge' para revisar también la música)
 node pruebas/e2e/navegar.mjs                  # cambio de pantalla, regresar donde ibas y tocar durante la animación
 node pruebas/e2e/ventanas.mjs                 # ventanas que suben, se jalan y se van; señal al tocar
@@ -297,7 +305,7 @@ Lo que no se puede probar en un navegador de computadora:
 1. Instalar desde Safari (Compartir → Agregar a inicio) y abrir desde el ícono: sin barra de Safari, iconos y color correctos.
 2. **Escáner**: Hoy → Escanear. Debe pedir permiso de cámara una vez; apunta a un código EAN de un producto: suena un pitido y abre la cantidad. Prueba también un producto que no exista (te pide capturarlo).
 3. **Modo avión**: abre la app, registra agua, una comida desde Recientes y una serie; quita el modo avión y verifica que el indicador pase de "pendientes" a "En línea".
-4. **Fin del descanso**: con música en tus audífonos marca una serie y espera: el timbre suena encima y la música no se pausa. Repite con el iPhone en silencio. Luego acepta el aviso, marca otra serie y bloquea el teléfono: al terminar debe llegar con sonido y decir qué sigue. Si vuelves antes de que termine, no debe llegar.
+4. **Fin del descanso**: con música en tus audífonos marca una serie y espera: el sonido se oye encima y la música no se pausa. Repite con el iPhone en silencio. Luego acepta el aviso, marca otra serie y bloquea el teléfono: al terminar debe llegar con sonido y decir qué sigue. Si vuelves antes de que termine, no debe llegar. Al marcar cada serie debe oírse un acorde suave, también sobre la música.
 5. **Sueño**: toca *Me voy a dormir*, cierra la app (deslizar hacia arriba) y al día siguiente *Desperté*.
 6. **Respaldo**: descarga el JSON, guárdalo en Archivos y restáuralo: la vista previa debe decir "Iguales".
 7. **PDF**: abre un reporte → Exportar PDF → en la vista previa, pellizca hacia afuera → Compartir → Guardar en Archivos.

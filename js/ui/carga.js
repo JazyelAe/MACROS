@@ -1,7 +1,7 @@
 // Pantalla de carga: press de banca de frente. Al abrir la app, siempre sobre negro; dentro de ella, sobre blanco si el tema es claro. Los cuadros
 // vienen ya dibujados en img/carga, para los dos fondos (se hacen con tools/carga), y arrancan al instante en cualquier aparato; aquí se decide cuál
 // toca en cada momento.
-//   <press-carga una rep>  al abrir la app: una repetición completa. Los brazos extendidos y los músculos en gris, baja controlada, toca el pecho y sube
+//   <press-carga una rep>  al abrir la app: una repetición completa. Empieza cuando la barra ya va a bajar, con los músculos en gris: baja controlada, toca el pecho y sube
 //                       con esfuerzo mientras se pintan. Se ve entera aunque la app ya esté lista; un toque la apura, y a media rutina va más rápida.
 //   <press-carga una>   un solo levantamiento: sube rápido y, si lo que se espera no acaba, el último esfuerzo se hace lento hasta terminar().
 //   <press-carga>       repeticiones, para esperas cortas de las que no se sabe cuánto falta. Empieza a los 300 ms: lo que carga antes no parpadea.
@@ -10,6 +10,7 @@ const ANCHO = 900, ALTO = 675, TAU = Math.PI * 2, GUARDADOS = 20;
 const CORTE = 0.5;     // si al llegar aquí lo que se espera no ha terminado, empieza el último esfuerzo
 const TOPE = 0.9445;   // hasta aquí llega el último esfuerzo; de aquí a los brazos extendidos, solo cuando termina
 const ESPERA = 0.18, PECHO = 0.12, ARRIBA = 0.28;   // la repetición completa: brazos extendidos, barra en el pecho y brazos extendidos otra vez, en segundos
+const RECORTE = 0.28;   // de esa repetición (2.8 s) no se ve la primera décima parte: la espera de arriba y el arranque de la bajada
 const quieto = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 /** La clase de lo que se pinta dentro de la app en tema claro. La pantalla de apertura viene en index.html y no la lleva. */
 const clase = () => (document.documentElement.dataset.modo === 'claro' ? ' en-claro' : '');
@@ -75,7 +76,7 @@ export function lugar(l, k) {
 /* ---------- El movimiento ---------- */
 /** Un levantamiento. Con `una` hay que avisarle con acabar(); si no, hace repeticiones. avanza(dt) lo mueve; fase, i, vista y pena dicen qué dibujar. */
 export class Levantamiento {
-  constructor(alturas, { una = false, ritmo = 1, rep = 0 } = {}) { Object.assign(this, { alturas, una, ritmo, rep, fase: rep ? 'extendido' : 'sube', i: 0, k: rep ? 1 : alturas[0], v: 0, t: 0, pena: 0, fin: 0, listo: false, prisa: false }); }
+  constructor(alturas, { una = false, ritmo = 1, rep = 0 } = {}) { Object.assign(this, { alturas, una, ritmo, rep, fase: rep ? 'extendido' : 'sube', i: 0, k: rep ? 1 : alturas[0], v: 0, t: 0, pena: 0, fin: 0, listo: false, prisa: false }); for (let r = rep ? RECORTE / rep : 0; r > 1e-6; r -= 0.01) this.avanza(Math.min(r, 0.01)); this.t = 0; }
   acabar() { this.listo = true; if (this.prisa) this.apurar(); }
   /** Un toque: en cuanto se pueda, se va directo hacia arriba. */
   apurar() { this.prisa = true; if (this.rep && this.listo && this.fase !== 'arriba') Object.assign(this, { fase: 'remata', v: Math.max(0.6, this.v) }); }
@@ -276,7 +277,7 @@ export function abrirCarga(texto = 'Preparando tu día') {
   const p = c.querySelector('p');
   if (p.textContent !== texto) p.textContent = texto;
 }
-/** Descubre la app cuando la barra llega arriba. Al abrir de cero siempre se ve la repetición completa (3 s), aunque todo esté listo antes. */
+/** Descubre la app cuando la barra llega arriba. Al abrir de cero siempre se ve la repetición completa (2.5 s), aunque todo esté listo antes. */
 export function cerrarCarga() {
   const c = caja();
   if (!c) return Promise.resolve();

@@ -67,7 +67,7 @@ async function detalle(main, ctx, id) {
     <section class="tarjeta vidrio"><h2>Entrenamiento</h2><table class="tabla"><tbody>
       ${fila('Sesiones', i.sesiones, c.sesiones)}${fila('Tiempo', `${i.minutos}`, c.minutos, 'min')}
       ${fila('Volumen', n0(i.volumenKg), c.volumenKg, 'kg')}${fila('Series efectivas', i.series, c.series)}
-      ${fila('Récords nuevos', i.records)}${fila('Cardio', `${i.cardioMin}`, c.cardioMin, 'min')}
+      ${fila('Récords nuevos', i.records)}${fila('Cardio', `${i.cardioMin}`, c.cardioMin, 'min')}${i.cardioKm ? fila('Distancia', n1(i.cardioKm), c.cardioKm, 'km', false, 1) : ''}
     </tbody></table>
     ${grupos.length ? `<h3>Series por músculo</h3>${cuerpos || `<table class="tabla"><tbody>${grupos.map(([g, n]) => `<tr><td>${esc(GRUPOS[g] || g)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>`}` : ''}</section>
     <section class="tarjeta vidrio"><h2>Alimentación</h2><table class="tabla"><tbody>
@@ -88,7 +88,7 @@ async function detalle(main, ctx, id) {
       <div class="fila entre"><h2 style="margin:0">Gráfica</h2>
         <select id="metrica" aria-label="Qué graficar" style="width:auto">
           <option value="volumenKg">Volumen (kg)</option><option value="kcal">Calorías por día</option><option value="proteina">Proteína por día</option>
-          <option value="suenoMin">Sueño por día (min)</option><option value="aguaMl">Agua por día (ml)</option><option value="sesiones">Sesiones</option></select></div>
+          <option value="suenoMin">Sueño por día (min)</option><option value="aguaMl">Agua por día (ml)</option><option value="sesiones">Sesiones</option><option value="cardioMin">Cardio (min)</option></select></div>
       <div class="grafica-caja" id="grafica" style="margin-top:10px"></div>
       <p class="suave chico">Últimos ${serie.length} periodos del mismo tipo. Un guion es "sin registro", no cero.</p>
     </section>`;

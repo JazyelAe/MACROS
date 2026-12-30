@@ -3,7 +3,7 @@
 // Personales en Posesión de los Particulares (DOF 20-03-2025). Quién responde por los datos no va en el código: lo escribe el administrador en la app.
 import { esc } from './util.js';
 
-export const VERSION_AVISO = 1, FECHA_AVISO = '2026-12-29';
+export const VERSION_AVISO = 2, FECHA_AVISO = '2026-12-29';
 
 const quien = (r) => (r?.responsable ? esc(r.responsable) : 'La persona que administra esta copia de Macros y te dio tu código de invitación');
 const contacto = (r) => (r?.contacto ? `en <b>${esc(r.contacto)}</b>` : 'con quien te dio tu código de invitación');
@@ -19,7 +19,7 @@ const lista = (l) => `<ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>`;
 export const avisoCompleto = (r) => [
   { titulo: 'Quién responde por tus datos', html: `<p>${quien(r)}${r?.domicilio ? `, con domicilio en ${esc(r.domicilio)}` : ''}. Para cualquier asunto de tus datos, escribe ${contacto(r)}.</p>` },
   { titulo: 'Qué datos se usan', html: `${lista(['<b>De tu cuenta:</b> correo, contraseña (la guarda Google cifrada; nadie puede verla) y el nombre que escribas.',
-    '<b>Sensibles, de tu salud:</b> estatura, peso, grasa y músculo, lo que se lee de los estudios que subas, comidas, agua, sueño, entrenamientos y metas.',
+    '<b>Sensibles, de tu salud:</b> estatura, peso, grasa y músculo, lo que se lee de los estudios que subas, comidas, agua, sueño, entrenamientos (con tu pulso, si lo anotas) y metas.',
     '<b>Si creas tu perfil social:</b> nombre de usuario, foto, descripción, calendario, récords, publicaciones, comentarios y amigos.',
     '<b>Si activas los avisos o los widgets:</b> un identificador de tu teléfono o una clave secreta.'])}<p>Los datos sensibles necesitan tu consentimiento expreso: lo das al marcar la casilla con tu cuenta, y queda anotado con su fecha.</p>` },
   { titulo: 'Para qué', html: `<p><b>Necesario para que funcione:</b> guardar tus registros, calcular tus metas y tu progreso, y conservar una copia cada semana por si algo se pierde.</p><p><b>Solo si tú lo usas</b>, y puedes dejar de hacerlo cuando quieras: compartir con amigos, el asistente con IA, los avisos al teléfono y los widgets.</p><p>No se venden, no se usan para publicidad y no se toman decisiones sobre ti con ellos.</p>` },

@@ -3,6 +3,7 @@ import { esc, conCarga, plural, ICONOS } from '../util.js';
 import { biblioteca } from '../datos-entreno.js';
 import { miniatura, htmlEnLista, moverAlVer } from './ilustracion.js';
 import { seriesDe } from '../social.js';
+import { textoCardio } from '../cardio.js';
 import { abrirEstadistica } from './estadistica.js';
 
 const celdas = (e, s) => `<div class="celdas-series">${s.series.map((x, i) => `<span${x.rec ? ' class="rec"' : ''}><small>${x.rec ? 'Récord' : s.completas ? `Serie ${i + 1}` : 'La mejor'}</small>${esc(x.texto)}</span>`).join('')}</div>`;
@@ -12,6 +13,7 @@ export async function pintarEjercicios(cont, p, autor, yo, perfil) {
   const { ejercicios } = await biblioteca(), ej = Object.fromEntries(ejercicios.map((e) => [e.id, e])), mia = p.uid === yo.uid;
   cont.className = 'ejercicios-pub';
   cont.innerHTML = p.ejercicios.map((e, i) => {
+    if (e.cardio) return `<section class="tarjeta vidrio ej-pub" data-n="${i}"><div class="cab-ej-pub">${miniatura(e)}<span><b>${esc(e.n)}</b><small class="sub">${esc(textoCardio({ act: e.cardio, min: e.reps, km: e.km }))}</small></span></div></section>`;
     const base = ej[e.id], s = seriesDe(e), abre = Boolean(base) || mia;   // el ejercicio que inventó un amigo no tiene dibujo ni está en tus datos
     const cab = `${miniatura(base)}<span><b>${esc(e.n)}</b>${e.record && !s.series.some((x) => x.rec) ? ' <em>Récord</em>' : ''}<small class="sub">${plural(e.series, 'serie', 'series')}, ${s.medida}</small></span>`;
     return `<section class="tarjeta vidrio ej-pub" data-n="${i}">${abre ? `<button type="button" class="cab-ej-pub" data-pliega aria-expanded="false" aria-controls="ej-pub-${i}">${cab}${ICONOS.abrir}</button>` : `<div class="cab-ej-pub">${cab}</div>`}

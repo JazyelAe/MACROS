@@ -8,6 +8,7 @@ import { biblioteca } from '../datos-entreno.js';
 import { fechaCorta } from '../fechas.js';
 import { MUSCULOS, trabajaCon } from '../musculos.js';
 import { Figura, cambiarFondo } from '../movimiento.js';
+import { iconoCardio, actividad, textoCardio } from '../cardio.js';
 
 export const EQUIPOS = { barra: 'Barra', mancuerna: 'Mancuerna', maquina: 'Máquina', polea: 'Polea', otro: 'Peso corporal u otro' };
 const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,6 +21,7 @@ const fija = (id, resto = '') => `<img src="${esc(rutaDibujo('mini', id))}" data
 
 /** Cuadro con el dibujo del ejercicio; si no hay (ejercicio propio), un ícono de pesa. `animada`: se mueve al quedar a la vista (ver moverVisibles). */
 export function miniatura(ej, { animada = false } = {}) {
+  if (ej?.cardio) return `<span class="mini-ej sin-dibujo de-cardio" aria-hidden="true">${iconoCardio(ej.cardio)}</span>`;
   if (!ej?.img) return `<span class="mini-ej sin-dibujo" aria-hidden="true">${ICONOS.entreno}</span>`;
   return `<span class="mini-ej" aria-hidden="true" ${animada ? `data-mueve="${esc(ej.id)}"` : ''}>${fija(ej.id, 'width="192" height="192" loading="lazy" decoding="async"')}</span>`;
 }
@@ -110,6 +112,7 @@ export function moverAlVer(el, id) {
  *  `desde` es el dibujo que se tocó: viaja y crece hasta su lugar en la hoja. */
 export async function verEjercicio(ej, alEditar = null, desde = null) {
   if (!ej) return;
+  if (ej.cardio) { fichaCardio(ej, alEditar); return; }
   const b = await biblioteca(), r = ej.records || {}, ultimas = ej.ultima?.series || [];
   const { principal, ayuda } = trabajaCon(ej.id, ej.grupo), nombres = (l) => l.map((m) => MUSCULOS[m]).filter(Boolean).join(', ');
   const dato = (n, v, clase = '') => (v ? `<div class="dato"><span class="suave chico ${clase}">${n}</span><b>${esc(v)}</b></div>` : '');
@@ -126,6 +129,16 @@ export async function verEjercicio(ej, alEditar = null, desde = null) {
     if (ej.img) { activarMovimiento(d, ej.id); viajaAHoja(d, desde, d.querySelector('.mov')); }
     d.querySelector('[data-editar-ej]')?.addEventListener('click', () => alEditar(d.querySelector('.ficha'), cerrar));
   }, 'hoja');
+}
+
+/** La de un cardio: qué hiciste la última vez. No tiene músculos, récords ni dibujo. */
+function fichaCardio(ej, alEditar) {
+  const u = ej.ultima?.cardio?.[0];
+  abrirModal(`<div class="cab-cardio">${miniatura(ej)}<h2>${esc(ej.nombre)}</h2></div><div class="ficha">
+    ${u ? `<h3>Última vez, ${esc(fechaCorta(ej.ultima.fecha))}</h3><p style="margin:0">${esc(textoCardio({ ...u, act: actividad(ej.cardio).id }))}</p>` : '<p class="suave">Todavía no lo has registrado.</p>'}
+    <p class="suave chico">Suma a tus minutos de cardio. No cuenta como series ni como volumen.</p>
+    <div class="fila" style="margin-top:12px">${alEditar && !ej.esBase ? '<button type="button" class="boton" style="flex:1" data-editar-ej>Editar</button>' : ''}<button class="boton" style="flex:1" data-cerrar>Cerrar</button></div></div>`,
+  (d, cerrar) => d.querySelector('[data-editar-ej]')?.addEventListener('click', () => alEditar(d.querySelector('.ficha'), cerrar)), 'hoja');
 }
 
 /** Deja guardados en el teléfono los movimientos de los ejercicios de tus rutinas (sobre el fondo de tu tema), para verlos en el gimnasio sin señal. Uno por uno y sin prisa. */

@@ -64,7 +64,7 @@ const vacioDatos = () => ({
   sueno: { dias: 0, min: 0 },
   peso: { pesajes: 0, primero: null, ultimo: null, grasa: null },
   entreno: { sesiones: 0, minutos: 0, volumenKg: 0, series: 0, records: 0, porGrupo: {} },
-  cardio: { sesiones: 0, min: 0 }
+  cardio: { sesiones: 0, min: 0, km: 0 }
 });
 
 /**
@@ -106,7 +106,7 @@ export function agregarDias(dias, { inicio, fin }, metas = {}) {
       d.entreno.records += e.records || 0;
       for (const [g, n] of Object.entries(e.porGrupo || {})) d.entreno.porGrupo[g] = (d.entreno.porGrupo[g] || 0) + n;
     }
-    for (const c of Object.values(dia.cardio || {})) { d.cardio.sesiones++; d.cardio.min += c.min || 0; }
+    for (const c of Object.values(dia.cardio || {})) { d.cardio.sesiones++; d.cardio.min += c.min || 0; d.cardio.km += c.km || 0; }
   }
   return redondear(d);
 }
@@ -132,6 +132,7 @@ function redondear(d) {
   const r1 = (x) => Math.round(x * 10) / 10;
   for (const k of ['kcal', 'p', 'c', 'g']) d.comida[k] = r1(d.comida[k]);
   d.entreno.volumenKg = r1(d.entreno.volumenKg);
+  d.cardio.km = r1(d.cardio.km);
   return d;
 }
 
@@ -149,7 +150,7 @@ export function indicadores(d) {
     grasaPct: d.peso.grasa?.pct ?? null,
     sesiones: d.entreno.sesiones, minutos: d.entreno.minutos, volumenKg: d.entreno.volumenKg,
     series: d.entreno.series, records: d.entreno.records, porGrupo: d.entreno.porGrupo,
-    cardioMin: d.cardio.min, cardioSesiones: d.cardio.sesiones
+    cardioMin: d.cardio.min, cardioSesiones: d.cardio.sesiones, cardioKm: d.cardio.km || 0
   };
 }
 
@@ -158,7 +159,7 @@ export function comparar(actual, anterior) {
   if (!anterior) return {};
   const a = indicadores(actual), b = indicadores(anterior);
   const res = {};
-  for (const k of ['kcal', 'proteina', 'aguaMl', 'suenoMin', 'sesiones', 'minutos', 'volumenKg', 'series', 'cardioMin', 'pesoFin', 'grasaPct']) {
+  for (const k of ['kcal', 'proteina', 'aguaMl', 'suenoMin', 'sesiones', 'minutos', 'volumenKg', 'series', 'cardioMin', 'cardioKm', 'pesoFin', 'grasaPct']) {
     if (typeof a[k] === 'number' && typeof b[k] === 'number') res[k] = Math.round((a[k] - b[k]) * 100) / 100;
   }
   return res;

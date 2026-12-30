@@ -8,6 +8,7 @@ import { leerConsulta } from './lectura.js';
 import { escribir } from './datos.js';
 import { ajustes } from './entreno.js';
 import { escribirDia } from './datos-dias.js';
+import { EJERCICIOS_CARDIO, actividadDe, deSesion } from './cardio.js';
 
 const col = (uid, nombre) => collection(db, 'users', uid, nombre);
 const ref = (uid, nombre, id) => doc(db, 'users', uid, nombre, id);
@@ -15,7 +16,7 @@ const ref = (uid, nombre, id) => doc(db, 'users', uid, nombre, id);
 /* ---------- Biblioteca de ejercicios ---------- */
 let base = null;
 export async function biblioteca() {
-  if (!base) base = await (await fetch('datos/ejercicios.json')).json();
+  if (!base) { const b = await (await fetch('datos/ejercicios.json')).json(); base = { ...b, ejercicios: [...b.ejercicios, ...EJERCICIOS_CARDIO] }; }
   return base;
 }
 
@@ -31,6 +32,7 @@ export async function catalogo(uid, perfil, { rapida = false } = {}) {
   const todos = {};
   for (const e of b.ejercicios) todos[e.id] = { ...e, ...valoresPorEquipo(e.equipo, perfil), esBase: true };
   propios.forEach((d) => { todos[d.id] = { ...(todos[d.id] || {}), ...d.data(), id: d.id }; });
+  for (const e of Object.values(todos)) if (!e.cardio && !e.esBase && e.grupo === 'otro') { const c = actividadDe(e.nombre); if (c) e.cardio = c; }   // «Caminadora» creada a mano o al subir una rutina, antes de que la app supiera de cardio
   return todos;
 }
 
@@ -111,11 +113,14 @@ export async function hayEntrenos(uid, desde, hasta, n) {
 }
 
 /** Suma la sesión al resumen del día (varias sesiones en un día se acumulan). */
-export function sumarAlDia(uid, fecha, id, r) {
+export function sumarAlDia(uid, fecha, id, r, sesion) {
+  const cardio = Object.fromEntries(deSesion(sesion).map(([eid, c]) => [`${id}-${eid}`, { ...c, entreno: id }]));   // el cardio va también con los de aparte: así suma a la meta y a los reportes
   return escribirDia(uid, fecha, {
+    ...(Object.keys(cardio).length ? { cardio } : {}),
     entreno: { [id]: { volumenKg: r.volumenKg, series: r.series, minutos: r.minutos, porGrupo: r.porGrupo || {}, records: r.records || 0 } }
   });
 }
-export function quitarDelDia(uid, fecha, id) {
-  return escribirDia(uid, fecha, { entreno: { [id]: deleteField() } });
+export function quitarDelDia(uid, fecha, id, sesion) {
+  const cardio = Object.fromEntries(deSesion(sesion).map(([eid]) => [`${id}-${eid}`, deleteField()]));
+  return escribirDia(uid, fecha, { entreno: { [id]: deleteField() }, ...(Object.keys(cardio).length ? { cardio } : {}) });
 }

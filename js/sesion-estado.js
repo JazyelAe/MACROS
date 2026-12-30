@@ -2,7 +2,8 @@
 import { trasPintar } from './transicion.js';
 import { leerBorrador, guardarBorrador, borrarBorrador } from './borrador.js';
 import { crearEntreno, actualizarEntreno, entrenoActivo, borrarEntreno, asentar, guardarEjercicio, sumarAlDia, catalogo as leerCatalogo } from './datos-entreno.js';
-import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes, compactarRutas, anteriorDe, completarSerie, conKg, descansoTras, recalcularDesdeTope, serieQueToca, NOMBRE_TIPO } from './entreno.js';
+import { crearSesion, resumen, memoriaEjercicio, ordenados, seriesIniciales, ajustes, compactarRutas, anteriorDe, completarSerie, conKg, descansoTras, recalcularDesdeTope, serieQueToca, entradaCardio, NOMBRE_TIPO } from './entreno.js';
+import { terminarCardio } from './cardio.js';
 import { actualizarRecords } from './fuerza.js';
 import { fechaLocal } from './fechas.js';
 import { nuevoId } from './ids.js';
@@ -97,6 +98,7 @@ export function serieEnCurso() {
   const s = activa.sesion, toca = s && serieQueToca(s);
   if (!toca) return null;
   const ej = s.ejercicios[toca.eid], filas = ordenados(ej.series), i = filas.findIndex(([sid]) => sid === toca.sid), { tipo } = filas[i][1];
+  if (ej.cardio) return { ...toca, ej, filas, i, texto: ej.metaMin ? `Meta: ${ej.metaMin} min` : 'Cardio' };
   return { ...toca, ej, filas, i, texto: `Serie ${i + 1} de ${filas.length}${tipo === 'normal' ? '' : `, ${NOMBRE_TIPO[tipo].toLowerCase()}`}` };
 }
 /** Cuántas series lleva de todo el entrenamiento. */
@@ -114,6 +116,9 @@ export function anteriores(ej) {
   }));
 }
 
+/** Lo que hizo la última vez en ese cardio, o null. */
+export const cardioAnterior = (ej) => activa.catalogo?.[ej.ejercicioId]?.ultima?.cardio?.[0] || null;
+
 /** Tras editar peso o reps: si es el tope de una plantilla HD, recalcula aproximaciones y back-off pendientes. */
 export async function guardarEdicion(uid, perfil, eid, sid, campo) {
   const s = activa.sesion, ej = s.ejercicios[eid];
@@ -125,11 +130,15 @@ export async function guardarEdicion(uid, perfil, eid, sid, campo) {
 }
 
 /** Marca o desmarca una serie; al marcarla empieza su descanso. Lo que se ve ya cambió al regresar; se guarda enseguida, después de pintarlo.
- *  → { falta: 'valor' | 'reps' } si no tiene los datos, o { serie, guardado }. */
+ *  → { falta: 'valor' | 'reps' | 'min' } si no tiene los datos, o { serie, guardado }. */
 export function marcarSerie(uid, perfil, eid, sid) {
   const s = activa.sesion, ej = s.ejercicios[eid], cat = activa.catalogo?.[ej.ejercicioId] || {};
   let x = ej.series[sid];
-  if (!x.hecha) {
+  if (ej.cardio && !x.hecha) {
+    const lista = terminarCardio(x, { metaMin: ej.metaMin, antes: cardioAnterior(ej) });
+    if (!lista) return { falta: 'min' };
+    x = ej.series[sid] = lista;
+  } else if (!x.hecha) {
     const lista = completarSerie(x, anteriores(ej)[sid], { corporal: cat.equipo === 'otro' });
     if (!lista) return { falta: x.valor === null || x.valor === undefined ? 'valor' : 'reps' };
     x = ej.series[sid] = lista;
@@ -146,6 +155,7 @@ export function agregarEjercicio(perfil, ejercicioId) {
   const ej = activa.catalogo[ejercicioId];
   const eid = nuevoId(8);
   const orden = Math.max(-1, ...Object.values(activa.sesion.ejercicios).map((e) => e.orden)) + 1;
+  if (ej.cardio) { activa.sesion.ejercicios[eid] = entradaCardio(ej, { ejercicioId }, orden, () => nuevoId(8)); return eid; }
   activa.sesion.ejercicios[eid] = {
     ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento,
     plantilla: 'libre', segundo: false, superserie: null, orden, notas: '',
@@ -158,9 +168,10 @@ export function agregarEjercicio(perfil, ejercicioId) {
 export function reemplazarEjercicio(perfil, eid, ejercicioId) {
   const ej = activa.catalogo[ejercicioId];
   const previo = activa.sesion.ejercicios[eid];
+  if (ej.cardio) { activa.sesion.ejercicios[eid] = entradaCardio(ej, { ejercicioId, ...(previo.metaMin ? { plan: [{ reps: previo.metaMin }], tiempo: 'min' } : {}) }, previo.orden, () => nuevoId(8)); return; }
   // Las series y repeticiones indicadas siguen valiendo; el peso y la nota eran del otro ejercicio
-  const { indicacion, ...resto } = previo, plan = previo.plan?.map(({ valor, unidad, pct, ...p }) => p);
-  const item = { plantilla: previo.plantilla, series: Object.keys(previo.series).length || 3, plan };
+  const { indicacion, cardio, metaMin, ...resto } = previo, plan = previo.plan?.map(({ valor, unidad, pct, ...p }) => p);
+  const item = { plantilla: previo.plantilla, series: cardio ? 3 : Object.keys(previo.series).length || 3, plan };
   activa.sesion.ejercicios[eid] = {
     ...resto, ...(plan ? { plan } : {}), ejercicioId, nombre: ej.nombre, grupo: ej.grupo, unidad: ej.unidad, incremento: ej.incremento, notas: '',
     series: seriesIniciales(item, ej, ajustes(perfil), previo.segundo, () => nuevoId(8))
@@ -199,6 +210,7 @@ export async function terminar(uid, perfil) {
     const previo = catalogo[ej.ejercicioId] || {};
     const memoria = memoriaEjercicio(ej, sesion.fecha, previo);
     if (!memoria) continue;
+    if (ej.cardio) { catalogo[ej.ejercicioId] = { ...previo, ...memoria }; guardarEjercicio(uid, ej.ejercicioId, catalogo[ej.ejercicioId]); continue; }   // sin récords: se compara contigo mismo en su pantalla
     const { records, nuevos } = actualizarRecords(previo.records, Object.values(ej.series), sesion.fecha);
     if (nuevos.length && previo.records) recordsNuevos.push({ id: ej.ejercicioId, nombre: ej.nombre, nuevos });   // el primer registro no cuenta como récord
     const actualizado = { ...previo, ...memoria, records };
@@ -208,7 +220,7 @@ export async function terminar(uid, perfil) {
   r.records = recordsNuevos.reduce((n, x) => n + x.nuevos.length, 0);
   if (recordsNuevos.length) { r.recs = recordsNuevos.map((x) => x.id); r.recsDe = Object.fromEntries(recordsNuevos.map((x) => [x.id, x.nuevos])); }   // para señalarlos si se publica, y en qué serie
   actualizarEntreno(uid, id, { estado: 'terminado', fin, resumen: r });
-  sumarAlDia(uid, sesion.fecha, id, r);   // el día guarda el resumen completo: los reportes solo leen días
+  sumarAlDia(uid, sesion.fecha, id, r, sesion);   // el día guarda el resumen completo: los reportes solo leen días
   alTerminar(uid, perfil, sesion).catch((e) => console.warn('Perfil social sin actualizar:', e));
   await asentar(uid, id);   // el borrador se suelta hasta que lo terminado quedó en el teléfono: si la app se cierra en este instante, no revive
   await limpiar(uid);

@@ -1,4 +1,4 @@
-// El fin del descanso. Con la app a la vista suena el timbre. Fuera de ella el iPhone duerme a las apps web en segundos: al salir se le pide al servidor
+// El fin del descanso. Con la app a la vista suena un acorde (js/sonido.js). Fuera de ella el iPhone duerme a las apps web en segundos: al salir se le pide al servidor
 // que mande un aviso con sonido justo a la hora, y al volver antes se cancela. En Android la app sigue despierta un rato y avisa ella misma, también
 // sin internet; si llegan los dos, suena uno (finDescanso en sw.js).
 import { activa, serieEnCurso } from './sesion-estado.js';
