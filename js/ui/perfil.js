@@ -13,6 +13,7 @@ import { leerMedidas } from './progreso.js';
 import { elegirEstudio } from './estudio.js';
 import { abrirAsistente } from './chat.js';
 import { resumenAvisos } from './novedades.js';
+import { repetirGuias } from '../guias.js';
 import { puedeFoto } from '../datos-asistente.js';
 
 const TEMAS = { auto: 'Automático', claro: 'Claro', oscuro: 'Oscuro' };
@@ -75,6 +76,7 @@ export function pantallaConfiguracion(main, ctx) {
       <a href="#/widgets">Widgets <span>teléfono y reloj ›</span></a>
       <a href="#/apariencia">Apariencia y letra <span>${TEMAS[window.macrosApariencia?.leer().tema] || ''} ›</span></a>
       <a href="#/respaldo">Respaldo <span>${resumenRespaldo(p)} ›</span></a>
+      <button type="button" id="ver-guias">Ver las guías otra vez <span>qué hacer en cada pantalla</span></button>
       <button type="button" id="buscar-version">Buscar actualizaciones <span role="status">versión ${esc(VERSION_APP)}</span></button>
     </nav>
     <p class="grupo">Cuenta</p>
@@ -88,6 +90,7 @@ export function pantallaConfiguracion(main, ctx) {
     <p class="suave chico centro">Macros, versión ${esc(VERSION_APP)}</p>`;
 
   main.querySelector('#ir-semana').addEventListener('click', () => abrirAsistente('semana'));
+  main.querySelector('#ver-guias').addEventListener('click', () => { repetirGuias(ctx.usuario.uid); toast('Listo. Salen otra vez al entrar a cada pantalla.', 'info', 4000); location.hash = '#/hoy'; });
   main.querySelector('#buscar-version').addEventListener('click', (ev) => buscarVersion(ev.currentTarget));
   const cuerpo = main.querySelector('#cuerpo');
   const campos = [...cuerpo.querySelectorAll('[data-medida]')];

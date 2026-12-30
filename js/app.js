@@ -7,6 +7,8 @@ import { abrirPerfil, alCambiarSync, vigilarPendientesAlAbrir, limpiarErrorSync,
 import { pantallaSinConfig, pantallaInstalar, pantallaInvitado, pantallaAcceso, pantallaInvitacion } from './ui/acceso.js';
 import { pantallaInstalarAndroid } from './ui/instalar.js';
 import { esAndroid, tomarInvitacion } from './instalar.js';
+import { guiaDe, pasoDe } from './guias.js';
+import { abrirGuia, guiaAbierta, cerrarGuia } from './ui/guia.js';
 import { pantallaAsistente } from './ui/asistente.js';
 import { pantallaHoy } from './ui/hoy.js';
 import { pantallaApariencia } from './ui/apariencia.js';
@@ -119,6 +121,7 @@ function modoSinBarra() {
   main.classList.add('sin-barra');
   mostrarBurbuja(null);
   mostrarBoton(false);
+  cerrarGuia();
   guardadas.clear(); puesta = null; camino.length = 0;   // al cambiar de cuenta no queda nada de la anterior
 }
 /** El botón que flota: la pesita del asistente o, si hay un entrenamiento abierto en otra pantalla, su burbuja. */
@@ -439,8 +442,28 @@ function poner(esta, cont, y, { sello, cuando, previo = null }) {
     scrollTo(0, alto);
     if (!pestanas.hidden) botones();
     cont.dispatchEvent(new Event('puesta'));
-  }, de, a).then(() => { if (previo && previo !== cont && puesta?.cont === cont) rodarCambios(previo, cont); });
+  }, de, a).then(() => { if (previo && previo !== cont && puesta?.cont === cont) rodarCambios(previo, cont); if (puesta?.cont === cont) mirarGuia(); });
 }
+
+/* ---------- La primera vez en cada pantalla ----------
+   Sale cuando la pantalla ya está quieta y nadie la está usando: sin la carga, sin otra ventana y sin el teclado. Las ventanas (el asistente, la foto)
+   piden la suya con 'macros-guia'. */
+let turnoGuia = 0, deVentana = '';
+function mirarGuia(ventana = '', intentos = 0) {
+  if (guiaAbierta() || !ctx.perfil || (deVentana && !ventana)) return;   // la de una ventana va antes que la de la pantalla de atrás
+  clearTimeout(turnoGuia);
+  deVentana = ventana;
+  turnoGuia = setTimeout(() => {
+    deVentana = '';
+    if (!ctx.perfil || document.hidden) return;
+    const { ruta, params } = leerDireccion(direccion()), id = ventana || guiaDe(ruta, params, (s) => Boolean(main.querySelector(s))), paso = pasoDe(ctx.usuario.uid, id, ctx.perfil.creado?.toMillis?.() ?? null);
+    if (paso < 0) return;
+    const estorba = cargaAbierta() || document.getElementById('carga-app') || (!ventana && document.querySelector('dialog[open]')) || document.activeElement?.matches('input, textarea, select') || main.querySelector('.cargando, .por-llenar');
+    if (estorba) { if (intentos < 40) mirarGuia(ventana, intentos + 1); return; }
+    abrirGuia(ctx.usuario.uid, id, paso);
+  }, intentos ? 300 : ventana ? 450 : 600);
+}
+addEventListener('macros-guia', (e) => mirarGuia(e.detail || ''));
 
 /* ---------- Datos nuevos: la pantalla se pintó con lo guardado y el servidor trajo algo distinto ---------- */
 const REPINTABLES = ['hoy', 'entreno', 'comida', 'progreso', 'cuerpo', 'musculos', 'agua', 'sueno', 'perfil'];

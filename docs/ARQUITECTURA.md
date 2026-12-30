@@ -48,6 +48,7 @@
 | `borrador.js` | IndexedDB `macros-borrador` para el entreno activo y la sesión de sueño abierta. |
 | `auth.js` | Registro, login, recuperación, invitación, eliminación de cuenta. |
 | `pwa.js` | Registro del SW, aviso de versión, pantalla de instalación, Wake Lock. |
+| `guias.js`, `ui/guia.js` | Guías de primera vez: qué enseña cada pantalla y cuáles ya se vieron *(puro)*, y la luz con su burbuja (§29). |
 | `instalar.js`, `ui/instalar.js` | Instalar en Android: qué navegador es, el botón que ofrece Chrome, los pasos y la invitación que espera (§12). |
 | `cardio.js`, `datos-cardio.js` | Actividades de cardio, sus campos, cómo se dicen, el cronómetro y qué nombres lo son *(puro)*; guardarlo en su día y el que se está midiendo (§28). |
 | `social.js` | Usuario, QR, enlace para agregarse, lo que se publica de un entrenamiento, siglas y tonos del calendario, récords públicos, DOTS, tabla y duelo. *(puro)* |
@@ -382,3 +383,10 @@ Los archivos para imprimir se rehacen con `node tools/tarjeta/generar.mjs`; las 
 - **Racha y calendario** cuentan entrenamientos. El cardio aparte suma a la semana de cardio, no a la racha.
 - **Qué sale del teléfono hacia otros**: en una publicación, el tiempo y la distancia; el pulso, las calorías y el esfuerzo, nunca. A la IA no se le manda el pulso.
 - **Rutinas**: se indican los minutos (`plan:[{reps}]` con `tiempo:'min'`, el formato que ya usaba subir una rutina). Al subirla, el nombre se busca primero por actividad (`actividadDe`); «Remo 10 min» es la remadora y «Remo» a secas, el de espalda.
+
+## 29. Guías de primera vez
+- **Contenido** (`guias.js`): una lista de pasos por pantalla, cada uno con el selector de lo que ilumina. Si hay varios selectores gana el primero a la vista, y un paso sin nada que iluminar se salta: por eso la misma guía sirve con la pantalla vacía o con datos. `guiaDe` decide cuál toca (un entrenamiento vacío y uno con series tienen la suya; las pantallas sociales sin perfil comparten una).
+- **Cuándo sale** (`mirarGuia` en `app.js`): al quedar quieta la pantalla, sin la carga, sin otra ventana y sin el teclado. El asistente y la foto de la comida piden la suya con el evento `macros-guia`, y va antes que la de la pantalla de atrás.
+- **Cómo se ve** (`ui/guia.js`): un `<dialog>` transparente a toda la pantalla; la luz es un botón con una sombra enorme alrededor. Tocarla cierra la guía, hace `click()` (o enfoca el campo) y anota el paso que sigue. Escape o «atrás» en Android la saltan.
+- **Memoria**: `localStorage`, `macros-guias-{uid}`: `{v: {pantalla: paso | -1}, no?, si?}`. No va a Firestore: en otro teléfono salen otra vez. Solas, en cuentas de menos de 30 días (`perfil.creado`).
+- Las demás pruebas entran con las guías apagadas (`sinGuias` en `comun.mjs`).

@@ -27,8 +27,12 @@ HTML, CSS y JavaScript sin framework, Firebase (plan gratuito Spark), Google App
 | 13 | Los 254 ejercicios con cada músculo a la vista y encendido al trabajar, sobre negro o blanco según el tema; sonido al terminar el descanso; resumen del año con música | ✅ |
 | 14 | Respaldo automático de los martes, control de quién tiene acceso y *Amigos* al instante | ✅ |
 | 15 | Cardio con cronómetro y sus datos, dentro del entrenamiento o aparte; sonido al completar una serie | ✅ |
+| 16 | Android igual que iPhone y guías de primera vez en cada pantalla | ✅ |
 
 Pendiente (v2 o a la espera de datos): importar de Hevy (falta un CSV real), editar rutinas desde el chat, paleta INAOE (opcional), comparación agrupada y exportar imagen.
+
+## Uso: guías de primera vez
+La primera vez que alguien abre cada pantalla, la app oscurece todo menos el botón que toca usar y dice qué hacer. Tocar lo iluminado funciona de verdad; al volver, la guía sigue donde iba. *Saltar* cierra la de esa pantalla y *No mostrar más guías*, todas. Salen solas en cuentas de menos de 30 días; a cualquiera, con *Configuración → App → Ver las guías otra vez*. Se recuerdan por teléfono: en uno nuevo vuelven a salir.
 
 ## Uso: entrenamiento
 1. **Entreno → Ajustes**: escribe tu plantilla heavy duty (porcentajes y repeticiones de aproximación, % del back-off), tu rango de repeticiones, descansos por tipo de serie, incrementos y discos. Los valores que trae son genéricos.
@@ -275,6 +279,8 @@ node pruebas/e2e/velocidad.mjs                # abre con lo guardado en el telé
 node pruebas/e2e/arranque.mjs                 # abre rápido con mala señal; dos teléfonos y permisos retirados
 node pruebas/e2e/seguridad.mjs                # intentos de ataque: enlaces, datos de amigos y respaldos preparados
 node pruebas/e2e/actualizacion.mjs
+node pruebas/e2e/guia.mjs docs/capturas       # guías de primera vez: cada pantalla, pantalla chica, saltar, apagar y repetir
+node pruebas/e2e/iguales.mjs docs/capturas    # la misma cuenta en Android y en iPhone: cada pantalla tiene lo mismo
 node pruebas/e2e/instalar.mjs docs/capturas   # el enlace en Android, iPhone y computadora: pasos para instalar e invitación que espera
 node pruebas/e2e/version.mjs                  # Configuración › Buscar actualizaciones: al día, nueva, sin internet y descarga que falla
 node pruebas/e2e/carga.mjs                    # pantalla de carga: negra al abrir, con la repetición completa, y del color del tema adentro
@@ -301,6 +307,7 @@ node pruebas/e2e/pesita.mjs                   # la pesita siempre a la vista: so
 - `datos/alimentos.json` se genera desde el CSV *SR Legacy* de USDA FoodData Central (dominio público) con `node tools/alimentos-usda.mjs <carpeta-del-csv>`; la lista curada en español está en `tools/alimentos-lista.mjs`.
 - **Cada vez que cambies un archivo de la app, sube `VERSION` en `sw.js` y `VERSION_APP` en `js/config.js`** (una prueba cuida que sean iguales). La app mostrará "Nueva versión disponible" (nunca durante un entrenamiento).
 - **Módulo nuevo**: agrégalo a `APP_SHELL` en `sw.js`.
+- **Botón o pantalla que cambia**: revisa su guía en `js/guias.js`; un paso cuyo botón ya no existe se salta sin avisar, y `guia.mjs` lo detecta.
 
 ## Respaldo
 Perfil → Configuración → **Respaldo**:

@@ -44,6 +44,7 @@ export function abrirFoto(ctx, alListo) {
     <div class="fila entre toma-extras"><button type="button" class="discreto" id="toma-galeria">Usar una que ya tengo</button><a class="discreto" href="#/tarjeta" data-cerrar>No tengo la tarjeta</a></div>
     <p class="suave chico" style="margin:6px 0 0">La foto se manda a una IA (Groq) solo para leerla; Macros no la guarda. Que no salgan caras ni papeles.</p>`, (d, cerrar) => {
     const archivo = d.querySelector('#toma-archivo'), leer = d.querySelector('#toma-leer');
+    dispatchEvent(new CustomEvent('macros-guia', { detail: 'foto' }));
     let cual = 0, ocupada = 0;
     const pedir = (i, camara) => { cual = i; if (camara) archivo.setAttribute('capture', 'environment'); else archivo.removeAttribute('capture'); archivo.click(); };
     d.querySelectorAll('[data-toma]').forEach((b) => b.addEventListener('click', () => pedir(Number(b.dataset.toma), true)));

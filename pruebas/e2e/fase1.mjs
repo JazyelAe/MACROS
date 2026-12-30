@@ -1,6 +1,7 @@
 // Verificación de la fase 1 en Chromium con tamaño de iPhone, contra los emuladores de Firebase.
 // Requisitos: emuladores (auth + firestore) y `npm run servir` corriendo. Uso: node pruebas/e2e/fase1.mjs <carpeta-capturas>
 import { createRequire } from 'node:module';
+import { sinGuias } from './comun.mjs';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 
@@ -18,6 +19,7 @@ await fetch(`http://127.0.0.1:8080/emulator/v1/projects/demo-macros/databases/(d
 const navegador = await chromium.launch();
 // Escala 1: con el service worker activo, Chromium headless se cuelga al capturar a escala 2 o más.
 const contexto = await navegador.newContext({ ...devices['iPhone 14'], deviceScaleFactor: 1, colorScheme: 'dark' });
+await sinGuias(contexto);
 const pagina = await contexto.newPage();
 const errores = [];
 pagina.on('pageerror', (e) => errores.push(e.message));

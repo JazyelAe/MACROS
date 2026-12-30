@@ -365,6 +365,7 @@ function conectar(main, ctx) {
     }
     repintarLista();
     caja.querySelector(`.ejercicio[data-eid="${Object.keys(rutas)[0].split('.')[1]}"]`).scrollIntoView({ block: 'center' });
+    dispatchEvent(new CustomEvent('macros-guia'));   // con el primer ejercicio ya hay qué enseñar
     await cambiar(uid, rutas, { inmediato: true });
   };
   main.querySelector('#agregar-ej').addEventListener('click', () => elegirEjercicio(ctx, agregar));

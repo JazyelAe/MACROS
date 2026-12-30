@@ -158,6 +158,7 @@ export function abrirAsistente(vista = 'chat') {
   medir(caja);
   document.activeElement?.blur();   // abrir no debe sacar el teclado
   seguirTeclado(d);
+  if (vista === 'chat' && !entrena) dispatchEvent(new CustomEvent('macros-guia', { detail: 'asistente' }));
   pintarChat();
   ver(vista);
   contar();
